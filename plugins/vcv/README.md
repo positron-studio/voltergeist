@@ -1,5 +1,7 @@
 # VOLTERGEIST for VCV Rack
 
+**Status:** tested on Linux (below); not yet run in Rack on macOS or Windows. The recipe: `docs/examples/vcv.md`.
+
 A VCV Rack 2 module that receives voltergeist frames over UDP and plays them out as control voltages and gates, on the
 shared clock, inside Rack's engine. No MIDI in between: float resolution, gates on the exact sample.
 
@@ -56,7 +58,7 @@ reads on the audio thread and a module list walked without its lock. This module
   created and destroyed about 290 times with the senders running.
 - **VCV Rack Free 2.6.6 for Linux, headless:** three runs, including the flood running before Rack started and loaded the
   patch; exit 0 every time.
-- **Not yet:** a run in Rack on macOS.
+- **Not yet:** a run in Rack on macOS or Windows. The mac and win builds are offered for download but have not been loaded in Rack.
 
 ## Build
 

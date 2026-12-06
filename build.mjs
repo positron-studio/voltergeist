@@ -19,16 +19,32 @@ const sha = (p) => createHash('sha256').update(readFileSync(join(ROOT, p))).dige
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-// The pages made from Markdown, in the header's order. A page whose file is missing is left out.
+const GITHUB = 'https://github.com/positron-studio/voltergeist';
+
+// The header: four sections and GitHub. Every page belongs to one section, which the header marks as current.
+const SECTIONS = [
+  { id: 'tools', nav: 'Tools', href: '/tools/' },
+  { id: 'examples', nav: 'Examples', href: '/examples/' },
+  { id: 'develop', nav: 'Develop', href: '/develop/' },
+  { id: 'protocol', nav: 'Protocol', href: '/protocol/' },
+];
+
+// The pages made from Markdown. A page whose file is missing is left out. Every route that ever existed keeps answering.
+const mdIn = (dir) => (has(dir) ? readdirSync(join(ROOT, dir)).filter((n) => n.endsWith('.md') && n !== 'README.md').sort() : []);
 const DOCS = [
-  { src: 'README.md', path: 'start', nav: 'Start', title: 'Start' },
-  { src: 'SPEC.md', path: 'spec', nav: 'Spec' },
-  { src: 'WHY.md', path: 'why', nav: 'Why' },
-  { src: 'hardware/README.md', path: 'hardware', nav: 'Hardware' },
-  { src: 'firmware/pico/README.md', path: 'pico', nav: 'Pico' },
-  { src: 'plugins/vcv/README.md', path: 'vcv', nav: 'VCV' },
-  { src: 'c/README.md', path: 'c', nav: 'C' },
-  { src: 'web/README.md', path: 'tools', nav: 'Tools' },
+  { src: 'README.md', path: 'start', section: 'develop', title: 'Start' },
+  { src: 'docs/develop.md', path: 'develop', section: 'develop' },
+  { src: 'c/README.md', path: 'c', section: 'develop' },
+  { src: 'docs/examples.md', path: 'examples', section: 'examples' },
+  ...mdIn('docs/examples').map((n) => ({ src: `docs/examples/${n}`, path: `examples/${n.slice(0, -3)}`, section: 'examples' })),
+  { src: 'hardware/README.md', path: 'hardware', section: 'examples' },
+  { src: 'firmware/pico/README.md', path: 'pico', section: 'examples' },
+  { src: 'plugins/vcv/README.md', path: 'vcv', section: 'examples' },
+  { src: 'web/README.md', path: 'tools', section: 'tools' },
+  { src: 'SPEC.md', path: 'spec', section: 'protocol' },
+  { src: 'WHY.md', path: 'why', section: 'protocol' },
+  { src: 'notebook/README.md', path: 'notebook', section: 'notebook' },
+  ...mdIn('notebook').map((n) => ({ src: `notebook/${n}`, path: `notebook/${n.slice(0, -3)}`, section: 'notebook' })),
 ].filter((d) => has(d.src));
 
 // Downloads, copied as they are; each one listed on its page with its size and SHA-256.
@@ -43,11 +59,15 @@ const DOWNLOADS = [
 
 const PICTURES = [...(has("plugins/vcv/panel.png") ? ["plugins/vcv/panel.png"] : []), ...readdirSync(join(ROOT, "hardware")).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/${n}`), ...readdirSync(join(ROOT, 'hardware/ltc2668')).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/ltc2668/${n}`)];
 
+// Build outputs and local caches: never linked to GitHub, where they do not exist.
+const IGNORED = ['site/', 'firmware/pico/build', 'firmware/.cache', 'plugins/vcv/dist', 'plugins/vcv/build', 'node_modules', '.wrangler'];
+
 // Repository path to site path, for links in the Markdown and for inline code that names a file.
 const TOOLS = ['serial', 'send', 'receive'];
 const SITE = new Map([
   ...DOCS.map((d) => [d.src, `/${d.path}/`]),
-  ...DOCS.map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k && k !== 'web/'),
+  ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k && k !== 'web/'),
+  ['docs/examples/', '/examples/'], ['docs/', '/develop/'],
   ...TOOLS.map((t) => [`web/${t}.html`, `/tools/${t}`]),
   ['web/', '/tools/'], ['vectors/', '/vectors/'], ['LICENSE', '/licence.txt'],
   ...DOWNLOADS.map((d) => [d.from, `/${d.to}`]),
@@ -55,9 +75,12 @@ const SITE = new Map([
 ]);
 const resolver = (src) => {
   const dir = dirname(src);
+  // A repository file with no page of its own links to its source on GitHub.
   const look = (t) => {
     const clean = t.replace(/^\.\//, '');
-    for (const c of [clean, posix.normalize(posix.join(dir, clean))]) if (SITE.has(c)) return SITE.get(c);
+    const tries = [clean, posix.normalize(posix.join(dir, clean))];
+    for (const c of tries) if (SITE.has(c)) return SITE.get(c);
+    for (const c of tries) if (!c.startsWith('..') && has(c) && !IGNORED.some((p) => c.startsWith(p))) return `${GITHUB}/${statSync(join(ROOT, c)).isDirectory() ? 'tree' : 'blob'}/main/${c.replace(/\/$/, '')}`;
     return null;
   };
   return {
@@ -73,10 +96,10 @@ const resolver = (src) => {
 
 // One template for every page.
 const template = readFileSync(join(SRC, 'template.html'), 'utf8');
-const nav = (here) => DOCS.map((d) => `<a href="/${d.path}/"${d.path === here ? ' aria-current="page"' : ''}>${d.nav}</a>`).join('');
+const nav = (here) => SECTIONS.map((s) => `<a href="${s.href}"${s.id === here ? ' aria-current="page"' : ''}>${s.nav}</a>`).join('') + `<a class="ext" href="${GITHUB}">GitHub</a>`;
 function page({ path, title, description, body, here = path, file = path ? `${path}/index.html` : 'index.html' }) {
   const html = template
-    .replaceAll('{{title}}', esc(title))
+    .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: patch across machines' : `${title}, voltergeist`))
     .replaceAll('{{description}}', esc(description))
     .replace('{{nav}}', nav(here))
     .replace('{{body}}', body);
@@ -105,31 +128,39 @@ function toc(headings) {
 }
 
 const DESCRIPTIONS = {
-  start: 'Run voltergeist on one machine, on a Raspberry Pi, and across the internet.',
+  start: 'Run a voltergeist sender and receiver in two terminals, and what is tested.',
+  develop: 'The voltergeist JavaScript library, the command line tools and their flags, and the tests.',
+  examples: 'Recipes for voltergeist that have been run, and what each one has not been tested on.',
+  'examples/relay': 'A test signal from one browser to another through positron\'s relay.',
+  'examples/pi': 'A laptop sending 8 channels at 1 kHz to a Raspberry Pi over UDP.',
+  'examples/pico': 'Chrome driving a Pico 2 W over a USB cable.',
+  'examples/vcv': 'A voltergeist stream as CV and gates in VCV Rack.',
+  'examples/live': 'A voltergeist stream as 14 bit MIDI into Ableton Live through Web MIDI. Not yet tested in Live.',
   spec: 'The voltergeist wire format, draft v1.',
-  why: 'Why voltergeist and not RTP, OSC or MIDI, and who did this before.',
-  hardware: 'Reference hardware for turning voltergeist samples into volts and back.',
-  pico: 'A Pico 2 W on a USB cable that turns voltergeist frames into four control voltages.',
+  why: 'Why voltergeist and not RTP, OSC or MIDI, in one table.',
+  hardware: 'What turns voltergeist samples into voltages, and what has been built.',
+  pico: 'The Pico 2 W cable receiver firmware: build, tests, flashing and wiring.',
   vcv: 'The voltergeist module for VCV Rack.',
   c: 'The voltergeist wire format in one C99 header.',
-  tools: 'The browser pages: send, receive and the Pico cable page.',
+  tools: 'Browser pages that send, receive and drive a Pico, with nothing to install.',
+  notebook: 'Measurements, studio notes and hardware research behind voltergeist.',
 };
 
 // The tools index: three links that share one random relay room, made in the page so each visitor gets their own.
-const toolsIntro = `<section class="tools-links"><p>The three pages run here as they are in the repository. Links below join the relay
-<code>wss://ws.positron.studio</code> in room <code class="room" id="room">vg-...</code>, picked at random for you; open
-send and receive with the same room.</p><ul class="cards">
+const toolsIntro = `<section class="tools-links" aria-labelledby="open-h"><h2 id="open-h">Open the pages</h2>
+<p>Networked, not simulated: Send and Receive below join positron's relay <code>wss://ws.positron.studio</code> in the room
+<code class="room" id="room">vg-...</code>, picked at random for you. Open Receive on one device and Send on another (copy the
+address: the room is in it), or both in two windows.</p><ul class="tool-list">
 <li><a class="tool" data-tool="send" href="/tools/send">Send</a> <span class="mute">a test signal or a MIDI input</span></li>
-<li><a class="tool" data-tool="receive" href="/tools/receive">Receive</a> <span class="mute">play it out to a MIDI output</span></li>
-<li><a class="tool" data-tool="serial" href="/tools/serial">Pico cable</a> <span class="mute">to a Pico on USB, Chrome or Edge on a desktop</span></li>
+<li><a class="tool" data-tool="receive" href="/tools/receive">Receive</a> <span class="mute">see it play out, and send it to a MIDI output</span></li>
+<li><a class="tool" data-tool="serial" href="/tools/serial">Pico cable</a> <span class="mute">to a Pico 2 W on USB; Chrome or Edge on a desktop</span></li>
 </ul>
 <script type="module">
 const room = 'vg-' + Math.random().toString(36).slice(2, 8);
 document.getElementById('room').textContent = room;
 for (const a of document.querySelectorAll('a.tool')) {
   const q = new URLSearchParams({ relay: 'wss://ws.positron.studio', room });
-  if (a.dataset.tool === 'serial') a.href = '/tools/serial';
-  else a.href = '/tools/' + a.dataset.tool + '?' + q;
+  if (a.dataset.tool !== 'serial') a.href = '/tools/' + a.dataset.tool + '?' + q;
 }
 </script></section>`;
 
@@ -137,17 +168,17 @@ for (const d of DOCS) {
   const r = resolver(d.src);
   const md = markdown(read(d.src), r);
   let extra = '';
-  if (d.path === 'hardware') {
+  if (d.path === 'notebook/hardware-research') {
     extra = `<h2 id="pictures">Pictures</h2><div class="pictures">${PICTURES.filter((p) => p.startsWith("hardware/")).map((p) => `<figure><a href="/${p}"><img src="/${p}" alt="${esc(p.split('/').pop())}" loading="lazy"></a><figcaption><code>${esc(p)}</code></figcaption></figure>`).join('')}</div>`;
     md.headings.push({ level: 2, id: 'pictures', html: 'Pictures' });
   }
   const title = d.title ?? md.title.replace(/<[^>]+>/g, '');
   const body = `<article class="doc"><h1>${d.title ? esc(d.title) : md.title}</h1>
-<p class="from">This page is <code>${esc(d.src)}</code> from the repository.</p>
+${d.section === 'notebook' && d.path !== 'notebook' ? '<p class="crumb"><a href="/notebook/">Engineering notebook</a></p>' : ''}${d.path.startsWith('examples/') ? '<p class="crumb"><a href="/examples/">Examples</a></p>' : ''}<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
 ${d.path === 'tools' ? toolsIntro : ''}${downloadBox(d.path)}${toc(md.headings)}
 ${md.html}
 ${extra}</article>`;
-  page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body });
+  page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body, here: d.section });
 }
 
 // /vectors/: the golden vectors as files.
@@ -162,17 +193,23 @@ frames a reader must reject. The rules for using them are in <a href="/spec/#8-c
 ${files.map((d, k) => `<tr><td><a href="/${d.to}" download>${esc(d.to.split('/').pop())}</a></td><td class="num" style="text-align:right">${counts[k] ?? '-'}</td><td class="num" style="text-align:right">${kb(statSync(join(ROOT, d.from)).size)}</td></tr>`).join('')}
 </tbody></table></div>
 ${downloadBox('vectors').replace('<h2>Download</h2>', '<h2>SHA-256</h2>')}</article>`;
-  page({ path: 'vectors', title: 'Vectors', description: 'The voltergeist golden vectors as JSON files.', body, here: 'vectors' });
+  page({ path: 'vectors', title: 'Vectors', description: 'The voltergeist golden vectors as JSON files.', body, here: 'protocol' });
 }
 
-// The home page.
+// The home page and the protocol page, written as HTML in site-src/ with the diagrams put in at build time.
+const dl = (d, label) => (d ? `<a href="/${d.to}" download>${label}</a> (${kb(statSync(join(ROOT, d.from)).size)})` : '');
 {
   const uf2 = DOWNLOADS.find((d) => d.to.endsWith('.uf2'));
-  const vcv = DOWNLOADS.find((d) => d.page === 'vcv');
-  let body = readFileSync(join(SRC, 'home.html'), 'utf8')
-    .replace('{{uf2}}', uf2 ? `<a href="/${uf2.to}" download>Download the firmware</a> (${kb(statSync(join(ROOT, uf2.from)).size)})` : 'The firmware is built in a container from <code>firmware/pico/</code>')
-    .replace('{{vcv}}', DOCS.some((d) => d.path === 'vcv') ? `<li><a href="/vcv/">VCV Rack</a>: the module${vcv ? ', with the plugin to download' : ''}.</li>` : '');
-  page({ path: '', title: 'voltergeist', description: 'Control voltage and events between machines, over a network or a USB cable, with a clock on every sample.', body, here: '' });
+  const header = DOWNLOADS.find((d) => d.to === 'c/voltergeist.h');
+  const vcv = DOWNLOADS.filter((d) => d.page === 'vcv');
+  const body = readFileSync(join(SRC, 'home.html'), 'utf8')
+    .replace('{{signal}}', readFileSync(join(SRC, 'signal.html'), 'utf8'))
+    .replace('{{uf2}}', uf2 ? dl(uf2, 'firmware') : 'built in a container')
+    .replace('{{header}}', header ? dl(header, 'voltergeist.h') : '')
+    .replace('{{vcv}}', vcv.length ? `, ${vcv.length} builds to download` : '');
+  page({ path: '', title: 'voltergeist', description: 'Stream timestamped control signals and musical events between software, instruments and electronics.', body, here: '' });
+  const proto = readFileSync(join(SRC, 'protocol.html'), 'utf8').replace('{{timing}}', readFileSync(join(SRC, 'timing.html'), 'utf8'));
+  page({ path: 'protocol', title: 'Protocol', description: 'The voltergeist protocol in brief: streams, a map, a clock, one frame, timing and transports.', body: proto, here: 'protocol' });
 }
 
 // 404.

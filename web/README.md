@@ -1,83 +1,50 @@
-# web: the browser pages
+# Tools
 
-Two pages, no build step, nothing to install beyond Chrome:
+Three pages that run in the browser, with nothing to install. Each one is a real connection, not a simulation.
 
-- `send.html` sends a test signal or a **MIDI input** (CCs, 14-bit CC pairs, pitch bend, notes) as voltergeist frames.
-- `receive.html` plays frames out a fixed delay after their clock and sends them to a **MIDI output**: each channel as
-  a 14-bit CC pair (coarse CC n, fine CC n + 32), a 7-bit CC or pitch bend, chosen per channel; notes and gates as
-  notes. At most 500 values a second per channel (the "Max rate" box), and only when a value changes.
+| page | what it does | needs |
+| --- | --- | --- |
+| `send.html` | sends a test signal (four channels at 1 kHz) or a **MIDI input** (CCs, 14 bit CC pairs, pitch bend, notes) as voltergeist frames | any current browser; Chrome or Edge for MIDI input |
+| `receive.html` | plays frames out a fixed delay after their clock, shows each channel, and sends them to a **MIDI output** | any current browser; Chrome or Edge for MIDI output |
+| `serial.html` | sends frames over a USB cable to a Pico 2 W running the voltergeist firmware, from a test signal or a relay room | Chrome or Edge on a desktop (Web Serial) |
 
-Both pages connect to their own origin's `/ws` by default, or to a relay room with
-`?relay=wss://ws.positron.studio&room=<room>`. So they work from any static host, and from `node web/serve.mjs`.
+## How the pages connect
+
+On this website, send and receive join **positron's relay**, a WebSocket room on Cloudflare at `wss://ws.positron.studio`.
+The links on this page put both in the same room, picked at random for you. Frames leave your browser, go through the
+relay and come back; every page in the room gets every frame. Anybody who knows the room's name can join it.
+
+From a clone of the repository, `node web/serve.mjs` serves the pages at `http://127.0.0.1:8091/web/` and relays
+between pages on that machine with no internet; with no `relay` parameter the pages meet there in the room `local`.
 
 | parameter | page | meaning |
 | --- | --- | --- |
-| `relay` | both | a relay base URL (`wss://ws.positron.studio`), or a full `ws://host:port/ws` |
-| `room` | both | the relay room; both pages must use the same one. Anybody who knows the name can join it |
+| `relay` | send, receive | a relay base URL (`wss://ws.positron.studio`), or a full `ws://host:port/ws` |
+| `room` | send, receive | the relay room; both pages must use the same one |
 | `delay` | receive | playout delay in ms; default 20, or 80 over a relay |
-| `cap` | receive | max values a second per channel, default 500 |
+| `cap` | receive | max MIDI values a second per channel, default 500 |
 | `mode` | receive | `hold` (default) or `interpolate` across a lost sample |
 | `source=midi` | send | start with the MIDI input chosen |
 | `start` | send | start sending on load |
 
-Before any test:
+## What to watch
 
-- **Switch the IAC Driver on** on the Mac that runs Live or VCV: Audio MIDI Setup, Window, Show MIDI Studio,
-  double-click IAC Driver, tick *Device is online*. Its port is `IAC Driver Bus 1`.
-- **Open the pages from https or from 127.0.0.1.** Chrome gives Web MIDI only to a secure page, and asks once for
-  permission. In a clone of this repository, `node web/serve.mjs` serves both pages at `http://127.0.0.1:8091/`.
-- An output named Circuit is never listed, so the receive page cannot send to the Novation Circuit.
-- One receive page per room. Every receive page answers the sender's clock pings, so a second one on another machine
-  would mix its answers into the first one's clock.
-- Watch *age p95* and *age max* on the receive page: the delay must be above them, or *late* climbs and those samples
-  are not played. Raise `delay` if it does.
+- **received, lost, late** on the receive page. *late* counts samples that arrived after their play time and were
+  not played. If it climbs, raise `delay`: it must be above *age p95* and *age max*.
+- **One receive page per room.** Every receive page answers the sender's clock pings, so a second one would mix its
+  answers into the first one's clock. Several receivers on one stream are not supported yet.
+- **MIDI needs a secure page**: https, or `http://127.0.0.1`. Chrome asks once for permission; if it is refused the
+  page says so in its MIDI cell. An output named Circuit is never listed.
+- **Keep the tab in front.** A background tab's timers slow to about once a second and every frame arrives late.
 
-Below, `ROOM` is any name you choose, for example `vg-studio-7f3k`.
+## Recipes
 
-## a. Laptop test signal into Live on the M1, over the Cloudflare relay
+- [Browser to browser through the relay](../docs/examples/relay.md)
+- [Out to Ableton Live through Web MIDI](../docs/examples/live.md) (not yet tested in Live)
+- [Chrome to a Pico on a USB cable](../docs/examples/pico.md)
+- The send page into the UDP tools through `tools/bridge.mjs`: [Develop](../docs/develop.md#across-the-internet)
 
-1. On the laptop: `node web/serve.mjs`, then open
-   `http://127.0.0.1:8091/web/send.html?relay=wss://ws.positron.studio&room=ROOM&start`.
-   It sends four channels (ramp1, sine2, square3, ramp4), 1000 Hz.
-2. On the M1: `node web/serve.mjs`, then open
-   `http://127.0.0.1:8091/web/receive.html?relay=wss://ws.positron.studio&room=ROOM`, allow MIDI, and choose
-   *IAC Driver Bus 1* as the MIDI output. The four bars move; ramp1 goes out on CC 1 and 33, sine2 on CC 2 and 34, and
-   so on, MIDI channel 1.
-3. In Live: Settings, Link Tempo MIDI, turn **Remote** on for the input *IAC Driver (Bus 1)*.
-4. Map a knob. Press **Cmd+M**, click the device knob, press **learn** next to sine2 on the receive page (only that
-   channel is sent while learn is on), press Cmd+M again, then press learn again to send every channel.
-   If the knob moves in coarse steps, set that row to *CC 7-bit* on the page and map it again.
-
-## b. Live to the world: Live's MIDI out into the send page on the M1
-
-1. In Live, set a MIDI track's *MIDI To* to *IAC Driver (Bus 1)*. Its clip's notes, CC envelopes and pitch bend go
-   to the IAC bus.
-2. On the M1: open `http://127.0.0.1:8091/web/send.html?relay=wss://ws.positron.studio&room=ROOM&source=midi`,
-   choose the MIDI input *IAC Driver Bus 1*, press Start. Each CC becomes a channel `cc<n>` as it is first moved
-   (14-bit when Live sends the fine CC n + 32 too), pitch bend becomes `bend`, notes become events. *MIDI messages
-   in* counts what arrives.
-3. On the laptop: open `http://127.0.0.1:8091/web/receive.html?relay=wss://ws.positron.studio&room=ROOM`. The
-   channels and the notes appear; a MIDI output there plays them on the laptop. A channel named `cc<n>` goes back
-   out as CC n.
-4. Or into the Pi instead of the laptop. The relay is WebSocket and `tools/receive.mjs` is UDP, so use the bridge.
-   On the Pi run `node tools/receive.mjs --port 9100` and `node tools/bridge.mjs --host 0.0.0.0 --to 127.0.0.1:9100`.
-   On the M1 open `http://127.0.0.1:8091/web/send.html?relay=ws://<pi address>:8090/ws&source=midi`.
-
-## c. Into VCV Rack on the M1
-
-1. Run the receive page on the M1 as in a, step 2, with *IAC Driver Bus 1* as the output (the sender can be the
-   laptop's test signal, or Live as in b).
-2. In VCV Rack, add the Core module **MIDI-CC to CV**: driver *Core MIDI*, device *IAC Driver Bus 1*. Click a slot,
-   then press **learn** next to a channel on the receive page; the slot takes that CC. Each output is 0 to 10 V. If the
-   module's right-click menu offers 14-bit CC, switch it on for the fine steps.
-3. Add **MIDI to CV** on the same device for notes (V/OCT, GATE, VEL) and pitch bend (PW).
-
-## d. Local only, one machine
-
-1. `node web/serve.mjs`, then open `http://127.0.0.1:8091/web/send.html?start` and
-   `http://127.0.0.1:8091/web/receive.html`. With no `relay` both pages meet in the room *local* at `/ws`.
-2. Or the UDP path: `node tools/receive.mjs` and `node tools/bridge.mjs`, then open `http://127.0.0.1:8090/`. The
-   bridge carries one browser to one UDP receiver, so `receive.html` opened from the bridge receives nothing.
+How these pages were used between the studio's machines: [studio setup](../notebook/studio-setup.md) in the notebook.
 
 ## Checking the pages
 
@@ -85,6 +52,7 @@ Below, `ROOM` is any name you choose, for example `vg-studio-7f3k`.
 they produce, with no MIDI port: both pages through `web/serve.mjs`, the send page through `tools/bridge.mjs` to a
 UDP socket, and both pages through the Cloudflare relay in a random room for a few seconds. `--only local`,
 `--only bridge` or `--only relay` runs one of them, and `--delay <ms>` sets the relay run's delay.
+`node firmware/pico/check-page.mjs` does the same for `serial.html` with a fake serial port.
 
-`../src/midi-encode.mjs` holds the MIDI encoders and the input parser. `src/midi.mjs` imports Node modules, so a browser cannot
-load it. The pure encoders belong in a browser-safe module that both import.
+`../src/midi-encode.mjs` holds the MIDI encoders and the input parser. `src/midi.mjs` imports Node modules, so a browser
+cannot load it.

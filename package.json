@@ -7,7 +7,7 @@
   "engines": { "node": ">=22" },
   "exports": { ".": "./src/index.mjs" },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"test/*.test.mjs\"",
     "vectors": "node vectors/make.mjs"
   }
 }

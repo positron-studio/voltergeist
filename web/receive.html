@@ -19,9 +19,9 @@
   button { cursor: pointer; border-color: var(--accent); color: var(--accent); }
   button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
-  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 4px; min-width: 0; }
   .facts dt { font-size: 12px; color: var(--mute); }
-  .facts dd { margin: 0; }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
   section.stream { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 16px; }
   .chans { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .chans td { padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -33,6 +33,7 @@
   details { margin-bottom: 8px; }
   pre { font-size: 12px; white-space: pre-wrap; word-break: break-word; margin: 4px 0 0; color: var(--mute); }
   .flash { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>

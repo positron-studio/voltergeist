@@ -4,8 +4,10 @@ A browser page (`web/serial.html`) sends voltergeist frames over a USB cable to 
 Pico decodes them with `c/voltergeist.h`, plays them out on its own clock a fixed delay later, and writes four 12 bit
 codes to an MCP4728 over I2C. Gates from EVENTS go to four GPIOs. No Pi, no network, nothing allocated.
 
-Written and built on 2026-12-06 before the Pico or the board was on the desk: everything below the line "What needs the
-real Pico" was measured in a container and in headless Chrome, not on hardware.
+**Status, 2026-12-06:** the firmware runs on a real Pico 2 W and received frames over USB with 0 lost and 0 late, from a
+Raspberry Pi 4 and from Chrome (the two "Measured" sections at the end). **No MCP4728 has been wired yet**, so no voltage has
+been measured. The step by step recipe is `docs/examples/pico.md`. The firmware was written and built before the Pico
+was on the desk, so the sections between "Files" and "Flashing" were checked in a container and in headless Chrome.
 
 ## Files
 
@@ -85,8 +87,7 @@ node firmware/pico/check-page.mjs  # the page in headless Chrome (--sabotage mus
 
 `build.sh` runs a throwaway `alpine` container, installs the toolchain (gcc, cmake, arm-none-eabi-gcc 16.2,
 newlib, linux-headers for picotool) into a 6 GB RAM disk and runs it there through `chroot`, so the toolchain never
-touches a disk. Two reasons: this Mac kills binaries compiled on it, and on 2026-12-06 the OrbStack VM had 148 MB
-free and the Mac 2 GB, too little for a Debian image with the toolchain installed. The only things written to the
+touches a disk (why, on the machine it was built on: `notebook/studio-setup.md`). The only things written to the
 repository's disk are the pico-sdk 2.3.1 checkout (shallow, tinyusb and cyw43-driver only) and the picotool build,
 90 MB together in `firmware/.cache` (git-ignored), and the output in `firmware/pico/build`.
 
@@ -94,7 +95,7 @@ Measured 2026-12-06, OrbStack on an M-series Mac, arm64 container:
 
 | | result |
 | --- | --- |
-| firmware | `build/voltergeist-rx.uf2`, **600,064 bytes** (1,172 UF2 blocks, family RP2350 ARM-S plus the SDK's E10 workaround block); text 303,808 bytes (most of it the CYW43 firmware the LED needs), bss 135,628 bytes of the 520 KB RAM |
+| firmware | `build/voltergeist-rx.uf2`, **600,576 bytes** (1,172 UF2 blocks, family RP2350 ARM-S plus the SDK's E10 workaround block); text 303,808 bytes (most of it the CYW43 firmware the LED needs), bss 135,628 bytes of the 520 KB RAM |
 | compiler warnings | 0, with `-Wall -Wextra` on the target |
 | host test | 30 of 30 |
 | sabotage | 5 of 5 caught |
@@ -131,7 +132,7 @@ disconnect; in relay mode through the local relay, `send.html`'s frames forwarde
 
 ## What needs the real Pico and board
 
-Nothing below has run yet:
+Written before the Pico arrived. Since run on hardware (the "Measured" sections below): the boot, enumeration as `2E8A:0009`, Chrome opening the port, the real round trip. Still not run: everything that needs the MCP4728.
 
 - that the .uf2 boots on a Pico 2 W, enumerates as `2E8A:0009`, and Chrome opens it;
 - the TinyUSB direct path (no `pico_stdio_usb`), the DTR callback, and whether a PONG and REPORT written from the main
@@ -196,7 +197,7 @@ read the same again (0 lost, 0.33 ms min round trip).
 
 ## Measured from Chrome on the studio Mac (2026-12-06)
 
-The Pico on the M1 through a USB hub, https://voltergeist.positron.studio/tools/serial in Chrome, test signal: ThreatLocker
+The Pico on the M1 through a USB hub, https://voltergeist.positron.studio/tools/serial in Chrome, test signal: the Mac's endpoint security software
 on that Mac let Chrome open the port (`2e8a:9`). 887 frames out, 166 kB; round trip 0.59 ms; the Pico handled 947 frames,
 0 rejected, skipped, stale or oversize; its REPORTs on both streams 0 lost, 0 late, jitter 1.67 ms (samples) and 1.23 ms
 (gate); `i2c=error`, no board yet. The page's "Pico clock offset" cell shows the raw offset between the browser's epoch

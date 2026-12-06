@@ -1,13 +1,20 @@
-<p class="lede"><strong>voltergeist</strong> sends control voltage and events between machines, over a network or a USB cable.
-Every sample carries its sender's clock, and the receiver plays it out a fixed delay later, so network jitter never reaches the volts.</p>
+<section class="hero">
+<h1>Patch across machines.</h1>
+<p class="lede">voltergeist streams timestamped control signals and musical events between software, instruments and
+electronics. A knob, an LFO or a gate on one machine arrives on another as a steady signal, played out a fixed delay after
+it was made, so the network's jitter does not reach the output.</p>
+<p class="actions"><a class="button" href="#demo">Try it in this page</a><a class="button ghost" href="/start/">Quickstart</a><a class="button ghost" href="/protocol/">Read the protocol</a><a class="button ghost" href="https://github.com/positron-studio/voltergeist">View source</a></p>
+</section>
 
-<section class="demo" aria-labelledby="demo-h">
-<h2 id="demo-h">Try it in this page</h2>
-<p>Start opens two connections from this page to a relay room nobody else knows. One sends four test signals at 500 Hz, the other
-receives them and plays them out 150 ms after they were made. Late counts the samples that arrived after their time. Nothing is installed, and it stops by itself after a minute.</p>
+<section class="demo" id="demo" aria-labelledby="demo-h">
+<h2 id="demo-h">A live connection, through a relay</h2>
+<p>Networked, not simulated. Start opens two WebSocket connections from this tab to positron's relay
+(<code>wss://ws.positron.studio</code>, a room on Cloudflare that nobody else knows). One sends four test signals at 500 Hz;
+the other receives them back from the relay and plays each sample 150 ms after it was made. It stops by itself after a
+minute. To connect two devices instead, use the <a href="/tools/">tools</a>.</p>
 <div class="row">
 <button id="go" type="button" data-on="false">Start</button>
-<span class="state" id="state">not started</span>
+<span class="state" id="state" role="status" aria-live="polite">not started</span>
 </div>
 <div class="bars" id="bars">
 <div class="ch"><span>ramp</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
@@ -18,45 +25,60 @@ receives them and plays them out 150 ms after they were made. Late counts the sa
 <dl class="facts" id="facts">
 <div><dt>received</dt><dd>-</dd></div>
 <div><dt>lost</dt><dd>-</dd></div>
-<div><dt>late</dt><dd>-</dd></div>
+<div><dt>late, not played</dt><dd>-</dd></div>
 <div><dt>round trip, ms</dt><dd>-</dd></div>
 <div><dt>clock</dt><dd>-</dd></div>
 <div><dt>age p95, ms</dt><dd>-</dd></div>
 </dl>
+<noscript><p>The demo needs JavaScript. Everything else on this site reads without it.</p></noscript>
 </section>
 <script type="module" src="/demo.mjs"></script>
 
-<h2>Three ways to use it</h2>
-<div class="ways">
-<section class="way first">
-<h3><a href="/pico/">A Pico on a USB cable</a></h3>
-<p>A Raspberry Pi Pico 2 W and an MCP4728 board make a cable receiver: a browser page sends frames over USB, the Pico plays them
-on its own clock and writes four control voltages, with four gate outputs beside them. No Pi, no network.</p>
-<p>{{uf2}}, then open the <a href="/tools/serial">Pico cable page</a> in Chrome or Edge. The parts and the wiring are on the
-<a href="/pico/">Pico page</a> and in <a href="/hardware/">Hardware</a>.</p>
-</section>
-<section class="way">
-<h3><a href="/start/#stage-2-a-laptop-to-a-raspberry-pi-on-the-same-network-no-relay">A Raspberry Pi on the network</a></h3>
-<p>The receiver in <code>tools/receive.mjs</code> runs on a Pi with Node 22 and nothing to install. It drives an MCP4728 over
-I2C, a MIDI port, or any OSC host, and an Expert Sleepers NTX-8CV turns USB audio into eight volts.</p>
-<p>Across the internet the same frames ride a relay room. <a href="/start/">Start</a> has the commands and the measurements.</p>
-</section>
-<section class="way">
-<h3><a href="/tools/">In a browser</a></h3>
-<p>Two pages send a test signal or a MIDI input and play it out to a MIDI output, for Ableton Live or VCV Rack on another machine.
-The demo above is the same library in one page.</p>
-<p><a href="/tools/">Open the pages</a> with a relay room of your own.</p>
-</section>
-</div>
-
-<h2>Read further</h2>
-<ul class="links">
-<li><a href="/spec/">Spec</a>: the wire format, byte by byte.</li>
-<li><a href="/why/">Why</a>: why not RTP, OSC or MIDI, and who did this before.</li>
-<li><a href="/hardware/">Hardware</a>: DACs, ADCs and the reference boards.</li>
-<li><a href="/pico/">Pico</a>: the cable receiver and its firmware.</li>
-{{vcv}}
-<li><a href="/c/">C</a>: the core in one C99 header.</li>
-<li><a href="/vectors/">Vectors</a>: golden frames for checking an implementation.</li>
-<li><a href="/start/">Start</a>: one machine, a Pi, the internet.</li>
+<h2 id="make">Make something</h2>
+<p>Recipes that have been run, each with its setup, the expected result and what it was not tested on.</p>
+<ul class="recipes">
+<li><a href="/examples/relay/">Browser to browser</a><span>a test signal from one browser plays out in another, anywhere</span><span class="tag ok">tested</span></li>
+<li><a href="/examples/pi/">Laptop to a Raspberry Pi</a><span>8 channels at 1 kHz over UDP on a home network</span><span class="tag ok">measured, 0 lost</span></li>
+<li><a href="/examples/pico/">Chrome to a Pico on a cable</a><span>a browser drives a Pico 2 W over USB: four channels and four gates</span><span class="tag part">runs on a Pico, no DAC wired yet</span></li>
+<li><a href="/examples/vcv/">VCV Rack</a><span>a stream as CV and gates inside Rack, no MIDI between</span><span class="tag part">tested on Linux, not yet on macOS</span></li>
+<li><a href="/examples/live/">Ableton Live through Web MIDI</a><span>a stream as 14 bit MIDI CCs</span><span class="tag todo">built, not yet tested in Live</span></li>
 </ul>
+
+<h2 id="how">How it works</h2>
+{{signal}}
+<p>Every sample carries the sender's clock. The receiver learns the offset between the two clocks and plays each sample a
+fixed delay after it was made, so samples that arrive unevenly come out evenly. A sample that arrives after its time is
+counted late and not played; a lost one is counted and the output holds. The delay trades latency for jitter tolerance:
+it does not remove loss. Timing in detail: <a href="/protocol/">Protocol</a>.</p>
+
+<h2 id="use">Install and integrate</h2>
+<div class="table"><table>
+<thead><tr><th>to</th><th>use</th><th>get it</th></tr></thead>
+<tbody>
+<tr><td>Send and receive from a terminal</td><td>Node 22, <code>tools/send.mjs</code>, <code>tools/receive.mjs</code></td><td>clone the repository: <a href="/start/">Quickstart</a></td></tr>
+<tr><td>Write your own sender or receiver in JavaScript</td><td><code>src/index.mjs</code>, Node and browser, no dependencies</td><td>clone; no npm package yet: <a href="/develop/">Develop</a></td></tr>
+<tr><td>Embed it in a plugin or a microcontroller</td><td>one C99 header, no allocation</td><td><a href="/c/">C</a>, {{header}}</td></tr>
+<tr><td>Drive a Pico 2 W over USB</td><td>firmware and a browser page</td><td><a href="/pico/">Pico</a>, {{uf2}}</td></tr>
+<tr><td>Receive in VCV Rack</td><td>a Rack 2 module</td><td><a href="/vcv/">VCV</a>{{vcv}}</td></tr>
+<tr><td>Implement it yourself</td><td>the wire format and golden frames</td><td><a href="/spec/">Spec</a>, <a href="/vectors/">Vectors</a></td></tr>
+</tbody></table></div>
+
+<h2 id="status">Status and limitations</h2>
+<p>Draft v1, MIT licensed, a research project rather than a product. What exists and what backs it:</p>
+<div class="table"><table class="status">
+<thead><tr><th>part</th><th>state</th><th>evidence</th></tr></thead>
+<tbody>
+<tr><td>wire format</td><td>draft v1, may change</td><td><a href="/spec/">spec</a>, <a href="/vectors/">golden vectors</a></td></tr>
+<tr><td>JS library and tools</td><td>implemented, tested</td><td>296 tests in <code>npm test</code>, all passing on 2026-12-06 (<a href="/develop/#tests">Develop</a>)</td></tr>
+<tr><td>browser pages via the relay</td><td>implemented, tested</td><td>52 checks in headless Chrome, real relay traffic (<a href="/examples/relay/">recipe</a>)</td></tr>
+<tr><td>C99 header</td><td>implemented, tested</td><td>8,300 checks in a container (<a href="/c/">C</a>)</td></tr>
+<tr><td>VCV Rack module</td><td>tested on Linux</td><td>unit, stress and headless Rack runs; not run on macOS or Windows (<a href="/vcv/">VCV</a>)</td></tr>
+<tr><td>Pico 2 W firmware</td><td>runs on a real Pico</td><td>0 lost over USB; no DAC wired, no voltage measured (<a href="/pico/">Pico</a>)</td></tr>
+<tr><td>DAC outputs (MCP4728)</td><td>code tested, never wired</td><td><a href="/hardware/">Hardware</a></td></tr>
+<tr><td>OSC and MIDI out</td><td>implemented, unit tested</td><td>no run into a host or a device recorded</td></tr>
+<tr><td>several receivers on one stream</td><td>not supported</td><td>one receiver per room</td></tr>
+<tr><td>authentication, encryption</td><td>none</td><td>use a trusted network, or a room nobody else knows</td></tr>
+<tr><td>npm package, releases</td><td>none</td><td>clone the repository</td></tr>
+</tbody></table></div>
+<p>Measurements with their dates and machines, studio notes and hardware research are in the
+<a href="/notebook/">engineering notebook</a>. Why a new format and not RTP, OSC or MIDI: <a href="/why/">Why</a>.</p>

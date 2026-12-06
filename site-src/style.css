@@ -89,10 +89,56 @@ button[data-on="true"] { background: transparent; color: var(--accent); }
 .facts dt { font-size: 12px; color: var(--mute); }
 .facts dd { margin: 0; font: 15px/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.ways { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 0 0 32px; }
-.way { border-top: 3px solid var(--line); padding-top: 10px; }
-.way.first { border-top-color: var(--accent); }
-.way h3 { margin: 0 0 6px; }
-.way p { font-size: 15px; }
-.way img { display: block; border-radius: 4px; border: 1px solid var(--line); margin: 0 0 10px; background: #fff; }
-.links { columns: 2 220px; padding-left: 20px; }
+.hero h1 { font-size: 40px; letter-spacing: -0.02em; margin: 36px 0 10px; }
+.hero .lede { margin: 0 0 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 32px; }
+.button { display: inline-block; font: 600 15px/1 var(--sans); padding: 10px 16px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); text-decoration: none; }
+.button.ghost { background: transparent; color: var(--accent); }
+.lede-small { font-size: 17px; color: var(--mute); }
+.crumb { margin: 20px 0 -16px; font-size: 14px; }
+
+.recipes { list-style: none; padding: 0; margin: 0 0 28px; border-top: 1px solid var(--line); }
+.recipes li { display: grid; grid-template-columns: minmax(180px, 14em) 1fr auto; gap: 4px 16px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.recipes li > a { font-weight: 600; }
+.recipes li > span:not(.tag) { color: var(--mute); font-size: 15px; }
+.tag { font: 12px/1.3 var(--mono); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); white-space: nowrap; justify-self: start; }
+.tag.ok { border-color: var(--accent); color: var(--accent); }
+.tag.todo { border-style: dashed; color: var(--mute); }
+@media (max-width: 640px) { .recipes li { grid-template-columns: 1fr; } .tag { white-space: normal; } }
+
+.flow { margin: 0 0 18px; }
+.flow ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 28px; }
+.flow .step { position: relative; display: grid; gap: 4px; align-content: start; margin: 0; }
+.flow .step + .step::before { content: ""; position: absolute; left: -22px; top: 26px; width: 16px; height: 2px; background: var(--mute); }
+.flow .step + .step::after { content: ""; position: absolute; left: -10px; top: 22px; border: 5px solid transparent; border-left-color: var(--mute); }
+.flow svg { width: 100%; max-width: 240px; height: auto; display: block; }
+.flow .step span { font-size: 14px; color: var(--mute); }
+.flow figcaption, .timing figcaption { font-size: 14px; color: var(--mute); margin-top: 10px; }
+.wave { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.dots circle { fill: var(--fg); }
+.pkts rect { fill: var(--accent); }
+.pkts rect.late { fill: none; stroke: var(--accent); stroke-width: 2; }
+.lost { stroke: var(--mute); stroke-width: 2.5; fill: none; }
+.axis { stroke: var(--line); stroke-width: 2; fill: none; }
+@media (max-width: 640px) {
+  .flow ol { grid-template-columns: 1fr; gap: 22px; }
+  .flow .step + .step::before { left: 20px; top: -16px; width: 2px; height: 12px; }
+  .flow .step + .step::after { left: 16px; top: -6px; border: 5px solid transparent; border-top-color: var(--mute); }
+}
+.timing { margin: 16px 0 18px; }
+.timing svg { width: 100%; max-width: 680px; height: auto; display: block; }
+.timing .lbl text { font: 600 20px var(--sans); fill: var(--fg); }
+.timing .num, .timing .num text { font: 17px var(--mono); fill: var(--mute); text-anchor: middle; }
+.timing .on circle { fill: var(--accent); }
+.timing .off, .timing .off circle { fill: var(--bg); stroke: var(--accent); stroke-width: 2.5; }
+.timing .guide path { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; fill: none; }
+.timing .brace { stroke: var(--mute); stroke-width: 2; fill: none; }
+
+.tool-list { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 6px; }
+.tool-list .tool { font-weight: 600; }
+.top nav a.ext::after { content: " \2197"; font-size: 0.85em; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+.foot nav a { color: var(--mute); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }

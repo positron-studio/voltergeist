@@ -1,0 +1,64 @@
+<article class="doc">
+<h1>Protocol</h1>
+<p class="lede-small">What travels on the wire, in the order you need it. The normative text is the <a href="/spec/">spec</a>;
+this page is the mental model. Draft v1: nothing is frozen yet.</p>
+
+<h2 id="model">The mental model</h2>
+<ul>
+<li><strong>Streams.</strong> A sender sends one or more streams, each with a random 16 bit id. A stream is either
+<em>samples</em> (channels sampled at a steady rate, like CV) or <em>events</em> (gates, triggers, notes at exact times).
+MIDI messages can ride a stream of their own.</li>
+<li><strong>A map.</strong> A MAP frame, repeated by the sender (the tools send one a second), says in JSON what the stream's channels are: names, units, ranges.
+The sample frames carry only numbers.</li>
+<li><strong>A clock.</strong> Every frame carries the sender's clock in microseconds. The receiver pings the sender's
+clock, or is told the offset in a CLOCK frame, and plays everything a fixed delay D later on its own clock.</li>
+<li><strong>Counted loss.</strong> Every sample and event is numbered, so the receiver counts what was lost, late and
+repeated, and reports it back once a second in a REPORT frame. A sender can repeat the previous samples in each frame
+to cover single losses.</li>
+</ul>
+
+<h2 id="frame">One frame</h2>
+<p>Every frame starts with the same 16 byte head, little endian. One frame is one UDP datagram or one WebSocket
+message; on a byte stream (TCP, serial) each frame is preceded by its length as a u16.</p>
+<div class="table"><table>
+<thead><tr><th>bytes</th><th>field</th><th>example</th></tr></thead>
+<tbody>
+<tr><td class="num">0</td><td>version (high 4 bits) and flags</td><td><code>0x10</code>: version 1, no flags</td></tr>
+<tr><td class="num">1</td><td>type</td><td><code>1</code> SAMPLES, <code>2</code> EVENTS, <code>3</code> MAP, <code>4</code> MIDI, 16 to 20 transport messages</td></tr>
+<tr><td class="num">2 to 3</td><td>stream id</td><td><code>40565</code></td></tr>
+<tr><td class="num">4 to 7</td><td>seq: the number of the first sample or event</td><td><code>1650</code></td></tr>
+<tr><td class="num">8 to 15</td><td>clock of the first sample, microseconds, f64</td><td>the sender's clock</td></tr>
+</tbody></table></div>
+<p>A SAMPLES body then says how many channels, the sample format (f32, i16 or i24), which map it follows and how many
+samples are repeats, followed by the values. Every byte: <a href="/spec/#2-the-head-every-frame-16-bytes">spec, section 2</a> and
+<a href="/spec/#4-data-types">section 4</a>.</p>
+
+<h2 id="timing">Timing</h2>
+<p>The receiver plays each sample at <code>sample clock + offset + D</code> on its own clock, where the offset is between
+the two clocks and D is a fixed delay chosen to cover the line's jitter.</p>
+{{timing}}
+<p>D has to cover the line's jitter, the wait for a batch to fill (k samples per frame wait up to k - 1 periods), and
+with redundancy one more frame period. Measured values for loopback, a home network and the relay are in the
+<a href="/notebook/measurements/">notebook</a>. The rules: <a href="/spec/#6-playout">spec, section 6</a>.</p>
+
+<h2 id="transport">Transports</h2>
+<div class="table"><table>
+<thead><tr><th>transport</th><th>state</th><th>used by</th></tr></thead>
+<tbody>
+<tr><td>UDP datagrams</td><td>implemented, tested, measured on a home network</td><td><code>tools/</code>, the VCV module</td></tr>
+<tr><td>WebSocket through positron's relay</td><td>implemented, tested</td><td>the browser pages, the home page demo</td></tr>
+<tr><td>USB serial, length prefixed</td><td>implemented, run on a real Pico</td><td>the Pico cable page and firmware</td></tr>
+<tr><td>TCP, length prefixed</td><td>in the library (<code>encodeStream</code>, <code>streamReader</code>), unit tested</td><td>no tool yet</td></tr>
+</tbody></table></div>
+<p>There is no authentication or encryption in v1 (an extension type is reserved for it). Several receivers on one
+stream are not supported: each receiver answers the sender's clock pings.</p>
+
+<h2 id="reference">Reference and conformance</h2>
+<ul>
+<li><a href="/spec/">Spec</a>: the wire format, byte by byte, with every MUST.</li>
+<li><a href="/vectors/">Vectors</a>: golden frames an implementation must decode, skip or reject. Passing them all is the
+conformance test.</li>
+<li><a href="/c/">C</a> and <a href="/develop/">JavaScript</a>: two implementations that agree byte for byte.</li>
+<li><a href="/why/">Why</a>: what RTP, OSC and MIDI give, and why this is a separate format.</li>
+</ul>
+</article>

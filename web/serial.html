@@ -21,7 +21,7 @@
   button:disabled { cursor: default; opacity: 0.5; }
   button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
   .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
-  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 4px; min-width: 0; }
   .facts dt { font-size: 12px; color: var(--mute); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
   .wrap { overflow-x: auto; }
@@ -29,6 +29,7 @@
   th { font-size: 12px; color: var(--mute); font-weight: normal; text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); }
   td { padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
   th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
 <body>

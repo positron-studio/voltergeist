@@ -21,7 +21,7 @@ the live demo runs in the visitor's browser and meets the relay positron already
   `routes: [{ "pattern": "voltergeist.positron.studio", "custom_domain": true }]`. With `custom_domain` Cloudflare writes
   the DNS record and issues the certificate (eccm's plan section 2). No Worker script at first: assets only, as eccm's
   session 0 was.
-- Deploy: `node build.mjs && npx wrangler deploy`, wrangler 4.107.0, the version this managed laptop lets run (eccm's
+- Deploy: `node build.mjs && npx wrangler deploy`, wrangler 4.107.0, the version the build machine allows (eccm's
   config says so), with the `.env` caution from positron (`env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN`).
 - positron: **no redirect.** The `proto/voltergeist/` snapshot, `voltergeistFiles()` in `workers/view/build.mjs` and the
   landing page `demo/voltergeist/` are removed, so `/voltergeist/` on positron.studio is a 404 after that. The front page

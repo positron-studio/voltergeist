@@ -37,7 +37,7 @@ function start() {
     const ws = new WebSocket(url);
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => { r.open++; if (r.open === 2) begin(); };
-    ws.onclose = () => { if (!r.closed) stop('the relay closed the connection'); };
+    ws.onclose = () => { if (!r.closed) stop(r.open < 2 ? `could not reach the relay at ${RELAY}` : 'the relay closed the connection'); };
     ws.onerror = () => {};
     ws.onmessage = (m) => { if (typeof m.data !== 'string') onmessage(new Uint8Array(m.data)); };
     return ws;

@@ -1,0 +1,30 @@
+<figure class="timing" aria-labelledby="timing-cap">
+<svg viewBox="0 0 640 362" role="img" aria-labelledby="timing-t timing-d">
+<title id="timing-t">Source time, packet arrivals and scheduled output on one time axis</title>
+<desc id="timing-d">Six samples are made 80 time units apart. They arrive after uneven delays: sample 3 arrives late, after its play time, and sample 6 is lost. The receiver plays every sample that arrived in time exactly D after its timestamp, so the output is as evenly spaced as the source. Where sample 3 and sample 6 should play, the output holds the previous value.</desc>
+<g class="lbl">
+<text x="8" y="26">1. Made: stamped with the sender's clock</text>
+<text x="8" y="136">2. Arrived: uneven; 3 is late, 6 is lost</text>
+<text x="8" y="246">3. Played: each at its stamp + D</text>
+</g>
+<g class="guide">
+<path d="M60 60 L100 170 L180 280"/><path d="M140 60 L160 170 L260 280"/><path d="M220 60 L352 170"/>
+<path d="M300 60 L330 170 L420 280"/><path d="M380 60 L410 170 L500 280"/>
+</g>
+<path class="axis" d="M40 60 H630 M40 170 H630 M40 280 H630"/>
+<g class="on"><circle cx="60" cy="60" r="7"/><circle cx="140" cy="60" r="7"/><circle cx="220" cy="60" r="7"/><circle cx="300" cy="60" r="7"/><circle cx="380" cy="60" r="7"/><circle cx="460" cy="60" r="7"/></g>
+<g class="on"><circle cx="100" cy="170" r="7"/><circle cx="160" cy="170" r="7"/><circle cx="330" cy="170" r="7"/><circle cx="410" cy="170" r="7"/></g>
+<circle class="off" cx="352" cy="170" r="7"/>
+<path class="lost" d="M533 161 l18 18 M551 161 l-18 18"/>
+<g class="on"><circle cx="180" cy="280" r="7"/><circle cx="260" cy="280" r="7"/><circle cx="420" cy="280" r="7"/><circle cx="500" cy="280" r="7"/></g>
+<g class="off"><circle cx="340" cy="280" r="7"/><circle cx="580" cy="280" r="7"/></g>
+<g class="num"><text x="60" y="88">1</text><text x="140" y="88">2</text><text x="220" y="88">3</text><text x="300" y="88">4</text><text x="380" y="88">5</text><text x="460" y="88">6</text>
+<text x="352" y="198">3</text><text x="542" y="198">6</text>
+<text x="340" y="308">held</text><text x="580" y="308">held</text></g>
+<path class="brace" d="M60 324 V332 H180 V324"/>
+<text class="num" x="120" y="356">D</text>
+</svg>
+<figcaption id="timing-cap">Buffering trades latency for jitter tolerance. A larger D lets later samples in (sample 3 would have played with a
+larger D) and adds that much delay to everything; it does nothing for a lost sample, for drift between the clocks, or for a
+path that is slower one way than the other.</figcaption>
+</figure>
