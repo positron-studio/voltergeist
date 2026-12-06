@@ -64,8 +64,10 @@ last bit on the same PONGs). Only a PONG that answers one of its own last 16 pin
 - **Into a Raspberry Pi** (`docs/examples/pi.md`): on the Pi `node tools/receive.mjs --port 9100 --delay 40`; in TX's menu
   set the destination to `<pi address>:9100`. The Pi prints each stream (named after TX's stream name) and TX shows the
   Pi's REPORT. Add `--osc host:port` or `--mcp4728` on the Pi to go on to OSC or a DAC.
-- **Into the browser:** not possible yet. `tools/bridge.mjs` carries frames from a browser to UDP, not from UDP to a
-  browser, and `web/receive.html` listens only on a WebSocket relay. A UDP to relay bridge would be needed.
+- **Into the browser:** run `node tools/relay.mjs --room <name> --port 9100` beside Rack, leave TX at
+  `127.0.0.1:9100`, and open `web/receive.html` in the same room. The receive page's PONG and REPORT come back to TX
+  through the bridge. The other way, a browser into RX: `node tools/relay.mjs --room <name> --port 9200 --to
+  127.0.0.1:9100`.
 
 ## Install
 
