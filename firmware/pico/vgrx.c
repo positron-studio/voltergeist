@@ -37,7 +37,7 @@ static void seen_clear_to(vgrx_stats *s, int64_t to) { /* forget the slots that 
 }
 static int64_t st_extend(const vgrx_stats *s, uint32_t seq) {
   int64_t cyc, best = -1, c;
-  if (!s->any) return seq;
+  if (!s->any) return 4294967296LL + seq;   /* the first seq goes in cycle 1, so a frame from before a wrap sorts earlier (SPEC 6.2) */
   cyc = s->highest >> 32;
   for (c = cyc - 1; c <= cyc + 1; c++) {
     int64_t e = c * 4294967296LL + seq;
