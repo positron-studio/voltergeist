@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serial receiver</title>
+<style>
+  :root { --bg: #fafaf8; --fg: #1d1d1b; --mute: #6b6b66; --line: #d9d9d4; --accent: #2a5bd7; --warn: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161615; --fg: #ececea; --mute: #9a9a94; --line: #34342f; --accent: #7aa2ff; --warn: #ff8a80; } }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 16px 0 8px; }
+  p { color: var(--mute); margin: 0 0 16px; }
+  p.warn { color: var(--warn); }
+  p[hidden], label[hidden] { display: none; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; align-items: end; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--mute); }
+  input, select, button { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); min-width: 0; }
+  button { cursor: pointer; border-color: var(--accent); color: var(--accent); }
+  button:disabled { cursor: default; opacity: 0.5; }
+  button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+  .facts div { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .facts dt { font-size: 12px; color: var(--mute); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  .wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-size: 12px; color: var(--mute); font-weight: normal; text-align: right; padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Serial receiver</h1>
+  <p>Sends frames over a USB cable to a Pico running firmware/pico, which plays them out on an MCP4728.</p>
+  <p class="warn" id="nosupport" hidden>This page needs Web Serial, which only Chrome and Edge on a desktop have. Safari, Firefox and phones cannot open a serial port.</p>
+  <p class="warn" id="hidden" hidden>This tab is in the background: the browser slows its timers to about once a second, so frames arrive late. Keep it in front.</p>
+  <div class="controls">
+    <label>&nbsp;<button id="connect" type="button">Connect Pico</button></label>
+    <label>Source <select id="source"><option value="test">test signal</option><option value="relay">relay room</option></select></label>
+    <label data-src="relay" hidden>Relay <input id="relay" value="wss://ws.positron.studio"></label>
+    <label data-src="relay" hidden>Room <input id="room" value="voltergeist"></label>
+    <label>Delay, ms <input id="delay" type="number" min="20" max="400" value="40"></label>
+    <label>&nbsp;<button id="go" type="button" disabled>Start</button></label>
+  </div>
+  <dl class="facts" id="link"></dl>
+  <h2>Pico</h2>
+  <dl class="facts" id="pico"></dl>
+  <h2>Reports from the Pico</h2>
+  <div class="wrap"><table><thead><tr><th>stream</th><th>lost</th><th>lost now</th><th>late</th><th>late fired</th><th>recovered</th><th>jitter, ms</th><th>highest</th></tr></thead><tbody id="reports"></tbody></table></div>
+</main>
+<script type="module">
+import { encode, decode, PING, PONG, CLOCK, REPORT, HELLO, MAP, SAMPLES, EVENTS } from '../src/frame.mjs';
+import { clockEstimator, nowUs } from '../src/clock.mjs';
+import { testSource, openLink, pingFrame, clockFrame, parseStatus, wrap, vectorFrames, PICO_DELAY_MS, PICO_USB } from './serial.mjs';
+import { socketUrl } from './common.mjs';
+
+const $ = (s) => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+const supported = 'serial' in navigator;
+const st = { port: supported ? 'not connected' : 'no Web Serial', state: 'idle', frames: 0, samples: 0, relayIn: 0, best: null, firstOffset: null, status: null,
+  statusAt: 0, reports: new Map(), errors: [], relay: null };
+let port = null, link = null, run = null;
+
+if (q.has('relay')) { $('#relay').value = q.get('relay'); $('#source').value = 'relay'; }
+if (q.has('room')) $('#room').value = q.get('room');
+const showSource = () => {
+  for (const el of document.querySelectorAll('[data-src]')) el.hidden = el.dataset.src !== $('#source').value;
+  if (!q.has('delay')) $('#delay').value = $('#source').value === 'relay' ? 80 : 40;
+};
+$('#source').onchange = showSource; showSource();
+if (q.has('delay')) $('#delay').value = q.get('delay');
+$('#nosupport').hidden = supported;
+$('#connect').disabled = !supported;
+document.addEventListener('visibilitychange', () => { $('#hidden').hidden = !(document.hidden && run); });
+
+const error = (m) => { st.errors.push(m); if (st.errors.length > 20) st.errors.shift(); };
+
+// What the Pico sends back: PONG for the clock, REPORT per stream, a HELLO whose name is its status.
+function fromPico(f, t3) {
+  if (f.type === PONG) {
+    if (!run || f.stream !== run.pingStream) return;
+    const first = !st.best;
+    st.best = run.est.pong(f, t3);
+    if (st.firstOffset === null && st.best) st.firstOffset = st.best.offset;
+    if (first) run.clock();
+  } else if (f.type === REPORT) st.reports.set(f.stream, { ...f, at: performance.now() });
+  else if (f.type === HELLO) { st.status = parseStatus(f.name); st.statusText = f.name; st.statusAt = performance.now(); }
+}
+
+async function connect() {
+  if (link) { await stop(); await link.close(); link = null; port = null; st.port = 'not connected'; $('#connect').textContent = 'Connect Pico'; $('#go').disabled = true; return; }
+  try {
+    port = await navigator.serial.requestPort({ filters: q.has('any') ? [] : [PICO_USB] });
+    link = await openLink(port, { onFrame: fromPico, onError: error, now: nowUs });
+    const info = port.getInfo?.() ?? {};
+    st.port = info.usbVendorId ? `open, ${info.usbVendorId.toString(16)}:${(info.usbProductId ?? 0).toString(16)}` : 'open';
+    $('#connect').textContent = 'Disconnect';
+    $('#go').disabled = false;
+  } catch (e) { error(e.message); st.port = e.name === 'NotFoundError' ? 'none chosen' : `failed: ${e.message}`; }
+}
+if (supported) navigator.serial.addEventListener('disconnect', (e) => { if (e.target === port) { stop(); link = null; port = null; st.port = 'unplugged'; $('#connect').textContent = 'Connect Pico'; $('#go').disabled = true; } });
+$('#connect').onclick = connect;
+
+// The page's own clock against the Pico's (PING and PONG), then CLOCK frames so the Pico places each sample. The delay
+// above the firmware's fixed 20 ms is added to the offset: the Pico plays at clock + offset + 20 ms.
+function start() {
+  const relay = $('#source').value === 'relay', extra = (Number($('#delay').value) - PICO_DELAY_MS) * 1000;
+  const send = (b) => { if (link) link.write(b); };
+  const timers = [], est = clockEstimator();
+  const pingStream = 1 + Math.floor(Math.random() * 65533);
+  let pingSeq = 0, clockSeq = 0, ws = null;
+  const sender = new Map(); // relay mode: stream id to the remote sender's offset onto this page's clock
+  const r = { est, pingStream, extra, relay };
+  r.clock = () => {
+    if (!st.best) return;
+    const off = st.best.offset + extra;
+    if (!relay) send(clockFrame(clockSeq++, nowUs(), off, st.best.rtt, 0));
+    // Two legs (SPEC.md 5.4): sender to this page, from the sender's CLOCK, plus this page to the Pico.
+    else for (const [id, o] of sender) send(clockFrame(clockSeq++, nowUs(), o.offset + off, o.rtt + st.best.rtt, id));
+  };
+  timers.push(setInterval(() => send(pingFrame(pingSeq++, nowUs(), pingStream)), 250), setInterval(r.clock, 1000));
+
+  if (!relay) {
+    const src = testSource({ stream: 1 + Math.floor(Math.random() * 65532), send: (b, at, f) => { send(b); if (f?.type === SAMPLES) { st.frames++; st.samples += f.values.length; } } });
+    r.src = src;
+    src.maps(nowUs());
+    src.until(nowUs());
+    // Browsers clamp timers to about 4 ms; every due sample is made and stamped with its own clock.
+    timers.push(setInterval(() => src.until(nowUs()), 2), setInterval(() => src.maps(nowUs()), 1000));
+  } else {
+    const url = socketUrl(new URLSearchParams({ relay: $('#relay').value, room: $('#room').value }));
+    st.relay = { url, state: 'connecting' };
+    const open = () => {
+      ws = new WebSocket(url);
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { st.relay.state = 'open'; };
+      ws.onclose = () => { if (run === r) { st.relay.state = 'closed, retrying'; setTimeout(() => run === r && open(), 1000); } };
+      ws.onmessage = (m) => {
+        if (typeof m.data === 'string') return;
+        const arrival = nowUs(), u8 = new Uint8Array(m.data), d = decode(u8);
+        if (!d.ok) return;
+        const f = d.frame;
+        st.relayIn++;
+        // Answer the sender's PING as receive.html does, so it can send CLOCK; forward data frames as they came.
+        if (f.type === PING) { if (ws.readyState === 1) ws.send(encode({ type: PONG, stream: f.stream, seq: f.seq, clock: nowUs(), t0: f.clock, t1: arrival })); }
+        else if (f.type === CLOCK && f.stream) { const first = !sender.has(f.stream); sender.set(f.stream, { offset: f.offset, rtt: f.rtt }); if (first) r.clock(); }
+        else if (f.type === SAMPLES || f.type === EVENTS || f.type === MAP) {
+          send(wrap(u8));
+          if (f.type === SAMPLES) { st.frames++; st.samples += f.values.length; }
+        }
+      };
+    };
+    open();
+  }
+  r.stop = () => { timers.forEach(clearInterval); if (ws) { ws.onclose = null; ws.close(); } };
+  return r;
+}
+async function stop() { if (run) { run.stop(); run = null; st.state = 'idle'; $('#go').textContent = 'Start'; $('#go').setAttribute('aria-pressed', 'false'); $('#hidden').hidden = true; } }
+$('#go').onclick = () => {
+  if (run) { stop(); return; }
+  st.best = null; st.firstOffset = null; st.reports.clear();
+  run = start(); st.state = run.relay ? 'forwarding' : 'sending';
+  $('#go').textContent = 'Stop'; $('#go').setAttribute('aria-pressed', 'true');
+};
+
+const fmt = (v, d = 2) => (v === null || v === undefined || !Number.isFinite(v) ? '-' : v.toFixed(d));
+function facts(el, rows) {
+  el.replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('div'); d.innerHTML = '<dt></dt><dd></dd>'; d.children[0].textContent = k; d.children[1].textContent = v; return d; }));
+}
+function render() {
+  const s = st.status, age = st.statusAt ? (performance.now() - st.statusAt) / 1000 : null;
+  facts($('#link'), [['port', st.port], ['state', st.state], ...(st.relay && run?.relay ? [['relay', st.relay.state], ['frames in', st.relayIn]] : []),
+    ['frames out', st.frames], ['kB out', link ? (link.stats.out / 1024).toFixed(1) : '-'], ['round trip, ms', st.best ? fmt(st.best.rtt / 1000, 2) : '-'],
+    // the raw offset is the gap between this page's epoch clock and the Pico's boot clock: show whether it is set and how it drifts
+    ['clock', st.best ? 'set' : 'not set'], ['clock drift, ms', st.best && st.firstOffset !== null ? fmt((st.best.offset - st.firstOffset) / 1000, 2) : '-'], ['delay, ms', $('#delay').value], ['last error', st.errors.at(-1) ?? '-']]);
+  facts($('#pico'), s ? [['I2C', s.i2c], ['DAC writes', s.writes], ['I2C errors', s.i2cerr], ['frames', s.frames], ['rejected', s.rejected], ['skipped', s.skipped],
+    ['stale', s.stale], ['oversize', s.oversize], ['byte stream', s.link], ['fixed delay, ms', s.delay], ['heard, s ago', fmt(age, 1)]]
+    : [['status', link ? 'waiting for the Pico' : 'not connected']]);
+  $('#reports').replaceChildren(...[...st.reports.values()].map((r) => {
+    const tr = document.createElement('tr');
+    for (const v of [r.stream, r.lost, `${((r.fraction / 256) * 100).toFixed(1)} %`, r.late, r.lateFired, r.recovered, fmt(r.jitter / 1000), r.highest]) {
+      const td = document.createElement('td'); td.textContent = String(v); tr.append(td);
+    }
+    return tr;
+  }));
+}
+setInterval(render, 250);
+render();
+
+// The test hook: state, and the bytes of the vector firmware/pico/host-test.c checks, made by this page's code.
+window.__vg = { st, supported, get link() { return link?.stats ?? null; }, get running() { return !!run; },
+  vectorBytes() { return vectorFrames().flatMap((f) => Array.from(f.bytes)); } };
+</script>
+</body>
+</html>

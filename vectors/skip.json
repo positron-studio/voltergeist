@@ -1,0 +1,20 @@
+[
+ {
+  "name": "unknown-type",
+  "about": "type 9 is unassigned: a reader skips the frame",
+  "hex": "100901000100000002c9870e5da21843010203",
+  "type": 9
+ },
+ {
+  "name": "unknown-type-flags",
+  "about": "flags I and R on an unknown type are its own business",
+  "hex": "16c801000100000002c9870e5da21843",
+  "type": 200
+ },
+ {
+  "name": "unknown-type-extension",
+  "about": "X on an unknown type: the extension is read (it must fit), the body after it is not",
+  "hex": "111501000100000002c9870e5da2184309000100010203040506",
+  "type": 21
+ }
+]

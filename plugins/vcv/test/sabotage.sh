@@ -1,0 +1,22 @@
+#!/bin/sh
+# Proves the tests can fail: each case breaks one thing in a COPY of src/ under /tmp, runs the test that should catch
+# it, and reports whether it failed. The repository is never touched. Runs INSIDE vgr-build.
+set -u
+case_() {  # name, file under src/core, from, to, sanitizer flags
+  rm -rf /tmp/sab && mkdir -p /tmp/sab && cp -r /repo/plugins/vcv/src /repo/plugins/vcv/test /tmp/sab/
+  F=/tmp/sab/src/core/$2
+  FROM="$3" TO="$4" perl -0777 -pi -e '$n += s/\Q$ENV{FROM}\E/$ENV{TO}/; END { exit($n ? 0 : 3) }' $F || { echo "$1: PATTERN NOT FOUND"; return; }
+  cd /tmp/sab/test
+  clang -std=c99 -g -O1 $5 -I/repo/c -c ../src/core/vg.c -o /tmp/sab/vg.o
+  clang++ -std=c++17 -g -O1 $5 -I../src/core -I/repo/c test_core.cpp ../src/core/core.cpp /tmp/sab/vg.o -o /tmp/sab/u -lpthread 2>/dev/null
+  timeout 300 /tmp/sab/u > /tmp/sab/out.txt 2>&1
+  code=$?
+  echo "== $1: exit $code ($( [ $code -ne 0 ] && echo CAUGHT || echo NOT CAUGHT ))"
+  grep -E "^FAIL|checks,|WARNING: ThreadSanitizer: data race|SUMMARY" /tmp/sab/out.txt | head -4
+}
+export TSAN_OPTIONS=halt_on_error=1
+case_ "ring never full (overwrites unread slots)" ring.hpp "if (h - tail_.load(std::memory_order_acquire) >= N) return nullptr;" "(void)tail_.load(std::memory_order_acquire);" ""
+case_ "playout ignores the delay knob" core.cpp "vg_playout_read(&s->play, now - off - delay_, tmp)" "vg_playout_read(&s->play, now - off, tmp)" ""
+case_ "PONG answers with the wrong seq" core.cpp "h.stream = f.stream; h.seq = f.seq; h.clock = nowUs();" "h.stream = f.stream; h.seq = f.seq + 1; h.clock = nowUs();" ""
+case_ "receiver limits lose to the map" core.cpp "if (u.on.load(std::memory_order_relaxed)) {" "if (false) {" ""
+case_ "ring publishes without release (TSan)" ring.hpp "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_release); }" "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed); }" "-fsanitize=thread"

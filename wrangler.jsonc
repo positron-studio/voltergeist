@@ -1,0 +1,13 @@
+// voltergeist.positron.studio: static assets only, no Worker script. Build first: node build.mjs && node site-src/check.mjs
+{
+  "name": "voltergeist",
+  "account_id": "dc1ee8d72a1fb7da857c46479a8503b8",
+  "compatibility_date": "2026-07-08",
+  "workers_dev": false,
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "voltergeist.positron.studio", "custom_domain": true }]
+}

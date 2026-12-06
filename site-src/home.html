@@ -1,0 +1,62 @@
+<p class="lede"><strong>voltergeist</strong> sends control voltage and events between machines, over a network or a USB cable.
+Every sample carries its sender's clock, and the receiver plays it out a fixed delay later, so network jitter never reaches the volts.</p>
+
+<section class="demo" aria-labelledby="demo-h">
+<h2 id="demo-h">Try it in this page</h2>
+<p>Start opens two connections from this page to a relay room nobody else knows. One sends four test signals at 500 Hz, the other
+receives them and plays them out 150 ms after they were made. Late counts the samples that arrived after their time. Nothing is installed, and it stops by itself after a minute.</p>
+<div class="row">
+<button id="go" type="button" data-on="false">Start</button>
+<span class="state" id="state">not started</span>
+</div>
+<div class="bars" id="bars">
+<div class="ch"><span>ramp</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>sine</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>square</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>triangle</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+</div>
+<dl class="facts" id="facts">
+<div><dt>received</dt><dd>-</dd></div>
+<div><dt>lost</dt><dd>-</dd></div>
+<div><dt>late</dt><dd>-</dd></div>
+<div><dt>round trip, ms</dt><dd>-</dd></div>
+<div><dt>clock</dt><dd>-</dd></div>
+<div><dt>age p95, ms</dt><dd>-</dd></div>
+</dl>
+</section>
+<script type="module" src="/demo.mjs"></script>
+
+<h2>Three ways to use it</h2>
+<div class="ways">
+<section class="way first">
+<h3><a href="/pico/">A Pico on a USB cable</a></h3>
+<p>A Raspberry Pi Pico 2 W and an MCP4728 board make a cable receiver: a browser page sends frames over USB, the Pico plays them
+on its own clock and writes four control voltages, with four gate outputs beside them. No Pi, no network.</p>
+<p>{{uf2}}, then open the <a href="/tools/serial">Pico cable page</a> in Chrome or Edge. The parts and the wiring are on the
+<a href="/pico/">Pico page</a> and in <a href="/hardware/">Hardware</a>.</p>
+</section>
+<section class="way">
+<h3><a href="/start/#stage-2-a-laptop-to-a-raspberry-pi-on-the-same-network-no-relay">A Raspberry Pi on the network</a></h3>
+<p>The receiver in <code>tools/receive.mjs</code> runs on a Pi with Node 22 and nothing to install. It drives an MCP4728 over
+I2C, a MIDI port, or any OSC host, and an Expert Sleepers NTX-8CV turns USB audio into eight volts.</p>
+<p>Across the internet the same frames ride a relay room. <a href="/start/">Start</a> has the commands and the measurements.</p>
+</section>
+<section class="way">
+<h3><a href="/tools/">In a browser</a></h3>
+<p>Two pages send a test signal or a MIDI input and play it out to a MIDI output, for Ableton Live or VCV Rack on another machine.
+The demo above is the same library in one page.</p>
+<p><a href="/tools/">Open the pages</a> with a relay room of your own.</p>
+</section>
+</div>
+
+<h2>Read further</h2>
+<ul class="links">
+<li><a href="/spec/">Spec</a>: the wire format, byte by byte.</li>
+<li><a href="/why/">Why</a>: why not RTP, OSC or MIDI, and who did this before.</li>
+<li><a href="/hardware/">Hardware</a>: DACs, ADCs and the reference boards.</li>
+<li><a href="/pico/">Pico</a>: the cable receiver and its firmware.</li>
+{{vcv}}
+<li><a href="/c/">C</a>: the core in one C99 header.</li>
+<li><a href="/vectors/">Vectors</a>: golden frames for checking an implementation.</li>
+<li><a href="/start/">Start</a>: one machine, a Pi, the internet.</li>
+</ul>
