@@ -1,4 +1,4 @@
-// The home page's live demo: a sender and a receiver in one page, two sockets in one relay room. Nothing opens before Start.
+// The live demo on /tools/: a sender and a receiver in one page, two sockets in one relay room. Nothing opens before Start.
 import { encode, decode, MAP, PING, PONG, CLOCK, SAMPLES } from './src/frame.mjs';
 import { samplesMap } from './src/map.mjs';
 import { sampleBatcher } from './src/batcher.mjs';
@@ -84,7 +84,7 @@ function start() {
       setInterval(sendMap, 1000),
       setInterval(() => sendOn(txWs, encode({ type: PING, stream, seq: pingSeq++, clock: nowUs() })), 250),
       setInterval(sendClock, 1000),
-      setTimeout(() => stop('stopped after a minute'), RUN_MS),
+      setTimeout(() => stop(`stopped after ${RUN_MS / 1000} s`), RUN_MS),
     );
   }
 

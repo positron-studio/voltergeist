@@ -32,9 +32,9 @@ toggles every 250 ms.
 
 ## Limitations
 
-- UDP only. A browser cannot send UDP: from the browser pages, use `tools/bridge.mjs` to a UDP port, or the MIDI path
-  (`docs/examples/live.md`).
-- The plugin version 2.0.0 is VCV's required major version, not a release number.
+- UDP only. A browser cannot send UDP: from the browser pages, use `tools/relay.mjs` between a relay room and Rack
+  (`docs/examples/vcv-browser.md`), `tools/bridge.mjs` to a UDP port, or the MIDI path (`docs/examples/live.md`).
+- The plugin version (2.1.0) starts with 2 because VCV requires its own major version; it is not a release number.
 
 ## Source
 

@@ -1,84 +1,97 @@
-<section class="hero">
-<h1>Patch across machines.</h1>
-<p class="lede">voltergeist streams timestamped control signals and musical events between software, instruments and
-electronics. A knob, an LFO or a gate on one machine arrives on another as a steady signal, played out a fixed delay after
-it was made, so the network's jitter does not reach the output.</p>
-<p class="actions"><a class="button" href="#demo">Try it in this page</a><a class="button ghost" href="/start/">Quickstart</a><a class="button ghost" href="/protocol/">Read the protocol</a><a class="button ghost" href="https://github.com/positron-studio/voltergeist">View source</a></p>
+<div class="home">
+<h1>Control voltage over digital links.</h1>
+<p class="intro">Voltergeist is an open protocol for controlling CV-capable hardware over USB, serial or a network. Send sampled voltages and timed events to a receiver that reconstructs the signal: in software today, and through a DAC once one is wired.</p>
+<ul class="chips"><li>Portable C99 core</li><li>MIT license</li><li>Draft v1</li></ul>
+
+<section id="try" aria-labelledby="try-h">
+<h2 id="try-h">Try it: jitter versus playback delay.</h2>
+<p>Each packet carries a batch of samples and their timing. Network jitter changes when packets arrive, not when their samples should play.</p>
+<div class="model">
+<div class="bar">
+<label>Signal <select id="wave"><option value="sine">Sine</option><option value="square">Square</option></select></label>
+<label>Jitter <input id="jitter" type="range" min="0" max="160" value="70" aria-describedby="jv"> <output id="jv" for="jitter">70 ms</output></label>
+<label>Playback delay <input id="buffer" type="range" min="0" max="240" value="120" aria-describedby="bv"> <output id="bv" for="buffer">120 ms</output></label>
+</div>
+<div class="scroll">
+<svg id="timeline" viewBox="0 0 920 350" role="img" aria-label="Source samples, packet send and arrival times, and reconstructed voltage on a common time axis"></svg>
+</div>
+<div class="bar">
+<ul class="meta"><li class="tag">Interactive timing model</li><li>10 samples per packet</li><li>200 Hz</li><li>10 ms minimum transit</li></ul>
+<span class="result" id="result" aria-live="polite">-</span>
+</div>
+</div>
+<p>The receiver schedules samples by their timestamps. A larger playback delay gives late packets more time to arrive. Missing samples in this model hold the last value.</p>
+<p class="note">This model runs in your browser and sends nothing. A real connection through a relay: <a href="/tools/#live">the live demo on the Tools page</a>.</p>
+<noscript><p class="note">The timing model needs JavaScript.</p></noscript>
+</section>
+<script type="module" src="/timing-model.mjs"></script>
+
+<section id="make" aria-labelledby="make-h">
+<h2 id="make-h">Control real hardware.</h2>
+<p>Generate CV in software. Send the values over a digital link to a compatible receiver, which converts them back to analog voltages for your equipment.</p>
+<div class="grid">
+<svg class="diagram" viewBox="0 0 460 100" role="img" aria-label="Digital source through a receiver and DAC to CV hardware">
+<rect class="node" x="2" y="20" width="100" height="60" rx="4"/>
+<text x="52" y="45" text-anchor="middle">Source</text>
+<text class="muted" x="52" y="62" text-anchor="middle">samples</text>
+<path class="wire" d="M102 50 H175"/>
+<text class="muted" x="138" y="39" text-anchor="middle">digital</text>
+<rect class="node" x="175" y="20" width="125" height="60" rx="4"/>
+<text x="237" y="45" text-anchor="middle">Receiver</text>
+<text class="muted" x="237" y="62" text-anchor="middle">DAC</text>
+<path class="wire" d="M300 50 H355"/>
+<text class="muted" x="327" y="39" text-anchor="middle">CV</text>
+<rect class="node" x="355" y="20" width="103" height="60" rx="4"/>
+<text x="406" y="45" text-anchor="middle">Hardware</text>
+<text class="muted" x="406" y="62" text-anchor="middle">CV input</text>
+</svg>
+<div class="box">
+<b>Build or integrate a receiver</b>
+<p>Reference firmware and hardware research for converting digital samples into physical CV.</p>
+<p class="status-line">The Pico 2 W firmware runs on a real Pico, not yet wired to a DAC. The hardware designs are not yet built.</p>
+<div class="links"><a href="/pico/">Pico firmware</a><a href="/hardware/">Hardware</a></div>
+</div>
+</div>
 </section>
 
-<section class="demo" id="demo" aria-labelledby="demo-h">
-<h2 id="demo-h">A live connection, through a relay</h2>
-<p>Networked, not simulated. Start opens two WebSocket connections from this tab to positron's relay
-(<code>wss://ws.positron.studio</code>, a room on Cloudflare that nobody else knows). One sends four test signals at 500 Hz;
-the other receives them back from the relay and plays each sample 150 ms after it was made. It stops by itself after a
-minute. To connect two devices instead, use the <a href="/tools/">tools</a>.</p>
-<div class="row">
-<button id="go" type="button" data-on="false">Start</button>
-<span class="state" id="state" role="status" aria-live="polite">not started</span>
+<section id="core" aria-labelledby="core-h">
+<div class="grid">
+<div>
+<h2 id="core-h">Portable C99 core.</h2>
+<p>Embed the protocol in firmware or native applications with the portable C99 implementation. JavaScript provides a companion implementation for browsers and development tools. Both speak the same wire format.</p>
+<div class="links"><a href="/start/">Quickstart</a><a href="/c/">C implementation</a><a href="/spec/">Wire format</a></div>
 </div>
-<div class="bars" id="bars">
-<div class="ch"><span>ramp</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
-<div class="ch"><span>sine</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
-<div class="ch"><span>square</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
-<div class="ch"><span>triangle</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<svg class="diagram" viewBox="0 0 400 120" role="img" aria-label="The C99 core and the JavaScript library share one wire format">
+<rect class="node" x="10" y="10" width="180" height="42" rx="4"/>
+<rect class="node" x="210" y="10" width="180" height="42" rx="4"/>
+<text x="100" y="36" text-anchor="middle">C99 core</text>
+<text x="300" y="36" text-anchor="middle">JavaScript</text>
+<path class="wire" d="M100 52 V70 H300 V52 M200 70 V82"/>
+<rect class="node" x="80" y="82" width="240" height="32" rx="4"/>
+<text x="200" y="103" text-anchor="middle">Shared wire format</text>
+</svg>
 </div>
-<dl class="facts" id="facts">
-<div><dt>received</dt><dd>-</dd></div>
-<div><dt>lost</dt><dd>-</dd></div>
-<div><dt>late, not played</dt><dd>-</dd></div>
-<div><dt>round trip, ms</dt><dd>-</dd></div>
-<div><dt>clock</dt><dd>-</dd></div>
-<div><dt>age p95, ms</dt><dd>-</dd></div>
-</dl>
-<noscript><p>The demo needs JavaScript. Everything else on this site reads without it.</p></noscript>
 </section>
-<script type="module" src="/demo.mjs"></script>
 
-<h2 id="make">Make something</h2>
-<p>Recipes that have been run, each with its setup, the expected result and what it was not tested on.</p>
-<ul class="recipes">
-<li><a href="/examples/relay/">Browser to browser</a><span>a test signal from one browser plays out in another, anywhere</span><span class="tag ok">tested</span></li>
-<li><a href="/examples/pi/">Laptop to a Raspberry Pi</a><span>8 channels at 1 kHz over UDP on a home network</span><span class="tag ok">measured, 0 lost</span></li>
-<li><a href="/examples/pico/">Chrome to a Pico on a cable</a><span>a browser drives a Pico 2 W over USB: four channels and four gates</span><span class="tag part">runs on a Pico, no DAC wired yet</span></li>
-<li><a href="/examples/vcv/">VCV Rack</a><span>a stream as CV and gates inside Rack, no MIDI between</span><span class="tag part">tested on Linux, not yet on macOS</span></li>
-<li><a href="/examples/live/">Ableton Live through Web MIDI</a><span>a stream as 14 bit MIDI CCs</span><span class="tag todo">built, not yet tested in Live</span></li>
-</ul>
-
-<h2 id="how">How it works</h2>
-{{signal}}
-<p>Every sample carries the sender's clock. The receiver learns the offset between the two clocks and plays each sample a
-fixed delay after it was made, so samples that arrive unevenly come out evenly. A sample that arrives after its time is
-counted late and not played; a lost one is counted and the output holds. The delay trades latency for jitter tolerance:
-it does not remove loss. Timing in detail: <a href="/protocol/">Protocol</a>.</p>
-
-<h2 id="use">Install and integrate</h2>
-<div class="table"><table>
-<thead><tr><th>to</th><th>use</th><th>get it</th></tr></thead>
+<section id="why" aria-labelledby="why-h">
+<h2 id="why-h">Why a protocol for CV?</h2>
+<p>Imagine sending a 1 kHz modulation stream to a remote DAC. You need to describe not only the voltage values, but also their spacing in time, channel identity and what the receiver should do when data arrives late. Existing standards cover parts of this problem.</p>
+<div class="table"><table class="compare">
+<thead><tr><th>Protocol</th><th>What it already does well</th><th>What a CV endpoint still needs</th></tr></thead>
 <tbody>
-<tr><td>Send and receive from a terminal</td><td>Node 22, <code>tools/send.mjs</code>, <code>tools/receive.mjs</code></td><td>clone the repository: <a href="/start/">Quickstart</a></td></tr>
-<tr><td>Write your own sender or receiver in JavaScript</td><td><code>src/index.mjs</code>, Node and browser, no dependencies</td><td>clone; no npm package yet: <a href="/develop/">Develop</a></td></tr>
-<tr><td>Embed it in a plugin or a microcontroller</td><td>one C99 header, no allocation</td><td><a href="/c/">C</a>, {{header}}</td></tr>
-<tr><td>Drive a Pico 2 W over USB</td><td>firmware and a browser page</td><td><a href="/pico/">Pico</a>, {{uf2}}</td></tr>
-<tr><td>Receive in VCV Rack</td><td>a Rack 2 module</td><td><a href="/vcv/">VCV</a>{{vcv}}</td></tr>
-<tr><td>Implement it yourself</td><td>the wire format and golden frames</td><td><a href="/spec/">Spec</a>, <a href="/vectors/">Vectors</a></td></tr>
+<tr><td>MIDI 1.0 and 2.0</td><td>Notes, controllers, musical interoperability. MIDI 2.0 adds higher resolution and timing facilities.</td><td>A regular multichannel sample-stream convention and reconstruction policy.</td></tr>
+<tr><td>OSC</td><td>Flexible numeric messages, bundles and timestamps.</td><td>Agreed sample batching, sequence tracking, buffering and interpolation conventions.</td></tr>
+<tr><td>RTP and RTCP</td><td>Timestamped streams, sequence numbers and reception feedback.</td><td>A CV payload format and endpoint semantics. A credible alternative on IP networks.</td></tr>
+<tr><td>USB Audio and network audio</td><td>Continuous multichannel samples and established audio timing.</td><td>DC-coupled hardware, voltage calibration and CV-specific event semantics. Often sufficient for audio-style CV.</td></tr>
+<tr><td>DMX512, Art-Net and sACN</td><td>Lighting channel values and repeated state updates.</td><td>Higher-rate sampled modulation and explicit sample-level playback timing.</td></tr>
+<tr class="us"><td>Voltergeist</td><td>Timestamped CV sample batches and events, with a portable C99 implementation.</td><td>A compatible receiver, DAC and calibrated analog output.</td></tr>
 </tbody></table></div>
+<p>Use MIDI and OSC where they already work. Bridge them into Voltergeist when you need a sampled CV stream. RTP is a close architectural relative; Voltergeist uses its own framing to support small embedded endpoints and non-IP links as well. More in <a href="/why/">Why</a>.</p>
+</section>
 
-<h2 id="status">Status and limitations</h2>
-<p>Draft v1, MIT licensed, a research project rather than a product. What exists and what backs it:</p>
-<div class="table"><table class="status">
-<thead><tr><th>part</th><th>state</th><th>evidence</th></tr></thead>
-<tbody>
-<tr><td>wire format</td><td>draft v1, may change</td><td><a href="/spec/">spec</a>, <a href="/vectors/">golden vectors</a></td></tr>
-<tr><td>JS library and tools</td><td>implemented, tested</td><td>296 tests in <code>npm test</code>, all passing on 2026-12-06 (<a href="/develop/#tests">Develop</a>)</td></tr>
-<tr><td>browser pages via the relay</td><td>implemented, tested</td><td>52 checks in headless Chrome, real relay traffic (<a href="/examples/relay/">recipe</a>)</td></tr>
-<tr><td>C99 header</td><td>implemented, tested</td><td>8,300 checks in a container (<a href="/c/">C</a>)</td></tr>
-<tr><td>VCV Rack module</td><td>tested on Linux</td><td>unit, stress and headless Rack runs; not run on macOS or Windows (<a href="/vcv/">VCV</a>)</td></tr>
-<tr><td>Pico 2 W firmware</td><td>runs on a real Pico</td><td>0 lost over USB; no DAC wired, no voltage measured (<a href="/pico/">Pico</a>)</td></tr>
-<tr><td>DAC outputs (MCP4728)</td><td>code tested, never wired</td><td><a href="/hardware/">Hardware</a></td></tr>
-<tr><td>OSC and MIDI out</td><td>implemented, unit tested</td><td>no run into a host or a device recorded</td></tr>
-<tr><td>several receivers on one stream</td><td>not supported</td><td>one receiver per room</td></tr>
-<tr><td>authentication, encryption</td><td>none</td><td>use a trusted network, or a room nobody else knows</td></tr>
-<tr><td>npm package, releases</td><td>none</td><td>clone the repository</td></tr>
-</tbody></table></div>
-<p>Measurements with their dates and machines, studio notes and hardware research are in the
-<a href="/notebook/">engineering notebook</a>. Why a new format and not RTP, OSC or MIDI: <a href="/why/">Why</a>.</p>
+<section id="tools" aria-labelledby="tools-h">
+<h2 id="tools-h">Tools for development and testing.</h2>
+<p>Generate, inspect and route signals without physical hardware. Use MIDI bridges and VCV Rack to integrate existing musical workflows. The VCV Rack plugin has a receiver and a sender module, tested on Linux only. The MIDI bridge is not yet tested in a DAW.</p>
+<div class="links"><a href="/tools/">Browser tools</a><a href="/vcv/">VCV Rack</a><a href="/start/">CLI and quickstart</a><a href="/examples/">Examples</a></div>
+</section>
+</div>

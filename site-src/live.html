@@ -1,0 +1,27 @@
+<section class="live" id="live" aria-labelledby="live-h">
+<h2 id="live-h">A live connection, through a relay</h2>
+<p>Networked, not simulated. Start opens two WebSocket connections from this tab to positron's relay
+(<code>wss://ws.positron.studio</code>, a room on Cloudflare that nobody else knows). One sends four test signals at 500 Hz;
+the other receives them back from the relay and plays each sample 150 ms after it was made. It stops by itself after a
+minute.</p>
+<div class="row">
+<button id="go" type="button" data-on="false">Start</button>
+<span class="state" id="state" role="status" aria-live="polite">not started</span>
+</div>
+<div class="bars" id="bars">
+<div class="ch"><span>ramp</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>sine</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>square</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+<div class="ch"><span>triangle</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
+</div>
+<dl class="facts" id="facts">
+<div><dt>received</dt><dd>-</dd></div>
+<div><dt>lost</dt><dd>-</dd></div>
+<div><dt>late, not played</dt><dd>-</dd></div>
+<div><dt>round trip, ms</dt><dd>-</dd></div>
+<div><dt>clock</dt><dd>-</dd></div>
+<div><dt>age p95, ms</dt><dd>-</dd></div>
+</dl>
+<noscript><p>The demo needs JavaScript. Everything else on this site reads without it.</p></noscript>
+</section>
+<script type="module" src="/demo.mjs"></script>

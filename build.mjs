@@ -57,7 +57,7 @@ const DOWNLOADS = [
   ...readdirSync(join(ROOT, 'vectors')).filter((n) => n.endsWith('.json')).sort().map((n) => ({ from: `vectors/${n}`, to: `vectors/${n}`, page: 'vectors', what: '' })),
 ].filter((d) => has(d.from));
 
-const PICTURES = [...(has("plugins/vcv/panel.png") ? ["plugins/vcv/panel.png"] : []), ...readdirSync(join(ROOT, "hardware")).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/${n}`), ...readdirSync(join(ROOT, 'hardware/ltc2668')).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/ltc2668/${n}`)];
+const PICTURES = [...['plugins/vcv/panel.png', 'plugins/vcv/panel-tx.png'].filter(has), ...readdirSync(join(ROOT, "hardware")).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/${n}`), ...readdirSync(join(ROOT, 'hardware/ltc2668')).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/ltc2668/${n}`)];
 
 // Build outputs and local caches: never linked to GitHub, where they do not exist.
 const IGNORED = ['site/', 'firmware/pico/build', 'firmware/.cache', 'plugins/vcv/dist', 'plugins/vcv/build', 'node_modules', '.wrangler'];
@@ -99,7 +99,7 @@ const template = readFileSync(join(SRC, 'template.html'), 'utf8');
 const nav = (here) => SECTIONS.map((s) => `<a href="${s.href}"${s.id === here ? ' aria-current="page"' : ''}>${s.nav}</a>`).join('') + `<a class="ext" href="${GITHUB}">GitHub</a>`;
 function page({ path, title, description, body, here = path, file = path ? `${path}/index.html` : 'index.html' }) {
   const html = template
-    .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: patch across machines' : `${title}, voltergeist`))
+    .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: control voltage over digital links' : `${title}, voltergeist`))
     .replaceAll('{{description}}', esc(description))
     .replace('{{nav}}', nav(here))
     .replace('{{body}}', body);
@@ -117,7 +117,7 @@ const downloadBox = (pageName) => {
 
 function toc(headings) {
   const h2 = headings.filter((h) => h.level === 2);
-  if (h2.length < 4) return '';
+  if (h2.length < 2 || headings.filter((h) => h.level <= 3).length < 4) return '';
   const items = [];
   for (const h of headings) {
     if (h.level === 2) items.push({ ...h, kids: [] });
@@ -126,6 +126,12 @@ function toc(headings) {
   const li = (h) => `<li><a href="#${h.id}">${h.html}</a>${h.kids?.length ? `<ul>${h.kids.map(li).join('')}</ul>` : ''}</li>`;
   return `<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul>${items.map(li).join('')}</ul></details></nav>`;
 }
+// The headings of a page written as HTML, for its contents list.
+const headingsOf = (html) => [...html.matchAll(/<h([23]) id="([^"]+)">([^]*?)<\/h\1>/g)].map((m) => ({ level: Number(m[1]), id: m[2], html: m[3] }));
+// A page with a contents list gets it as a sidebar beside the article (a block above it on a narrow screen).
+const withToc = (article, contents) => (contents
+  ? `<div class="with-toc"><aside class="side">${contents}</aside>${article}</div><script type="module" src="/toc.mjs"></script>`
+  : article);
 
 const DESCRIPTIONS = {
   start: 'Run a voltergeist sender and receiver in two terminals, and what is tested.',
@@ -135,6 +141,7 @@ const DESCRIPTIONS = {
   'examples/pi': 'A laptop sending 8 channels at 1 kHz to a Raspberry Pi over UDP.',
   'examples/pico': 'Chrome driving a Pico 2 W over a USB cable.',
   'examples/vcv': 'A voltergeist stream as CV and gates in VCV Rack.',
+  'examples/vcv-browser': 'VCV Rack and a browser page through a relay room, both ways, with tools/relay.mjs.',
   'examples/live': 'A voltergeist stream as 14 bit MIDI into Ableton Live through Web MIDI. Not yet tested in Live.',
   spec: 'The voltergeist wire format, draft v1.',
   why: 'Why voltergeist and not RTP, OSC or MIDI, in one table.',
@@ -162,7 +169,8 @@ for (const a of document.querySelectorAll('a.tool')) {
   const q = new URLSearchParams({ relay: 'wss://ws.positron.studio', room });
   if (a.dataset.tool !== 'serial') a.href = '/tools/' + a.dataset.tool + '?' + q;
 }
-</script></section>`;
+</script></section>
+${readFileSync(join(SRC, 'live.html'), 'utf8')}`;
 
 for (const d of DOCS) {
   const r = resolver(d.src);
@@ -173,11 +181,13 @@ for (const d of DOCS) {
     md.headings.push({ level: 2, id: 'pictures', html: 'Pictures' });
   }
   const title = d.title ?? md.title.replace(/<[^>]+>/g, '');
-  const body = `<article class="doc"><h1>${d.title ? esc(d.title) : md.title}</h1>
+  const article = `<article class="doc"><h1>${d.title ? esc(d.title) : md.title}</h1>
 ${d.section === 'notebook' && d.path !== 'notebook' ? '<p class="crumb"><a href="/notebook/">Engineering notebook</a></p>' : ''}${d.path.startsWith('examples/') ? '<p class="crumb"><a href="/examples/">Examples</a></p>' : ''}<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
-${d.path === 'tools' ? toolsIntro : ''}${downloadBox(d.path)}${toc(md.headings)}
+${d.path === 'tools' ? toolsIntro : ''}${downloadBox(d.path)}
 ${md.html}
 ${extra}</article>`;
+  const heads = d.path === 'tools' ? [{ level: 2, id: 'open-h', html: 'Open the pages' }, { level: 2, id: 'live', html: 'A live connection' }, ...md.headings] : md.headings;
+  const body = withToc(article, toc(heads));
   page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body, here: d.section });
 }
 
@@ -202,21 +212,21 @@ const dl = (d, label) => (d ? `<a href="/${d.to}" download>${label}</a> (${kb(st
   const uf2 = DOWNLOADS.find((d) => d.to.endsWith('.uf2'));
   const header = DOWNLOADS.find((d) => d.to === 'c/voltergeist.h');
   const vcv = DOWNLOADS.filter((d) => d.page === 'vcv');
-  const body = readFileSync(join(SRC, 'home.html'), 'utf8')
-    .replace('{{signal}}', readFileSync(join(SRC, 'signal.html'), 'utf8'))
+  page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: readFileSync(join(SRC, 'home.html'), 'utf8'), here: '' });
+  const status = readFileSync(join(SRC, 'status.html'), 'utf8')
     .replace('{{uf2}}', uf2 ? dl(uf2, 'firmware') : 'built in a container')
     .replace('{{header}}', header ? dl(header, 'voltergeist.h') : '')
     .replace('{{vcv}}', vcv.length ? `, ${vcv.length} builds to download` : '');
-  page({ path: '', title: 'voltergeist', description: 'Stream timestamped control signals and musical events between software, instruments and electronics.', body, here: '' });
+  page({ path: 'status', title: 'Status', description: 'What exists in voltergeist, what backs it, and how to get it.', body: withToc(status, toc(headingsOf(status))), here: '' });
   const proto = readFileSync(join(SRC, 'protocol.html'), 'utf8').replace('{{timing}}', readFileSync(join(SRC, 'timing.html'), 'utf8'));
-  page({ path: 'protocol', title: 'Protocol', description: 'The voltergeist protocol in brief: streams, a map, a clock, one frame, timing and transports.', body: proto, here: 'protocol' });
+  page({ path: 'protocol', title: 'Protocol', description: 'The voltergeist protocol in brief: streams, a map, a clock, one frame, timing and transports.', body: withToc(proto, toc(headingsOf(proto))), here: 'protocol' });
 }
 
 // 404.
 page({ path: '', file: '404.html', title: 'Not found', description: 'Not found.', here: '', body: '<article class="doc"><h1>Not found</h1><p>Nothing lives at this address. The pages are listed at the top, and the home page is <a href="/">here</a>.</p></article>' });
 
 // Static files: the stylesheet, the icon, the demo, the browser pages and the library they import.
-for (const f of ['style.css', 'icon.svg', 'favicon.ico', 'demo.mjs']) copy(`site-src/${f}`, f);
+for (const f of ['style.css', 'icon.svg', 'favicon.ico', 'demo.mjs', 'timing-model.mjs', 'toc.mjs']) copy(`site-src/${f}`, f);
 copy('LICENSE', 'licence.txt');
 for (const d of DOWNLOADS) copy(d.from, d.to);
 for (const p of PICTURES) copy(p, p);

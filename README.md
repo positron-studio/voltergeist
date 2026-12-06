@@ -53,7 +53,7 @@ own sender in 25 lines (`docs/minimal-send.mjs`). The library and every flag: `d
 
 ## Try it without installing anything
 
-The website's home page runs a sender and a receiver in one tab, connected through positron's public relay
+The live demo at https://voltergeist.positron.studio/tools/#live runs a sender and a receiver in one tab, connected through positron's public relay
 (`wss://ws.positron.studio`, a WebSocket room on Cloudflare). The browser pages that send a test signal or MIDI input and
 receive into a MIDI output are at https://voltergeist.positron.studio/tools/.
 

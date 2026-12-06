@@ -68,6 +68,7 @@ ignored and the tool starts.
 | `tools/receive.mjs` | UDP receiver: plays every stream out `--delay` ms after its clock, prints, and drives outputs | `--port 9100 --delay 20 --mode hold\|interpolate --event-late 10 --osc host:port --osc-rate 200 --osc-steady Hz --seconds 0 --json file --quiet`, and the outputs below |
 | `tools/measure.mjs` | one loopback run of both, then a summary of loss, delay and jitter | `--seconds 20 --rate 1000 --channels 4 --batch 10 --redundant [r] --loss 0 --delay 20 --gate` |
 | `tools/bridge.mjs` | WebSocket in, UDP out, for a browser; also serves the send page | `--port 8090 --to 127.0.0.1:9100 --host 127.0.0.1` |
+| `tools/relay.mjs` | UDP and a relay room, both ways: datagrams on the port go into the room, frames from the room go to `--to` and to any recent UDP sender; the relay's echo is dropped | `--room name --port 9100 --to host:port --relay wss://ws.positron.studio` |
 | `web/serve.mjs` | serves `web/` and `src/`, and relays WebSocket rooms between browsers like positron's relay | `--port 8091 --host 127.0.0.1` |
 
 ### Timing and loss
@@ -113,8 +114,9 @@ simpler path (`docs/examples/live.md`).
 
 Two machines behind home routers cannot reach each other directly; a relay with a public address forwards frames
 unchanged. The browser pages use positron's relay, a WebSocket room on Cloudflare (`wss://ws.positron.studio/room/<room>/ws`):
-every binary message goes to every socket in the room. The UDP tools do not speak WebSocket; `tools/bridge.mjs` joins the
-two. An adapter for any other transport is a few lines: send `encode(frame)` bytes, hand received bytes to `decode`, and
+every binary message goes to every socket in the room. The UDP tools do not speak WebSocket; `tools/relay.mjs` joins a UDP port to a relay room both ways (measured
+2026-12-06: `send.mjs` into one relay tool, through the room, out of a second into `receive.mjs`: 11,896 samples, 0 lost,
+24 late at 120 ms, round trip 59 ms), and `tools/bridge.mjs` joins one browser to one UDP port without a relay. An adapter for any other transport is a few lines: send `encode(frame)` bytes, hand received bytes to `decode`, and
 over a byte stream wrap them with `encodeStream` and `streamReader`. The relay never rewrites a frame, so the receiver's
 clock offset needs both legs (sender to relay, relay to receiver; SPEC.md 5.4). There is no authentication (extension
 type 1 is reserved for it): anybody who knows a room's name can join it.

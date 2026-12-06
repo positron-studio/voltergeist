@@ -43,6 +43,7 @@ between pages on that machine with no internet; with no `relay` parameter the pa
 - [Out to Ableton Live through Web MIDI](../docs/examples/live.md) (not yet tested in Live)
 - [Chrome to a Pico on a USB cable](../docs/examples/pico.md)
 - The send page into the UDP tools through `tools/bridge.mjs`: [Develop](../docs/develop.md#across-the-internet)
+- [VCV Rack and the browser](../docs/examples/vcv-browser.md) through `tools/relay.mjs`, UDP and a relay room both ways
 
 How these pages were used between the studio's machines: [studio setup](../notebook/studio-setup.md) in the notebook.
 

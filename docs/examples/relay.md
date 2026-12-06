@@ -4,7 +4,7 @@
 with the loss and lateness counted.
 
 **State:** tested 2026-12-06. `node web/check.mjs` runs exactly this in headless Chrome 158 on macOS, through the
-public relay, and checks every frame (52 of 52 on the second run that day). By hand: the home page demo is the same
+public relay, and checks every frame (52 of 52 on the second run that day). By hand: the live demo on the Tools page is the same
 path in one tab.
 
 ## Prerequisites
