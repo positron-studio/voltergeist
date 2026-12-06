@@ -51,7 +51,7 @@ const DOCS = [
 // Only once plugins/vcv/README.md exists: until then the plugin is being built and its page, which lists it, is not there.
 const vcvPlugins = has('plugins/vcv/README.md') && has('plugins/vcv/dist') ? readdirSync(join(ROOT, 'plugins/vcv/dist')).filter((n) => n.endsWith('.vcvplugin')) : [];
 const DOWNLOADS = [
-  { from: 'c/voltergeist.h', to: 'c/voltergeist.h', page: 'c', what: 'the C99 core, one header' },
+  { from: 'c/voltergeist.h', to: 'c/voltergeist.h', page: 'c', what: 'the C core, one header' },
   { from: 'firmware/pico/build/voltergeist-rx.uf2', to: 'pico/voltergeist-rx.uf2', page: 'pico', what: 'the firmware for a Pico 2 W, to copy onto its RP2350 drive' },
   ...vcvPlugins.map((n) => ({ from: `plugins/vcv/dist/${n}`, to: `vcv/${n}`, page: 'vcv', what: 'the VCV Rack plugin' })),
   ...readdirSync(join(ROOT, 'vectors')).filter((n) => n.endsWith('.json')).sort().map((n) => ({ from: `vectors/${n}`, to: `vectors/${n}`, page: 'vectors', what: '' })),
@@ -148,7 +148,7 @@ const DESCRIPTIONS = {
   hardware: 'What turns voltergeist samples into voltages, and what has been built.',
   pico: 'The Pico 2 W cable receiver firmware: build, tests, flashing and wiring.',
   vcv: 'The voltergeist module for VCV Rack.',
-  c: 'The voltergeist wire format in one C99 header.',
+  c: 'The voltergeist wire format in one C header.',
   tools: 'Browser pages that send, receive and drive a Pico, with nothing to install.',
   notebook: 'Measurements, studio notes and hardware research behind voltergeist.',
 };

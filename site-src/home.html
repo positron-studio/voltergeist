@@ -1,7 +1,7 @@
 <div class="home">
 <h1>Control voltage over digital links.</h1>
 <p class="intro">Voltergeist is an open protocol for controlling CV-capable hardware over USB, serial or a network. Send sampled voltages and timed events to a receiver that reconstructs the signal: in software today, and through a DAC once one is wired.</p>
-<ul class="chips"><li>Portable C99 core</li><li>MIT license</li><li>Draft v1</li></ul>
+<ul class="chips"><li>Portable C core</li><li>MIT license</li><li>Draft v1</li></ul>
 
 <section id="try" aria-labelledby="try-h">
 <h2 id="try-h">Try it: jitter versus playback delay.</h2>
@@ -57,14 +57,14 @@
 <section id="core" aria-labelledby="core-h">
 <div class="grid">
 <div>
-<h2 id="core-h">Portable C99 core.</h2>
-<p>Embed the protocol in firmware or native applications with the portable C99 implementation. JavaScript provides a companion implementation for browsers and development tools. Both speak the same wire format.</p>
+<h2 id="core-h">Portable C core.</h2>
+<p>Embed the protocol in firmware or native applications with the portable C implementation. JavaScript provides a companion implementation for browsers and development tools. Both speak the same wire format.</p>
 <div class="links"><a href="/start/">Quickstart</a><a href="/c/">C implementation</a><a href="/spec/">Wire format</a></div>
 </div>
-<svg class="diagram" viewBox="0 0 400 120" role="img" aria-label="The C99 core and the JavaScript library share one wire format">
+<svg class="diagram" viewBox="0 0 400 120" role="img" aria-label="The C core and the JavaScript library share one wire format">
 <rect class="node" x="10" y="10" width="180" height="42" rx="4"/>
 <rect class="node" x="210" y="10" width="180" height="42" rx="4"/>
-<text x="100" y="36" text-anchor="middle">C99 core</text>
+<text x="100" y="36" text-anchor="middle">C core</text>
 <text x="300" y="36" text-anchor="middle">JavaScript</text>
 <path class="wire" d="M100 52 V70 H300 V52 M200 70 V82"/>
 <rect class="node" x="80" y="82" width="240" height="32" rx="4"/>
@@ -79,12 +79,17 @@
 <div class="table"><table class="compare">
 <thead><tr><th>Protocol</th><th>What it already does well</th><th>What a CV endpoint still needs</th></tr></thead>
 <tbody>
-<tr><td>MIDI 1.0 and 2.0</td><td>Notes, controllers, musical interoperability. MIDI 2.0 adds higher resolution and timing facilities.</td><td>A regular multichannel sample-stream convention and reconstruction policy.</td></tr>
+<tr><td>MIDI 1.0</td><td>Notes, controllers and clock, understood by almost every instrument.</td><td>Resolution beyond 7-bit or 14-bit controllers, timestamps and sample streams.</td></tr>
+<tr><td>MIDI 2.0</td><td>Notes and controllers at 32-bit resolution, with jitter-reduction timestamps.</td><td>A regular multichannel sample-stream convention and reconstruction policy.</td></tr>
 <tr><td>OSC</td><td>Flexible numeric messages, bundles and timestamps.</td><td>Agreed sample batching, sequence tracking, buffering and interpolation conventions.</td></tr>
-<tr><td>RTP and RTCP</td><td>Timestamped streams, sequence numbers and reception feedback.</td><td>A CV payload format and endpoint semantics. A credible alternative on IP networks.</td></tr>
-<tr><td>USB Audio and network audio</td><td>Continuous multichannel samples and established audio timing.</td><td>DC-coupled hardware, voltage calibration and CV-specific event semantics. Often sufficient for audio-style CV.</td></tr>
-<tr><td>DMX512, Art-Net and sACN</td><td>Lighting channel values and repeated state updates.</td><td>Higher-rate sampled modulation and explicit sample-level playback timing.</td></tr>
-<tr class="us"><td>Voltergeist</td><td>Timestamped CV sample batches and events, with a portable C99 implementation.</td><td>A compatible receiver, DAC and calibrated analog output.</td></tr>
+<tr><td>RTP</td><td>Timestamped streams and sequence numbers.</td><td>A CV payload format and endpoint semantics. A credible alternative on IP networks.</td></tr>
+<tr><td>RTCP</td><td>Reception feedback and clock mapping alongside RTP.</td><td>It reports on a stream and carries no values itself.</td></tr>
+<tr><td>USB Audio</td><td>Continuous multichannel samples on the audio clock.</td><td>DC-coupled hardware and voltage calibration. Often sufficient for audio-style CV.</td></tr>
+<tr><td>Network audio</td><td>Multichannel samples between machines on a shared clock.</td><td>DC-coupled outputs and CV-specific event semantics such as gates.</td></tr>
+<tr><td>DMX512</td><td>Lighting channel values, repeated as state, on one cable.</td><td>Higher-rate sampled modulation and explicit sample-level playback timing.</td></tr>
+<tr><td>Art-Net</td><td>DMX512 universes over IP.</td><td>As DMX512, no sample-level timing.</td></tr>
+<tr><td>sACN</td><td>DMX512 universes over IP, with priorities and multicast.</td><td>As DMX512, no sample-level timing.</td></tr>
+<tr class="us"><td>Voltergeist</td><td>Timestamped CV sample batches and events, with a portable C implementation.</td><td>A compatible receiver, DAC and calibrated analog output.</td></tr>
 </tbody></table></div>
 <p>Use MIDI and OSC where they already work. Bridge them into Voltergeist when you need a sampled CV stream. RTP is a close architectural relative; Voltergeist uses its own framing to support small embedded endpoints and non-IP links as well. More in <a href="/why/">Why</a>.</p>
 </section>
