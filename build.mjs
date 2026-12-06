@@ -99,7 +99,7 @@ const template = readFileSync(join(SRC, 'template.html'), 'utf8');
 const nav = (here) => SECTIONS.map((s) => `<a href="${s.href}"${s.id === here ? ' aria-current="page"' : ''}>${s.nav}</a>`).join('') + `<a class="ext" href="${GITHUB}">GitHub</a>`;
 function page({ path, title, description, body, here = path, file = path ? `${path}/index.html` : 'index.html' }) {
   const html = template
-    .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: control voltage over digital links' : `${title}, voltergeist`))
+    .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: control voltage over the network' : `${title}, voltergeist`))
     .replaceAll('{{description}}', esc(description))
     .replace('{{nav}}', nav(here))
     .replace('{{body}}', body);
