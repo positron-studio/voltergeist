@@ -2,6 +2,7 @@
  {
   "name": "reordered-samples",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1, 6",
   "about": "three frames arrive A, C, B before their play time: played in sample order",
   "config": {
@@ -10,7 +11,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -103,6 +113,7 @@
  {
   "name": "duplicate-trigger",
   "status": "defined",
+  "profile": "events",
   "spec": "4.1 Redundancy, 4.2 Redundancy, 6.2",
   "about": "an EVENTS frame sent twice and repeated once more under R fires each event once",
   "config": {
@@ -111,7 +122,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -175,6 +195,7 @@
  {
   "name": "redundant-samples-recover",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1 Redundancy",
   "about": "the frame carrying seq 0 and 1 is lost; the next frame repeats seq 1 under R, so only seq 0 is missing",
   "config": {
@@ -183,7 +204,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -241,6 +271,7 @@
  {
   "name": "sequence-wrap",
   "status": "defined",
+  "profile": "core",
   "spec": "2 (seq), 6.2",
   "about": "seq 0xfffffffe, 0xffffffff, then 0, 1: no gap across the wrap",
   "config": {
@@ -249,7 +280,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -317,6 +357,7 @@
  {
   "name": "sequence-wrap-reordered-first",
   "status": "defined",
+  "profile": "core",
   "spec": "2 (seq), 6.2",
   "about": "the first frame to arrive is the one after the wrap; the earlier one still sorts before it",
   "config": {
@@ -325,7 +366,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -393,6 +443,7 @@
  {
   "name": "equal-timestamps-events",
   "status": "defined",
+  "profile": "events",
   "spec": "6.2",
   "about": "three events at one clock, arriving out of seq order: they fire in seq order",
   "config": {
@@ -401,7 +452,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -456,6 +516,7 @@
  {
   "name": "step-two-samples",
   "status": "defined",
+  "profile": "core",
   "spec": "4.2, 6.2",
   "about": "a step is the old value and the new value at one clock (I, offsets 0 and 0): no ramp before it",
   "config": {
@@ -464,7 +525,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -532,6 +602,7 @@
  {
   "name": "invalid-numeric",
   "status": "defined",
+  "profile": "core",
   "spec": "2 (clock), 4.1 Values, 6",
   "about": "a frame with a NaN value and one with a NaN clock are rejected whole and play as loss; i16 extremes scale by min and max",
   "config": {
@@ -540,7 +611,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -658,6 +738,7 @@
  {
   "name": "receiver-joins-late",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1 (held), 6.3",
   "about": "data frames arrive before any MAP: held, then played from the MAP on",
   "config": {
@@ -666,7 +747,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -734,6 +824,7 @@
  {
   "name": "held-bounded",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1 (held), 6.6",
   "about": "seventy frames for a map that never comes: 64 held, the 6 oldest dropped and counted stale",
   "config": {
@@ -742,7 +833,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1115,6 +1215,7 @@
  {
   "name": "no-map-period",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1 Timing, No map",
   "about": "map id 0: a regular frame waits for a second frame to give the sample period",
   "config": {
@@ -1123,7 +1224,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1166,6 +1276,7 @@
  {
   "name": "no-map-period-reordered",
   "status": "defined",
+  "profile": "core",
   "spec": "4.1 Timing, No map",
   "about": "map id 0, the first two frames swapped: no period from a backwards pair, so playing starts with the third frame",
   "config": {
@@ -1174,7 +1285,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1232,6 +1352,7 @@
  {
   "name": "late-event-threshold",
   "status": "defined",
+  "profile": "events",
   "spec": "6",
   "about": "an event 5 ms past its play time fires at once; one 15 ms past is dropped",
   "config": {
@@ -1240,7 +1361,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1304,6 +1434,7 @@
  {
   "name": "future-timestamp-bounded",
   "status": "limitation",
+  "profile": "core",
   "spec": "6.6",
   "about": "a sample stamped far in the future, then normal ones, into a playout of 4: memory stays at 4, and the far sample is pushed out",
   "config": {
@@ -1312,7 +1443,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 4,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1395,6 +1535,7 @@
  {
   "name": "future-timestamp-stall",
   "status": "limitation",
+  "profile": "core",
   "spec": "6.6",
   "about": "the same with room to spare: the far sample stays next in line, so the output creeps toward it and later samples are not reached",
   "config": {
@@ -1403,7 +1544,16 @@
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1474,17 +1624,27 @@
   ]
  },
  {
-  "name": "map-change-drops-buffered",
-  "status": "limitation",
+  "name": "map-change-keeps-samples",
+  "status": "defined",
+  "profile": "core",
   "spec": "4.3 Lifecycle",
-  "about": "a new map id arrives while samples of the old map wait to play: they are dropped and the output is empty until the new samples",
+  "about": "a new map id with the same kind, channel count and format arrives while samples of the old map wait to play: they are kept",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1504,7 +1664,7 @@
    },
    {
     "at": 1002500,
-    "hex": "10030700000000000000000000000000020053007b226e616d65223a2262222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "hex": "10030700000000000000000038902e41020053007b226e616d65223a2262222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
     "expect": "map"
    },
    {
@@ -1516,8 +1676,20 @@
     "at": 1021000,
     "read": 7,
     "expect": {
-     "values": null,
-     "state": "empty"
+     "values": [
+      1
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1021500,
+    "read": 7,
+    "expect": {
+     "values": [
+      1.5
+     ],
+     "state": "ok"
     }
    },
    {
@@ -1533,17 +1705,27 @@
   ]
  },
  {
-  "name": "map-reorder-rollback",
-  "status": "limitation",
+  "name": "map-change-new-shape",
+  "status": "defined",
+  "profile": "core",
   "spec": "4.3 Lifecycle",
-  "about": "an old MAP delayed past a new one becomes current again: new frames are held until the new MAP is re-sent",
+  "about": "a new map with another format: the old map's buffered samples are dropped and the output is empty until a new sample plays",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
@@ -1557,8 +1739,87 @@
     "expect": "map"
    },
    {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
     "at": 1002500,
-    "hex": "10030700000000000000000000000000020053007b226e616d65223a2262222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "hex": "10030700000000000000000038902e41020053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22693136222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1004000,
+    "hex": "10010700020000000000000020942e4101020200020000000000ff7f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "read": 7,
+    "expect": {
+     "values": null,
+     "state": "empty"
+    }
+   },
+   {
+    "at": 1022000,
+    "read": 7,
+    "expect": {
+     "values": [
+      0
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1023000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "ok"
+    }
+   }
+  ]
+ },
+ {
+  "name": "map-rollback-ignored",
+  "status": "defined",
+  "profile": "core",
+  "spec": "4.3 Lifecycle",
+  "about": "an old MAP delayed past a new one has an older clock and is ignored: the new map stays current",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000011000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002500,
+    "hex": "10030700000000000000000020942e41020053007b226e616d65223a2262222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
     "expect": "map"
    },
    {
@@ -1568,21 +1829,21 @@
    },
    {
     "at": 1004500,
-    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
-    "expect": "map"
+    "hex": "10030700000000000000000038902e41010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "ignored"
    },
    {
     "at": 1006000,
     "hex": "100107000400000000000000c0a32e410101020002000000000080400000a040",
-    "expect": "held"
+    "expect": "data"
    },
    {
     "at": 1006000,
     "probe": 7,
     "expect": {
-     "samples": 0,
+     "samples": 4,
      "events": 0,
-     "held": 1,
+     "held": 0,
      "stale": 0
     }
    },
@@ -1590,14 +1851,11 @@
     "at": 1022000,
     "read": 7,
     "expect": {
-     "values": null,
-     "state": "empty"
+     "values": [
+      2
+     ],
+     "state": "ok"
     }
-   },
-   {
-    "at": 1023000,
-    "hex": "10030700000000000000000000000000020053007b226e616d65223a2262222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
-    "expect": "map"
    },
    {
     "at": 1024000,
@@ -1623,21 +1881,238 @@
  },
  {
   "name": "sender-restart-same-id",
-  "status": "limitation",
+  "status": "defined",
+  "profile": "core",
   "spec": "6.3",
-  "about": "a sender restarts on the same stream id and seq 0: its first samples repeat seen seqs and are dropped, and the output ramps from the old value",
+  "about": "a sender restarts on the same stream id and seq 0 after five seconds of silence: the stale timeout ended the old stream, so the new samples play, and the output holds the old value until they do",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000011000000000000000000000000000000000000000000000000005940",
+    "hex": "1013000012000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1004000,
+    "hex": "10010700020000000000000020942e4101010100020000000000004000004040",
+    "expect": "data"
+   },
+   {
+    "at": 1024000,
+    "read": 7,
+    "expect": {
+     "values": [
+      3
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 5000000,
+    "read": 7,
+    "expect": {
+     "values": [
+      3
+     ],
+     "state": "stale"
+    }
+   },
+   {
+    "at": 6004000,
+    "hex": "10030700000000000000000054e55641010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 6004000,
+    "hex": "10010700000000000000000054e5564101010100020000000000e0400000e040",
+    "expect": "data"
+   },
+   {
+    "at": 6004000,
+    "probe": 7,
+    "expect": {
+     "samples": 2,
+     "events": 0,
+     "held": 0,
+     "stale": 0
+    }
+   },
+   {
+    "at": 6010000,
+    "read": 7,
+    "expect": {
+     "values": [
+      3
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 6022000,
+    "read": 7,
+    "expect": {
+     "values": [
+      7
+     ],
+     "state": "ok"
+    }
+   }
+  ]
+ },
+ {
+  "name": "sender-restart-boot-clock",
+  "status": "defined",
+  "profile": "core",
+  "spec": "4.3 Lifecycle, 6.3",
+  "about": "a sender whose clock counts from boot restarts on the same id at once: its MAP is more than a second older than the stream's newest clock, so the stream starts afresh",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000013000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1004000,
+    "hex": "10010700020000000000000020942e4101010100020000000000004000004040",
+    "expect": "data"
+   },
+   {
+    "at": 1024000,
+    "read": 7,
+    "expect": {
+     "values": [
+      3
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 1101000,
+    "hex": "1013000014000000000000000000000000000000e0c830410000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 1101000,
+    "hex": "10030700000000000000000000408f40010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1103000,
+    "hex": "10010700000000000000000000409f4001010100020000000000e0400000e040",
+    "expect": "data"
+   },
+   {
+    "at": 1103000,
+    "probe": 7,
+    "expect": {
+     "samples": 2,
+     "events": 0,
+     "held": 0,
+     "stale": 0
+    }
+   },
+   {
+    "at": 1110000,
+    "read": 7,
+    "expect": {
+     "values": [
+      3
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 1122000,
+    "read": 7,
+    "expect": {
+     "values": [
+      7
+     ],
+     "state": "ok"
+    }
+   }
+  ]
+ },
+ {
+  "name": "sender-restart-quick",
+  "status": "limitation",
+  "profile": "core",
+  "spec": "6.3",
+  "about": "a sender restarts on the same id within the stale timeout with a clock that kept counting: its first samples repeat seen seqs and are dropped, and the output ramps from the old value",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000015000000000000000000000000000000000000000000000000005940",
     "expect": "clock"
    },
    {
@@ -1657,7 +2132,7 @@
    },
    {
     "at": 1101000,
-    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "hex": "100307000000000000000000e0c83041010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
     "expect": "map"
    },
    {
@@ -1709,21 +2184,31 @@
  },
  {
   "name": "sender-disconnect",
-  "status": "limitation",
+  "status": "defined",
+  "profile": "core",
   "spec": "6, 6.3",
-  "about": "the sender stops: the last value is held, ten seconds later still",
+  "about": "the sender stops: the last value is held, and after the stale timeout the state says stale (the default fallback is hold)",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000012000000000000000000000000000000000000000000000000005940",
+    "hex": "1013000016000000000000000000000000000000000000000000000000005940",
     "expect": "clock"
    },
    {
@@ -1747,11 +2232,351 @@
     }
    },
    {
+    "at": 4001000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "hold"
+    }
+   },
+   {
     "at": 11021000,
     "read": 7,
     "expect": {
      "values": [
       1
+     ],
+     "state": "stale"
+    }
+   }
+  ]
+ },
+ {
+  "name": "disconnect-fallback-value",
+  "status": "defined",
+  "profile": "core",
+  "spec": "6.3",
+  "about": "channel 0 falls back to 0.5 after half a second of silence, before the stream itself is stale",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [
+    {
+     "ch": "0",
+     "to": 0.5,
+     "after": 500000
+    }
+   ],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000017000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1501000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 1502000,
+    "read": 7,
+    "expect": {
+     "values": [
+      0.5
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 4002000,
+    "read": 7,
+    "expect": {
+     "values": [
+      0.5
+     ],
+     "state": "stale"
+    }
+   }
+  ]
+ },
+ {
+  "name": "disconnect-fallback-rest",
+  "status": "defined",
+  "profile": "core",
+  "spec": "4.3, 6.3",
+  "about": "fallback rest: a stale channel goes to the rest value its map gives, under the map's slew",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "rest",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000018000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010067007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376222c2272657374223a322e352c22736c6577223a317d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 4001000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 4502000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1.501
+     ],
+     "state": "stale"
+    }
+   },
+   {
+    "at": 7002000,
+    "read": 7,
+    "expect": {
+     "values": [
+      2.5
+     ],
+     "state": "stale"
+    }
+   }
+  ]
+ },
+ {
+  "name": "stream-forgotten",
+  "status": "defined",
+  "profile": "core",
+  "spec": "6.3",
+  "about": "after the forget timeout the stream is dropped whole; a frame after it starts a new stream with nothing held over",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 10000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000019000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e410101010002000000000000000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "read": 7,
+    "expect": {
+     "values": [
+      1
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 11002000,
+    "read": 7,
+    "expect": {
+     "values": null,
+     "state": "empty"
+    }
+   },
+   {
+    "at": 11002000,
+    "probe": 7,
+    "expect": {
+     "samples": 0,
+     "events": 0,
+     "held": 0,
+     "stale": 0
+    }
+   },
+   {
+    "at": 11004000,
+    "hex": "10010700000000000000000012fc64410101010002000000000080400000a040",
+    "expect": "held"
+   },
+   {
+    "at": 11004000,
+    "probe": 7,
+    "expect": {
+     "samples": 0,
+     "events": 0,
+     "held": 1,
+     "stale": 0
+    }
+   }
+  ]
+ },
+ {
+  "name": "slew-from-start",
+  "status": "defined",
+  "profile": "core",
+  "spec": "6.1",
+  "about": "a receiver-local start value of 0 and a slew of 1000 a second: the first output is the start and the step to 5 ramps from it",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [
+    {
+     "ch": "0",
+     "clamp": null,
+     "slew": 1000,
+     "start": 0
+    }
+   ],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300001a000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1002000,
+    "hex": "10010700000000000000000080842e4101010100020000000000a0400000a040",
+    "expect": "data"
+   },
+   {
+    "at": 1020000,
+    "read": 7,
+    "expect": {
+     "values": [
+      0
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1022000,
+    "read": 7,
+    "expect": {
+     "values": [
+      2
+     ],
+     "state": "hold"
+    }
+   },
+   {
+    "at": 1030000,
+    "read": 7,
+    "expect": {
+     "values": [
+      5
      ],
      "state": "hold"
     }
@@ -1760,201 +2585,952 @@
  },
  {
   "name": "lost-note-off",
-  "status": "pending",
+  "status": "defined",
+  "profile": "events",
   "spec": "6.4",
-  "about": "a note on arrives, both copies of its note off are lost; a MAP later shows the loss",
+  "about": "a gate and a note open, both copies of the event after them are lost, a MAP shows the gap: when the playhead reaches the MAP's clock the receiver ends the note and closes the gate",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000013000000000000000000000000000000000000000000000000005940"
+    "hex": "101300001b000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
    },
    {
     "at": 0,
-    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d"
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
    },
    {
     "at": 1001000,
-    "hex": "10020900000000000000000080842e41010002000000000000033c00cdcc4c3f"
+    "hex": "10020900000000000000000080842e410200020000000000010100000000803f0000000000033c00cdcc4c3f",
+    "expect": "data"
    },
    {
     "at": 1021000,
-    "due": 9
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1000000,
+      "channel": 0,
+      "kind": 3,
+      "note": 60,
+      "value": 0.8
+     }
+    ]
    },
    {
-    "at": 1200000,
-    "hex": "10030900020000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d"
+    "at": 1160000,
+    "hex": "100309000300000000000000308c3141020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1165000,
+    "due": 9,
+    "expect": []
    },
    {
     "at": 1300000,
-    "due": 9
+    "due": 9,
+    "expect": [
+     {
+      "t": 1150000,
+      "channel": 0,
+      "kind": 4,
+      "note": 60,
+      "value": 0
+     },
+     {
+      "t": 1150000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 0
+     }
+    ]
+   },
+   {
+    "at": 1400000,
+    "due": 9,
+    "expect": []
+   }
+  ]
+ },
+ {
+  "name": "lost-note-off-policy-off",
+  "status": "defined",
+  "profile": "events",
+  "spec": "6.4",
+  "about": "the same with closeOnLoss off: the note goes on sounding",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": false,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300001c000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "10020900000000000000000080842e410200020000000000010100000000803f0000000000033c00cdcc4c3f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1000000,
+      "channel": 0,
+      "kind": 3,
+      "note": 60,
+      "value": 0.8
+     }
+    ]
+   },
+   {
+    "at": 1200000,
+    "hex": "100309000300000000000000308c3141020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1300000,
+    "due": 9,
+    "expect": []
+   }
+  ]
+ },
+ {
+  "name": "lost-gap-repaired",
+  "status": "defined",
+  "profile": "events",
+  "spec": "4.2 Redundancy, 6.4",
+  "about": "a gap shown by the next event is filled by the second copy before the playhead reaches it: nothing is closed",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300001d000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "10020900000000000000000080842e41010002000000000000033c00cdcc4c3f",
+    "expect": "data"
+   },
+   {
+    "at": 1005000,
+    "hex": "100209000200000000000000c0a32e410100020000000000010340000000003f",
+    "expect": "data"
+   },
+   {
+    "at": 1007000,
+    "hex": "10020900010000000000000020942e41010002000000000000043c0000000000",
+    "expect": "data"
+   },
+   {
+    "at": 1030000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 0,
+      "kind": 3,
+      "note": 60,
+      "value": 0.8
+     },
+     {
+      "t": 1002000,
+      "channel": 0,
+      "kind": 4,
+      "note": 60,
+      "value": 0
+     },
+     {
+      "t": 1004000,
+      "channel": 1,
+      "kind": 3,
+      "note": 64,
+      "value": 0.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "lost-gap-next-event",
+  "status": "defined",
+  "profile": "events",
+  "spec": "6.4",
+  "about": "a gap shown by the next event and never filled: the open note ends at that event's clock, before the event fires",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300001e000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "10020900000000000000000080842e41010002000000000000033c00cdcc4c3f",
+    "expect": "data"
+   },
+   {
+    "at": 1005000,
+    "hex": "100209000200000000000000c0a32e410100020000000000010340000000003f",
+    "expect": "data"
+   },
+   {
+    "at": 1030000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 0,
+      "kind": 3,
+      "note": 60,
+      "value": 0.8
+     },
+     {
+      "t": 1004000,
+      "channel": 0,
+      "kind": 4,
+      "note": 60,
+      "value": 0
+     },
+     {
+      "t": 1004000,
+      "channel": 1,
+      "kind": 3,
+      "note": 64,
+      "value": 0.5
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "gate-closed-on-silence",
+  "status": "defined",
+  "profile": "events",
+  "spec": "6.3, 6.4",
+  "about": "a gate opens and the sender goes silent: at the stale timeout the receiver closes it",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300001f000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "10020900000000000000000080842e410100020000000000000100000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 0,
+      "kind": 1,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   },
+   {
+    "at": 3000000,
+    "due": 9,
+    "expect": []
+   },
+   {
+    "at": 4100000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 3981000,
+      "channel": 0,
+      "kind": 1,
+      "note": 0,
+      "value": 0
+     }
+    ]
+   },
+   {
+    "at": 4200000,
+    "due": 9,
+    "expect": []
    }
   ]
  },
  {
   "name": "step-single-sample",
-  "status": "pending",
+  "status": "defined",
+  "profile": "core",
   "spec": "4.2, 6",
-  "about": "one irregular sample at the step time: linear interpolation ramps toward it from the previous sample",
+  "about": "one irregular sample at the step time on a linear channel ramps toward it from the previous sample",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000014000000000000000000000000000000000000000000000000005940"
+    "hex": "1013000020000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
    },
    {
     "at": 0,
-    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d"
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
    },
    {
     "at": 1001000,
-    "hex": "12010700000000000000000080842e4101010100010000000000000000000000"
+    "hex": "12010700000000000000000080842e4101010100010000000000000000000000",
+    "expect": "data"
    },
    {
     "at": 1005000,
-    "hex": "120107000100000000000000c0a32e410101010001000000000000000000a040"
+    "hex": "120107000100000000000000c0a32e410101010001000000000000000000a040",
+    "expect": "data"
    },
    {
     "at": 1022000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      2.5
+     ],
+     "state": "ok"
+    }
    },
    {
     "at": 1024000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      5
+     ],
+     "state": "ok"
+    }
+   }
+  ]
+ },
+ {
+  "name": "interp-hold",
+  "status": "defined",
+  "profile": "core",
+  "spec": "4.3 interp, 6",
+  "about": "the same samples on a channel whose map says interp hold: the value changes at the sample's time, with no ramp",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000021000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010063007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376222c22696e74657270223a22686f6c64227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "12010700000000000000000080842e4101010100010000000000000000000000",
+    "expect": "data"
+   },
+   {
+    "at": 1005000,
+    "hex": "120107000100000000000000c0a32e410101010001000000000000000000a040",
+    "expect": "data"
+   },
+   {
+    "at": 1022000,
+    "read": 7,
+    "expect": {
+     "values": [
+      0
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1023999,
+    "read": 7,
+    "expect": {
+     "values": [
+      0
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1024000,
+    "read": 7,
+    "expect": {
+     "values": [
+      5
+     ],
+     "state": "ok"
+    }
    }
   ]
  },
  {
   "name": "clock-step-backwards",
-  "status": "pending",
+  "status": "defined",
+  "profile": "core",
   "spec": "6.5",
-  "about": "CLOCK moves the offset by +3 ms mid stream: the read time goes back behind the playhead",
+  "about": "CLOCK moves the offset by +3 ms mid stream: the offset moves 1 ms a second, so the line plays on",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000015000000000000000000000000000000000000000000000000005940"
+    "hex": "1013000022000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
    },
    {
     "at": 0,
-    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d"
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
    },
    {
     "at": 1010000,
-    "hex": "10010700000000000000000080842e41010101000a000000000000000000803f0000004000004040000080400000a0400000c0400000e0400000004100001041"
+    "hex": "10010700000000000000000080842e41010101000a000000000000000000803f0000004000004040000080400000a0400000c0400000e0400000004100001041",
+    "expect": "data"
    },
    {
     "at": 1025000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      5
+     ],
+     "state": "ok"
+    }
    },
    {
     "at": 1025100,
-    "hex": "10130000160000000000000000000000000000000070a7400000000000005940"
+    "hex": "10130000230000000000000000000000000000000070a7400000000000005940",
+    "expect": "clock"
    },
    {
     "at": 1026000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      5.999
+     ],
+     "state": "ok"
+    }
    },
    {
     "at": 1029000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      8.996
+     ],
+     "state": "ok"
+    }
+   }
+  ]
+ },
+ {
+  "name": "clock-step-backwards-at-once",
+  "status": "defined",
+  "profile": "core",
+  "spec": "6.5",
+  "about": "the same with the offset applied at once: the read time goes behind the playhead, and the output holds there instead of reading empty",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 0,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000024000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1010000,
+    "hex": "10010700000000000000000080842e41010101000a000000000000000000803f0000004000004040000080400000a0400000c0400000e0400000004100001041",
+    "expect": "data"
+   },
+   {
+    "at": 1025000,
+    "read": 7,
+    "expect": {
+     "values": [
+      5
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1025100,
+    "hex": "10130000250000000000000000000000000000000070a7400000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 1026000,
+    "read": 7,
+    "expect": {
+     "values": [
+      5
+     ],
+     "state": "ok"
+    }
+   },
+   {
+    "at": 1029000,
+    "read": 7,
+    "expect": {
+     "values": [
+      6
+     ],
+     "state": "ok"
+    }
    }
   ]
  },
  {
   "name": "clock-step-forward",
-  "status": "pending",
+  "status": "defined",
+  "profile": "events",
   "spec": "6.5",
-  "about": "CLOCK moves the offset by -5 ms mid stream: events due over 6 ms fire in one call",
+  "about": "CLOCK moves the offset by -5 ms mid stream: the offset moves 1 ms a second, so events keep their spacing",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000017000000000000000000000000000000000000000000000000005940"
+    "hex": "1013000026000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
    },
    {
     "at": 0,
-    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d"
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
    },
    {
     "at": 1010000,
-    "hex": "100209000000000000000000508c2e410900020000000000000200000000803fe8030000000200000000803fd0070000000200000000803fb80b0000000200000000803fa00f0000000200000000803f88130000000200000000803f70170000000200000000803f581b0000000200000000803f401f0000000200000000803f"
+    "hex": "100209000000000000000000508c2e410900020000000000000200000000803fe8030000000200000000803fd0070000000200000000803fb80b0000000200000000803fa00f0000000200000000803f88130000000200000000803f70170000000200000000803f581b0000000200000000803f401f0000000200000000803f",
+    "expect": "data"
    },
    {
     "at": 1022000,
-    "due": 9
+    "due": 9,
+    "expect": [
+     {
+      "t": 1001000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1002000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     }
+    ]
    },
    {
     "at": 1022100,
-    "hex": "10130000180000000000000000000000000000000088b3c00000000000005940"
+    "hex": "10130000270000000000000000000000000000000088b3c00000000000005940",
+    "expect": "clock"
    },
    {
     "at": 1023000,
-    "due": 9
+    "due": 9,
+    "expect": [
+     {
+      "t": 1003000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "clock-step-forward-at-once",
+  "status": "defined",
+  "profile": "events",
+  "spec": "6.5",
+  "about": "the same applied at once: the events skipped over fire together, in order, each once",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 0,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "1013000028000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1010000,
+    "hex": "100209000000000000000000508c2e410900020000000000000200000000803fe8030000000200000000803fd0070000000200000000803fb80b0000000200000000803fa00f0000000200000000803f88130000000200000000803f70170000000200000000803f581b0000000200000000803f401f0000000200000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1022000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1001000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1002000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   },
+   {
+    "at": 1022100,
+    "hex": "10130000290000000000000000000000000000000088b3c00000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 1023000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1003000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1004000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1005000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1006000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1007000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     },
+     {
+      "t": 1008000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   },
+   {
+    "at": 1040000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1009000,
+      "channel": 0,
+      "kind": 2,
+      "note": 0,
+      "value": 1
+     }
+    ]
    }
   ]
  },
  {
   "name": "unknown-critical-extension",
-  "status": "pending",
+  "status": "defined",
+  "profile": "core",
   "spec": "2.1",
-  "about": "a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played",
+  "about": "a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played, because no extension is critical in v1",
   "config": {
    "delay": 20000,
    "mode": "hold",
    "eventLate": 10000,
    "maxPending": 64,
    "cap": 1024,
-   "eventCap": 256
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
   },
   "steps": [
    {
     "at": 0,
-    "hex": "1013000019000000000000000000000000000000000000000000000000005940"
+    "hex": "101300002a000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
    },
    {
     "at": 0,
-    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d"
+    "hex": "10030700000000000000000000000000010053007b226e616d65223a2273222c226b696e64223a2273616d706c6573222c2272617465223a313030302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a226376227d5d7d",
+    "expect": "map"
    },
    {
     "at": 1002000,
-    "hex": "11010700000000000000000080842e4101000200aaaaaaaaaaaaaaaa0101010002000000000000000000803f"
+    "hex": "11010700000000000000000080842e4101000200aaaaaaaaaaaaaaaa0101010002000000000000000000803f",
+    "expect": "data"
    },
    {
     "at": 1004000,
-    "hex": "11010700020000000000000020942e41008001000000000001010100020000000000004000004040"
+    "hex": "11010700020000000000000020942e41008001000000000001010100020000000000004000004040",
+    "expect": "data"
    },
    {
     "at": 1022000,
-    "read": 7
+    "read": 7,
+    "expect": {
+     "values": [
+      2
+     ],
+     "state": "ok"
+    }
    }
   ]
  }

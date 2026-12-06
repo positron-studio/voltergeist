@@ -6,19 +6,24 @@
 // status: 'defined' (SPEC.md states the behaviour and it is the intended one), 'limitation' (SPEC.md states the
 // behaviour, and states it as a limitation the owner may change; see plans/plan-v1-freeze.md), 'pending' (SPEC.md does
 // not define the behaviour; the steps run and both implementations are compared, but nothing is expected).
+// profile: 'core' when the trace uses only SAMPLES, MAP and CLOCK frames (the core receiver, SPEC.md 8.2), 'events'
+// when it needs the EVENTS profile too.
 import { writeFileSync } from 'node:fs';
-import { encode, SAMPLES, EVENTS, MAP, CLOCK, GATE, TRIGGER, NOTE_ON, F32, I16 } from '../src/frame.mjs';
+import { encode, SAMPLES, EVENTS, MAP, CLOCK, GATE, TRIGGER, NOTE_ON, NOTE_OFF, F32, I16 } from '../src/frame.mjs';
 
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
 const C0 = 1_000_000; // the sender clock where every trace starts, in microseconds
-const CFG = { delay: 20000, mode: 'hold', eventLate: 10000, maxPending: 64, cap: 1024, eventCap: 256 };
+// The receiver settings of SPEC.md 6.1 to 6.5 at their reference defaults. fallbacks and limits name channels by index.
+const CFG = { delay: 20000, mode: 'hold', eventLate: 10000, maxPending: 64, cap: 1024, eventCap: 256, closeOnLoss: true,
+  stale: 3e6, forget: 60e6, fallback: 'hold', fallbacks: [], limits: [], restartBack: 1e6, offsetSlew: 1000, offsetStep: 1e5 };
 
 // Frames. The bytes come from src/frame.mjs encode, which the golden vectors check byte for byte (SPEC.md 8).
 let clockSeq = 0;
 const clockFrame = (offset) => hex(encode({ type: CLOCK, stream: 0, seq: clockSeq++, clock: 0, offset, rtt: 100 }));
-const samplesMap = (stream, map, json = {}) => hex(encode({ type: MAP, stream, seq: 0, clock: 0, map,
+// clock: the MAP's send time on the sender's clock (SPEC.md 4.3 orders MAPs by it).
+const samplesMap = (stream, map, json = {}, clock = 0, seq = 0) => hex(encode({ type: MAP, stream, seq, clock, map,
   json: { name: 's', kind: 'samples', rate: 1000, format: 'f32', channels: [{ name: 'cv' }], ...json } }));
-const eventsMap = (stream, map, n = 3, seq = 0) => hex(encode({ type: MAP, stream, seq, clock: 0, map,
+const eventsMap = (stream, map, n = 3, seq = 0, clock = 0) => hex(encode({ type: MAP, stream, seq, clock, map,
   json: { name: 'e', kind: 'events', channels: Array.from({ length: n }, (_, i) => ({ name: `c${i}` })) } }));
 // One channel f32 samples: values is a list of numbers, one per sample.
 const samples = (stream, map, seq, clock, values, { offsets, redundant = 0, format = F32 } = {}) => hex(encode({
@@ -36,7 +41,8 @@ const probe = (at, id, expect) => ({ at, probe: id, expect });
 const bare = (steps) => steps.map(({ expect, ...s }) => s);
 
 const traces = [];
-const trace = (name, status, spec, about, steps, config = {}) => traces.push({ name, status, spec, about,
+const profileOf = (steps) => (steps.some((s) => s.hex !== undefined && s.hex.slice(2, 4) === '02') ? 'events' : 'core');
+const trace = (name, status, spec, about, steps, config = {}) => traces.push({ name, status, profile: profileOf(steps), spec, about,
   config: { ...CFG, ...config }, steps: status === 'pending' ? bare(steps) : steps });
 
 const start = (...maps) => [frame(0, clockFrame(0), 'clock'), ...maps.map((m) => frame(0, m, 'map'))];
@@ -184,33 +190,71 @@ trace('future-timestamp-stall', 'limitation', '6.6', 'the same with room to spar
   read(C0 + 26000, 7, [0], 'ok'),
 ]);
 
-trace('map-change-drops-buffered', 'limitation', '4.3 Lifecycle', 'a new map id arrives while samples of the old map wait to play: they are dropped and the output is empty until the new samples', [
+// SPEC.md 4.3 Lifecycle: a change that keeps the shape keeps the buffer; a new shape starts afresh.
+trace('map-change-keeps-samples', 'defined', '4.3 Lifecycle', 'a new map id with the same kind, channel count and format arrives while samples of the old map wait to play: they are kept', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
-  frame(C0 + 2500, samplesMap(7, 2, { name: 'b' }), 'map'),
+  frame(C0 + 2500, samplesMap(7, 2, { name: 'b' }, C0 + 1500), 'map'),
   frame(C0 + 4000, samples(7, 2, 2, C0 + 2000, [2, 3]), 'data'),
-  read(C0 + 21000, 7, null, 'empty'),
+  read(C0 + 21000, 7, [1], 'ok'),
+  read(C0 + 21500, 7, [1.5], 'ok'),
   read(C0 + 22000, 7, [2], 'ok'),
 ]);
 
-trace('map-reorder-rollback', 'limitation', '4.3 Lifecycle', 'an old MAP delayed past a new one becomes current again: new frames are held until the new MAP is re-sent', [
+trace('map-change-new-shape', 'defined', '4.3 Lifecycle', 'a new map with another format: the old map\'s buffered samples are dropped and the output is empty until a new sample plays', [
   ...start(samplesMap(7, 1)),
-  frame(C0 + 2500, samplesMap(7, 2, { name: 'b' }), 'map'),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  frame(C0 + 2500, samplesMap(7, 2, { format: 'i16' }, C0 + 1500), 'map'),
+  frame(C0 + 4000, samples(7, 2, 2, C0 + 2000, [0, 32767], { format: I16 }), 'data'),
+  read(C0 + 21000, 7, null, 'empty'),
+  read(C0 + 22000, 7, [0], 'ok'),
+  read(C0 + 23000, 7, [1], 'ok'),
+]);
+
+trace('map-rollback-ignored', 'defined', '4.3 Lifecycle', 'an old MAP delayed past a new one has an older clock and is ignored: the new map stays current', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2500, samplesMap(7, 2, { name: 'b' }, C0 + 2000), 'map'),
   frame(C0 + 4000, samples(7, 2, 2, C0 + 2000, [2, 3]), 'data'),
-  frame(C0 + 4500, samplesMap(7, 1), 'map'),
-  frame(C0 + 6000, samples(7, 2, 4, C0 + 4000, [4, 5]), 'held'),
-  probe(C0 + 6000, 7, { samples: 0, events: 0, held: 1, stale: 0 }),
-  read(C0 + 22000, 7, null, 'empty'),
-  frame(C0 + 23000, samplesMap(7, 2, { name: 'b' }), 'map'),
+  frame(C0 + 4500, samplesMap(7, 1, {}, C0 + 1500), 'ignored'),
+  frame(C0 + 6000, samples(7, 2, 4, C0 + 4000, [4, 5]), 'data'),
+  probe(C0 + 6000, 7, { samples: 4, events: 0, held: 0, stale: 0 }),
+  read(C0 + 22000, 7, [2], 'ok'),
   read(C0 + 24000, 7, [4], 'ok'),
   read(C0 + 25000, 7, [5], 'ok'),
 ]);
 
-trace('sender-restart-same-id', 'limitation', '6.3', 'a sender restarts on the same stream id and seq 0: its first samples repeat seen seqs and are dropped, and the output ramps from the old value', [
+// SPEC.md 6.3: restart on the same id.
+trace('sender-restart-same-id', 'defined', '6.3', 'a sender restarts on the same stream id and seq 0 after five seconds of silence: the stale timeout ended the old stream, so the new samples play, and the output holds the old value until they do', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
   frame(C0 + 4000, samples(7, 1, 2, C0 + 2000, [2, 3]), 'data'),
-  frame(C0 + 101000, samplesMap(7, 1), 'map'),
+  read(C0 + 24000, 7, [3], 'hold'),
+  read(C0 + 4000000, 7, [3], 'stale'),
+  frame(C0 + 5004000, samplesMap(7, 1, {}, C0 + 5002000), 'map'),
+  frame(C0 + 5004000, samples(7, 1, 0, C0 + 5002000, [7, 7]), 'data'),
+  probe(C0 + 5004000, 7, { samples: 2, events: 0, held: 0, stale: 0 }),
+  read(C0 + 5010000, 7, [3], 'hold'),
+  read(C0 + 5022000, 7, [7], 'ok'),
+]);
+
+trace('sender-restart-boot-clock', 'defined', '4.3 Lifecycle, 6.3', 'a sender whose clock counts from boot restarts on the same id at once: its MAP is more than a second older than the stream\'s newest clock, so the stream starts afresh', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  frame(C0 + 4000, samples(7, 1, 2, C0 + 2000, [2, 3]), 'data'),
+  read(C0 + 24000, 7, [3], 'hold'),
+  frame(C0 + 101000, clockFrame(C0 + 100000), 'clock'),
+  frame(C0 + 101000, samplesMap(7, 1, {}, 1000), 'map'),
+  frame(C0 + 103000, samples(7, 1, 0, 2000, [7, 7]), 'data'),
+  probe(C0 + 103000, 7, { samples: 2, events: 0, held: 0, stale: 0 }),
+  read(C0 + 110000, 7, [3], 'hold'),
+  read(C0 + 122000, 7, [7], 'ok'),
+]);
+
+trace('sender-restart-quick', 'limitation', '6.3', 'a sender restarts on the same id within the stale timeout with a clock that kept counting: its first samples repeat seen seqs and are dropped, and the output ramps from the old value', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  frame(C0 + 4000, samples(7, 1, 2, C0 + 2000, [2, 3]), 'data'),
+  frame(C0 + 101000, samplesMap(7, 1, {}, C0 + 100000), 'map'),
   frame(C0 + 102000, samples(7, 1, 0, C0 + 100000, [7, 7]), 'data'),
   frame(C0 + 104000, samples(7, 1, 2, C0 + 102000, [7, 7]), 'data'),
   frame(C0 + 106000, samples(7, 1, 4, C0 + 104000, [7, 7]), 'data'),
@@ -219,56 +263,159 @@ trace('sender-restart-same-id', 'limitation', '6.3', 'a sender restarts on the s
   read(C0 + 124000, 7, [7], 'ok'),
 ]);
 
-trace('sender-disconnect', 'limitation', '6, 6.3', 'the sender stops: the last value is held, ten seconds later still', [
+// SPEC.md 6.3: silence, fallback and forgetting.
+trace('sender-disconnect', 'defined', '6, 6.3', 'the sender stops: the last value is held, and after the stale timeout the state says stale (the default fallback is hold)', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
   read(C0 + 21000, 7, [1], 'ok'),
-  read(C0 + 10021000, 7, [1], 'hold'),
+  read(C0 + 3001000, 7, [1], 'hold'),
+  read(C0 + 10021000, 7, [1], 'stale'),
 ]);
 
-// Pending: SPEC.md does not define what should happen. The steps run in both implementations and are compared.
-trace('lost-note-off', 'pending', '6.4', 'a note on arrives, both copies of its note off are lost; a MAP later shows the loss', [
+trace('disconnect-fallback-value', 'defined', '6.3', 'channel 0 falls back to 0.5 after half a second of silence, before the stream itself is stale', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  read(C0 + 21000, 7, [1], 'ok'),
+  read(C0 + 501000, 7, [1], 'hold'),
+  read(C0 + 502000, 7, [0.5], 'hold'),
+  read(C0 + 3002000, 7, [0.5], 'stale'),
+], { fallbacks: [{ ch: '0', to: 0.5, after: 500000 }] });
+
+trace('disconnect-fallback-rest', 'defined', '4.3, 6.3', 'fallback rest: a stale channel goes to the rest value its map gives, under the map\'s slew', [
+  ...start(samplesMap(7, 1, { channels: [{ name: 'cv', rest: 2.5, slew: 1 }] })),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  read(C0 + 21000, 7, [1], 'ok'),
+  read(C0 + 3001000, 7, [1], 'hold'),
+  read(C0 + 3502000, 7, [1.501], 'stale'),
+  read(C0 + 6002000, 7, [2.5], 'stale'),
+], { fallback: 'rest' });
+
+trace('stream-forgotten', 'defined', '6.3', 'after the forget timeout the stream is dropped whole; a frame after it starts a new stream with nothing held over', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
+  read(C0 + 21000, 7, [1], 'ok'),
+  read(C0 + 10002000, 7, null, 'empty'),
+  probe(C0 + 10002000, 7, { samples: 0, events: 0, held: 0, stale: 0 }),
+  frame(C0 + 10004000, samples(7, 1, 0, C0 + 10002000, [4, 5]), 'held'),
+  probe(C0 + 10004000, 7, { samples: 0, events: 0, held: 1, stale: 0 }),
+], { forget: 10e6 });
+
+// SPEC.md 6.1: a receiver-local start value.
+trace('slew-from-start', 'defined', '6.1', 'a receiver-local start value of 0 and a slew of 1000 a second: the first output is the start and the step to 5 ramps from it', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 2000, samples(7, 1, 0, C0, [5, 5]), 'data'),
+  read(C0 + 20000, 7, [0], 'ok'),
+  read(C0 + 22000, 7, [2], 'hold'),
+  read(C0 + 30000, 7, [5], 'hold'),
+], { limits: [{ ch: '0', clamp: null, slew: 1000, start: 0 }] });
+
+// SPEC.md 6.4: lost state.
+trace('lost-note-off', 'defined', '6.4', 'a gate and a note open, both copies of the event after them are lost, a MAP shows the gap: when the playhead reaches the MAP\'s clock the receiver ends the note and closes the gate', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 1, GATE, 1), ev(0, 0, NOTE_ON, 0.8, 60)]), 'data'),
+  due(C0 + 21000, 9, [fired(C0, 1, GATE, 1), fired(C0, 0, NOTE_ON, 0.8, 60)]),
+  frame(C0 + 160000, eventsMap(9, 2, 3, 3, C0 + 150000), 'map'),
+  due(C0 + 165000, 9, []),
+  due(C0 + 300000, 9, [fired(C0 + 150000, 0, NOTE_OFF, 0, 60), fired(C0 + 150000, 1, GATE, 0)]),
+  due(C0 + 400000, 9, []),
+]);
+
+trace('lost-note-off-policy-off', 'defined', '6.4', 'the same with closeOnLoss off: the note goes on sounding', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 1, GATE, 1), ev(0, 0, NOTE_ON, 0.8, 60)]), 'data'),
+  due(C0 + 21000, 9, [fired(C0, 1, GATE, 1), fired(C0, 0, NOTE_ON, 0.8, 60)]),
+  frame(C0 + 200000, eventsMap(9, 2, 3, 3, C0 + 150000), 'map'),
+  due(C0 + 300000, 9, []),
+], { closeOnLoss: false });
+
+trace('lost-gap-repaired', 'defined', '4.2 Redundancy, 6.4', 'a gap shown by the next event is filled by the second copy before the playhead reaches it: nothing is closed', [
   ...start(eventsMap(9, 2)),
   frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 0, NOTE_ON, 0.8, 60)]), 'data'),
-  due(C0 + 21000, 9),
-  frame(C0 + 200000, eventsMap(9, 2, 3, 2), 'map'),
-  due(C0 + 300000, 9),
+  frame(C0 + 5000, events(9, 2, 2, C0 + 4000, [ev(0, 1, NOTE_ON, 0.5, 64)]), 'data'),
+  frame(C0 + 7000, events(9, 2, 1, C0 + 2000, [ev(0, 0, NOTE_OFF, 0, 60)]), 'data'),
+  due(C0 + 30000, 9, [fired(C0, 0, NOTE_ON, 0.8, 60), fired(C0 + 2000, 0, NOTE_OFF, 0, 60), fired(C0 + 4000, 1, NOTE_ON, 0.5, 64)]),
 ]);
 
-trace('step-single-sample', 'pending', '4.2, 6', 'one irregular sample at the step time: linear interpolation ramps toward it from the previous sample', [
+trace('lost-gap-next-event', 'defined', '6.4', 'a gap shown by the next event and never filled: the open note ends at that event\'s clock, before the event fires', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 0, NOTE_ON, 0.8, 60)]), 'data'),
+  frame(C0 + 5000, events(9, 2, 2, C0 + 4000, [ev(0, 1, NOTE_ON, 0.5, 64)]), 'data'),
+  due(C0 + 30000, 9, [fired(C0, 0, NOTE_ON, 0.8, 60), fired(C0 + 4000, 0, NOTE_OFF, 0, 60), fired(C0 + 4000, 1, NOTE_ON, 0.5, 64)]),
+]);
+
+trace('gate-closed-on-silence', 'defined', '6.3, 6.4', 'a gate opens and the sender goes silent: at the stale timeout the receiver closes it', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 0, GATE, 1)]), 'data'),
+  due(C0 + 21000, 9, [fired(C0, 0, GATE, 1)]),
+  due(C0 + 2000000, 9, []),
+  due(C0 + 3100000, 9, [fired(C0 + 2981000, 0, GATE, 0)]),
+  due(C0 + 3200000, 9, []),
+]);
+
+// SPEC.md 4.2, 4.3 interp.
+trace('step-single-sample', 'defined', '4.2, 6', 'one irregular sample at the step time on a linear channel ramps toward it from the previous sample', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 1000, samples(7, 1, 0, C0, [0], { offsets: [0] }), 'data'),
   frame(C0 + 5000, samples(7, 1, 1, C0 + 4000, [5], { offsets: [0] }), 'data'),
-  read(C0 + 22000, 7),
-  read(C0 + 24000, 7),
+  read(C0 + 22000, 7, [2.5], 'ok'),
+  read(C0 + 24000, 7, [5], 'ok'),
 ]);
 
-trace('clock-step-backwards', 'pending', '6.5', 'CLOCK moves the offset by +3 ms mid stream: the read time goes back behind the playhead', [
+trace('interp-hold', 'defined', '4.3 interp, 6', 'the same samples on a channel whose map says interp hold: the value changes at the sample\'s time, with no ramp', [
+  ...start(samplesMap(7, 1, { channels: [{ name: 'cv', interp: 'hold' }] })),
+  frame(C0 + 1000, samples(7, 1, 0, C0, [0], { offsets: [0] }), 'data'),
+  frame(C0 + 5000, samples(7, 1, 1, C0 + 4000, [5], { offsets: [0] }), 'data'),
+  read(C0 + 22000, 7, [0], 'ok'),
+  read(C0 + 23999, 7, [0], 'ok'),
+  read(C0 + 24000, 7, [5], 'ok'),
+]);
+
+// SPEC.md 6.5: clock corrections.
+trace('clock-step-backwards', 'defined', '6.5', 'CLOCK moves the offset by +3 ms mid stream: the offset moves 1 ms a second, so the line plays on', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 10000, samples(7, 1, 0, C0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'data'),
-  read(C0 + 25000, 7),
+  read(C0 + 25000, 7, [5], 'ok'),
   frame(C0 + 25100, clockFrame(3000), 'clock'),
-  read(C0 + 26000, 7),
-  read(C0 + 29000, 7),
+  read(C0 + 26000, 7, [5.999], 'ok'),
+  read(C0 + 29000, 7, [8.996], 'ok'),
 ]);
 
-trace('clock-step-forward', 'pending', '6.5', 'CLOCK moves the offset by -5 ms mid stream: events due over 6 ms fire in one call', [
+trace('clock-step-backwards-at-once', 'defined', '6.5', 'the same with the offset applied at once: the read time goes behind the playhead, and the output holds there instead of reading empty', [
+  ...start(samplesMap(7, 1)),
+  frame(C0 + 10000, samples(7, 1, 0, C0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'data'),
+  read(C0 + 25000, 7, [5], 'ok'),
+  frame(C0 + 25100, clockFrame(3000), 'clock'),
+  read(C0 + 26000, 7, [5], 'ok'),
+  read(C0 + 29000, 7, [6], 'ok'),
+], { offsetSlew: 0 });
+
+trace('clock-step-forward', 'defined', '6.5', 'CLOCK moves the offset by -5 ms mid stream: the offset moves 1 ms a second, so events keep their spacing', [
   ...start(eventsMap(9, 2)),
   frame(C0 + 10000, events(9, 2, 0, C0 + 1000, Array.from({ length: 9 }, (_, i) => ev(1000 * i, 0, TRIGGER, 1))), 'data'),
-  due(C0 + 22000, 9),
+  due(C0 + 22000, 9, [fired(C0 + 1000, 0, TRIGGER, 1), fired(C0 + 2000, 0, TRIGGER, 1)]),
   frame(C0 + 22100, clockFrame(-5000), 'clock'),
-  due(C0 + 23000, 9),
+  due(C0 + 23000, 9, [fired(C0 + 3000, 0, TRIGGER, 1)]),
 ]);
 
-trace('unknown-critical-extension', 'pending', '2.1', 'a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played', [
+trace('clock-step-forward-at-once', 'defined', '6.5', 'the same applied at once: the events skipped over fire together, in order, each once', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 10000, events(9, 2, 0, C0 + 1000, Array.from({ length: 9 }, (_, i) => ev(1000 * i, 0, TRIGGER, 1))), 'data'),
+  due(C0 + 22000, 9, [fired(C0 + 1000, 0, TRIGGER, 1), fired(C0 + 2000, 0, TRIGGER, 1)]),
+  frame(C0 + 22100, clockFrame(-5000), 'clock'),
+  due(C0 + 23000, 9, [3, 4, 5, 6, 7, 8].map((i) => fired(C0 + 1000 * i, 0, TRIGGER, 1))),
+  due(C0 + 40000, 9, [fired(C0 + 9000, 0, TRIGGER, 1)]),
+], { offsetSlew: 0 });
+
+// SPEC.md 2.1: no extension is critical.
+trace('unknown-critical-extension', 'defined', '2.1', 'a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played, because no extension is critical in v1', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, hex(encode({ type: SAMPLES, stream: 7, seq: 0, clock: C0, channels: 1, format: F32, map: 1, values: [[0], [1]],
     ext: { type: 1, data: new Uint8Array(8).fill(0xaa) } })), 'data'),
   frame(C0 + 4000, hex(encode({ type: SAMPLES, stream: 7, seq: 2, clock: C0 + 2000, channels: 1, format: F32, map: 1, values: [[2], [3]],
     ext: { type: 0x8000, data: new Uint8Array(4) } })), 'data'),
-  read(C0 + 22000, 7),
+  read(C0 + 22000, 7, [2], 'ok'),
 ]);
 
 writeFileSync(new URL('./traces.json', import.meta.url), JSON.stringify(traces, null, 1) + '\n');
 const count = (s) => traces.filter((t) => t.status === s).length;
-console.log(`vectors/traces.json: ${traces.length} traces, ${count('defined')} defined, ${count('limitation')} limitation, ${count('pending')} pending`);
+console.log(`vectors/traces.json: ${traces.length} traces, ${count('defined')} defined, ${count('limitation')} limitation, ${count('pending')} pending; ${traces.filter((x) => x.profile === 'core').length} core`);

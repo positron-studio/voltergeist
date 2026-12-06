@@ -1,8 +1,11 @@
 # Decisions before freezing v1
 
 What the protocol review of 2026-12-06 (`reviews/spec-review-2026-12-06.md`, answered in
-`reviews/spec-review-response-2026-12-06.md`) leaves for the owner. Nothing here is implemented. SPEC.md now states
-today's behaviour for each of these, several of them as limitations, and `vectors/traces.json` pins it.
+`reviews/spec-review-response-2026-12-06.md`) leaves for the owner.
+
+**Decided 2026-12-06: "As recommended".** The owner accepted every recommendation below. Each section ends with its
+status: **DONE** (in SPEC.md, the JavaScript receiver, the C core or the C trace receiver, and the traces, with JS and C
+agreeing on all 38 traces) or **deferred** (with the reason). SPEC.md 13.1 lists every change with its class.
 
 Change classes, as SPEC 2.3: **doc** changes no byte; **receiver** changes what receivers do with frames they already
 accept (observable, so it goes in SPEC.md and the traces, but no byte changes); **v1.x** is an addition an old reader
@@ -28,6 +31,34 @@ gate on a dead link) without waiting for any sender. C makes state converge unde
 frame a second listing open gates and notes, the same rhythm as the MAP re-send. D is the right answer for MIDI at
 scale and too much for a microcontroller sender. B alone does not help receivers that predate it.
 
+**Status. A: DONE.** SPEC 6.4 "Closing on loss", setting `closeOnLoss` (on by default), `src/receiver.mjs` and
+`c/trace.c`. Loss is a seq gap still missing when the playhead reaches what showed it, a gate or note event dropped
+for lateness, silence past the stale timeout, or a detected restart. Traces `lost-note-off`, `lost-note-off-policy-off`,
+`lost-gap-repaired`, `lost-gap-next-event`, `gate-closed-on-silence`. MIDI streams are not tracked (a receiver MAY
+send its own all notes off). **C: deferred to v1.x**, as recommended, with the proposal below.
+
+**Proposal for v1.x: the state snapshot (option C), not implemented.**
+
+- *Carrier.* An EVENTS frame with a new extension type, `state` (a number to assign from the unassigned range), whose
+  presence says "these events are the current state, not new events". An old reader skips the extension and would play
+  the events as new ones, which is harmless only for gate on and note on that are already on; so, by item 10, a
+  snapshot whose meaning must not be lost is better a **new frame type**, `STATE` (type 5), that an old reader skips.
+  This proposal takes the new type.
+- *Body.* The EVENTS body layout (m, r 0, map id, m x 12 byte events), so a reader reuses its event parser. Each event
+  is one thing that is on now: a gate with its level, or a note on with its velocity and note number. Nothing off is
+  listed. `seq` is the stream's next event number at the time of sending (as a MAP's), `clock` the send time; the
+  offsets are 0.
+- *Rhythm.* Sent every second with the MAP re-send, and at once after any change of state when the sender is idle;
+  at most one frame a second otherwise. At 12 bytes an open item, 16 open notes cost 216 bytes a second.
+- *Reconciliation.* A receiver compares the snapshot with what it holds open at the snapshot's play time: it closes
+  what it holds that is not listed and opens what is listed that it does not hold (a gate on, a note on), then carries
+  on. A snapshot whose `seq` is behind events the receiver already fired is stale and ignored, so a snapshot never
+  undoes a newer event.
+- *What it replaces.* With snapshots, closing on loss can close only what the snapshot says is off, so a held drone
+  survives a lost packet; without them closing everything is the safe default.
+- *To settle before writing it:* whether MIDI streams get the same (a list of sounding notes per MIDI channel), and
+  whether a STATE frame may carry samples channels' values for receivers that joined late.
+
 ## 2. Silence and disconnect
 
 Today: a samples output holds its last value forever; JavaScript never forgets a stream; the Pico stops writing its DAC
@@ -42,6 +73,12 @@ after 0.5 s, which leaves the DAC at its last code (SPEC 6.3, trace `sender-disc
 **Recommendation: A and C, B later.** A is what the review asks for ("configurable fallback for physical outputs").
 C also fixes most of item 4 (restart). B is nice to have; it does not help when the network dies.
 
+**Status. A and C: DONE.** SPEC 6.3: a fallback per output channel (hold, a value, or the map's new `rest`
+key) after a timeout, the stale timeout (3 s) and the forget timeout (60 s); `createReceiver` options `fallback`,
+`fallbacks`, `stale`, `forget`; `c/trace.c`. Traces `sender-disconnect` (now defined), `disconnect-fallback-value`,
+`disconnect-fallback-rest`, `stream-forgotten`. **B: deferred** (v1.x later, as recommended; it does not help when
+the network dies).
+
 ## 3. Output limits
 
 Today: sender clamp and slew, receiver-local limits that win, hardware outside the spec (SPEC 6.1). The first output is
@@ -53,6 +90,10 @@ not slewed.
 | B. required local limits | a receiver that drives hardware MUST have local limits configured; the map's are advice | doc |
 
 **Recommendation: both.** Neither touches the wire. B says out loud what the hardware owner is responsible for.
+
+**Status. A and B: DONE.** SPEC 6.1: a start value per channel (`limits[].start`, `--limit ...=<start>` in
+`parseLimits`, `vg_limit_start` in the C core), and a receiver that drives hardware MUST apply limits of its own, the
+map's being advisory. Trace `slew-from-start`.
 
 ## 4. Sender restart on the same id
 
@@ -67,6 +108,11 @@ Today: dropped as repeats until the new seq passes the old highest (SPEC 6.3, tr
 **Recommendation: B plus A's MAP rule.** A sender that restarts sends its MAP first (SPEC 7), so "a MAP with an older
 clock than the current one starts the stream afresh" catches a restart within the first frames, as long as sender
 clocks are monotonic across restarts (Unix-epoch clocks are; a clock from boot is not, and then B catches it).
+
+**Status. B plus A's MAP rule: DONE.** SPEC 4.3 rule 1 and 6.3: the stale timeout starts a stream afresh, and so
+does a MAP more than `restartBack` (1 s) older than the stream's newest clock. Traces `sender-restart-same-id` (now
+defined), `sender-restart-boot-clock`. A restart within the stale timeout with a clock that kept counting stays a
+limitation (`sender-restart-quick`). **C (a sender epoch): deferred**, as recommended.
 
 ## 5. Clocks: drift and corrections
 
@@ -84,6 +130,12 @@ the output (hold instead) and never repeats an event; forwards correction fires 
 B as an optional reference algorithm. 50 ppm is 3 ms a minute, which a CLOCK every second already follows; a rate
 model matters only for long silences between estimates.
 
+**Status. A: DONE.** SPEC 6.5: a correction slews at `offsetSlew` (1 ms per second, 0 for at once) unless it is
+larger than `offsetStep` (100 ms, a new clock); a read behind the playhead holds (also in the C core's
+`vg_playout_read`); a forward step fires skipped events in order, each once. Traces `clock-step-backwards`,
+`clock-step-forward` (both now defined), `clock-step-backwards-at-once`, `clock-step-forward-at-once`. **B: allowed,
+not specified, not implemented. C: deferred.**
+
 ## 6. Interpolation per channel
 
 Today: every sample is linear (SPEC 6); a step is two samples at one clock (SPEC 4.2, trace `step-two-samples`).
@@ -95,6 +147,10 @@ Today: every sample is linear (SPEC 6); a step is two samples at one clock (SPEC
 
 **Recommendation: B.** Gates on a samples stream, switch positions and stepped sequencer values want hold, and two
 samples per step doubles their traffic. An old reader degrades to ramps, which is the current behaviour, not a break.
+
+**Status. B: DONE.** SPEC 4.3 key `channels[].interp` (a string; `"hold"` holds, anything else ramps), SPEC 4.2 and
+6; `src/playout.mjs` and `vg_playout.hold`, `vg_map_channel_t.interp_hold`. Traces `step-single-sample` (now
+defined), `interp-hold`; vectors `map-interp-rest`, `map-interp-number`.
 
 ## 7. Sample period: MAP required or in the frame
 
@@ -111,6 +167,9 @@ swapped first pair waits longer (SPEC 4.1, traces `no-map-period*`).
 **Recommendation: A.** A minimal sender without JSON already exists (map id 0 with I, timed from its first frame), and
 a sender that wants regular frames writes a MAP. Inferring a period from two frames is the ambiguity the review points
 at; deprecating it costs nothing on the wire.
+
+**Status. A: DONE** (doc and sender MUST, SPEC 4.1 and 7). The two frame period is deprecated and still accepted
+for map id 0; no code changed. B, C, D: not taken.
 
 ## 8. Stream ids: u16 random or wider
 
@@ -131,6 +190,11 @@ change to the head happens anyway (item 7 D, a sender epoch), widen the id in th
 streams to 0.0001 %. The review does not show a case that reverses the decision on its own; it shows that "a relay can
 see and report" has to become a MUST, because without it the 7 % is silent.
 
+**Status. A: DONE in SPEC** (2 and 5.1): a relay MUST detect two sources on one id in one room, refuse the later
+one's frames of that id and tell it with a HELLO of the new role 4, *clash* (`ROLE_CLASH`, `VG_ROLE_CLASH`, vector
+`hello-clash`), which an old reader already accepts as an unknown role, so no new type was needed. **The relay code
+is a follow-up** (not in this change's files). B and C: not taken.
+
 ## 9. MAP lifecycle
 
 Today: the last MAP to arrive wins, a different id resets the playout (SPEC 4.3, traces `map-reorder-rollback`,
@@ -147,6 +211,9 @@ Today: the last MAP to arrive wins, a different id resets the playout (SPEC 4.3,
 B removes the drop on a deliberate change. D is simpler for receivers but breaks continuity for anything keyed by
 stream id (OSC addresses, REPORT history), and A plus C give the same safety.
 
+**Status. A, B and C: DONE.** SPEC 4.3 lifecycle rules 1 to 4 and "Map ids are immutable" (a sender MUST); traces
+`map-rollback-ignored`, `map-change-keeps-samples`, `map-change-new-shape`. D: not taken.
+
 ## 10. Critical extensions
 
 Today: every unknown extension is skipped (SPEC 2.1, trace `unknown-critical-extension`).
@@ -161,6 +228,8 @@ reader plays everything). So anything whose meaning must not be lost, such as a 
 new type or a transport layer. This needs no new mechanism and no flag. If A is wanted, it must be decided before v1 is
 frozen, because after that it changes how existing readers treat existing bytes.
 
+**Status. B: DONE** (doc, SPEC 2.1). Trace `unknown-critical-extension` now defined: both frames play.
+
 ## 11. Authentication and replay
 
 Today: none; trusted networks only (SPEC 2.1).
@@ -173,6 +242,9 @@ Today: none; trusted networks only (SPEC 2.1).
 **Recommendation: A for anything beyond a trusted LAN, and say so in SPEC.md as a MUST before recommending internet
 use.** Do not invent cryptography; a MAC extension, if ever, reuses an established construction and needs the
 "receivers that require it refuse frames without it" rule, which by item 10 is really a new type.
+
+**Status. A: DONE** (doc, SPEC 2.1: transport security MUST beyond a trusted LAN; a hardware receiver MUST NOT take
+frames from the internet without it; no home-made cryptography). B: not taken.
 
 ## 12. Minimal profiles
 
@@ -190,6 +262,9 @@ Proposed, for SPEC.md:
 **Recommendation: write it as a SPEC section (doc), with a trace subset per profile.** The review's acceptance test
 ("implement a minimal sender and receiver from SPEC.md alone") is cheapest to meet by naming the minimum.
 
+**Status. DONE** (doc, SPEC 8.2). Every trace carries `profile`: 28 `core`, 10 `events`. The core receiver
+includes reading CLOCK (two f64) so that the core traces need no estimator.
+
 ## 13. Serial framing
 
 Today: a u16 length prefix, no resynchronisation, no checksum (SPEC 1.1, 7.1).
@@ -205,6 +280,11 @@ Today: a u16 length prefix, no resynchronisation, no checksum (SPEC 1.1, 7.1).
 so the prefix is enough there. A raw UART (MIDI-style DIN, RS-485) can corrupt bytes, and only B resynchronises with a
 bounded overhead. Choose one default per link type, by configuration, never by guessing.
 
+**Status. A and B plus D: DONE.** SPEC 1.1 and 7.1: the prefix stays on USB CDC and TCP; a raw UART MAY use COBS
+with CRC-16/CCITT-FALSE, chosen by configuration. `src/stream.mjs` (`encodeCobs`, `cobsReader`, `crc16`) and
+`c/voltergeist.h` (`vg_cobs_wrap`, `vg_cobs_init`, `vg_cobs_feed`, `vg_crc16`, `VG_COBS_MAX`), tested for any
+split, damage and oversize, and the C writer checked byte for byte against the JS one.
+
 ## 14. Not decisions, noted
 
 - **RTP gate**: the review recommends a measured comparison before any migration (code size, RAM, bytes per sample,
@@ -212,5 +292,5 @@ bounded overhead. Choose one default per link type, by configuration, never by g
 - **Pico firmware**: `firmware/pico/vgrx.c:38-44` extends a stream's first seq into cycle 0, the shape fixed in
   `src/stats.mjs` today. Placing the first seq in cycle 1 (`return seq + 4294967296LL`) fixes it; the firmware was not
   in this change's files.
-- **Pending traces**: once items 1, 5 and 6 are decided, `lost-note-off`, `clock-step-*` and `step-single-sample` get
-  expectations and move to defined.
+- **Pending traces**: done; `lost-note-off`, `clock-step-*`, `step-single-sample` and `unknown-critical-extension`
+  are defined, and no trace is pending.

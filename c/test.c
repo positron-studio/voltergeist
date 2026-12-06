@@ -529,6 +529,11 @@ static void map_tests(void) {
       CHECK(ch.has_clamp && ch.clamp_lo == 0 && ch.clamp_hi == 4 && ch.has_slew && ch.slew == 20);
       CHECK(vg_map_channel(v->json, v->json_len, 1, &ch) == VG_OK && ch.has_clamp && ch.clamp_lo == -1.5 && ch.clamp_hi == 10 && !ch.has_slew);
       CHECK(vg_map_channel(v->json, v->json_len, 2, &ch) == VG_OK && !ch.has_clamp && !ch.has_slew);
+    } else if (!strcmp(v->name, "map-interp-rest")) { /* interp hold only for "hold"; rest read as a number */
+      CHECK(info.kind == VG_KIND_SAMPLES && info.channels == 3);
+      CHECK(vg_map_channel(v->json, v->json_len, 0, &ch) == VG_OK && ch.interp_hold && ch.has_rest && ch.rest == 0);
+      CHECK(vg_map_channel(v->json, v->json_len, 1, &ch) == VG_OK && !ch.interp_hold && ch.has_rest && ch.rest == -1.5);
+      CHECK(vg_map_channel(v->json, v->json_len, 2, &ch) == VG_OK && !ch.interp_hold && !ch.has_rest);
     } else if (!strcmp(v->name, "map-duplicate-keys")) { /* the last of each key, inside the channel too */
       CHECK(info.kind == VG_KIND_EVENTS && info.channels == 1);
       CHECK(vg_map_channel(v->json, v->json_len, 0, &ch) == VG_OK && ch.name_len == 4 && !memcmp(ch.name, "gate", 4));
@@ -613,6 +618,15 @@ static void playout_tests(void) {
   where = "playout";
   PLAY_CHECK(tv_play_hold_ops, tv_play_hold_out, TV_PLAY_HOLD_N, VG_MODE_HOLD, "sample playout, hold, as JS");
   PLAY_CHECK(tv_play_interpolate_ops, tv_play_interpolate_out, TV_PLAY_INTERP_N, VG_MODE_INTERPOLATE, "sample playout, interpolate, as JS");
+  { /* interp hold per channel, and a read behind the playhead holds instead of reading empty (SPEC.md 4.3, 6.5) */
+    vg_slot sl[8]; float v[16], o[2], a[2] = { 0, 0 }, b[2] = { 4, 4 }; vg_playout p; const unsigned char hold[2] = { 1, 0 };
+    vg_playout_init(&p, sl, v, 8, 2, VG_MODE_HOLD);
+    p.hold = hold;
+    vg_playout_push(&p, 0, 0, a); vg_playout_push(&p, 1, 1000, b);
+    CHECK(vg_playout_read(&p, 500, o) == VG_PLAY_OK && o[0] == 0 && o[1] == 2);
+    CHECK(vg_playout_read(&p, 1000, o) == VG_PLAY_OK && o[0] == 4 && o[1] == 4);
+    CHECK(vg_playout_read(&p, 200, o) != VG_PLAY_EMPTY && o[0] == 4 && o[1] == 4);
+  }
   { /* a full buffer drops its oldest and counts it */
     vg_slot sl[4]; float v[4], one = 1; vg_playout p; int64_t s;
     vg_playout_init(&p, sl, v, 4, 1, VG_MODE_HOLD);
@@ -639,6 +653,52 @@ static void playout_tests(void) {
   }
 }
 
+/* ---- COBS and CRC-16 (SPEC.md 1.1): byte for byte as JS, any split, resynchronised after damage ---- */
+
+static void cobs_tests(void) {
+  static uint8_t s[40000], rb[70000];
+  size_t total = 0, at, step;
+  unsigned i;
+  vg_cobs_reader r;
+  where = "cobs";
+  CHECK(vg_crc16((const uint8_t *)"123456789", 9) == 0x29B1);
+  for (i = 0; i < TV_VALID; i++) {
+    size_t n = vg_cobs_wrap(s + total, sizeof s - total, tv_valid_list[i].bytes, tv_valid_list[i].len);
+    CHECK(n > 0 && n <= VG_COBS_MAX(tv_valid_list[i].len) && s[total + n - 1] == 0 && memchr(s + total, 0, n - 1) == NULL);
+    total += n;
+  }
+  check(total == TV_COBS_LEN && !memcmp(s, tv_cobs, total), "every packet equals the JS encodeCobs bytes");
+  for (step = 1; step <= total; step = step < 8 ? step + 1 : step * 3) {
+    unsigned got = 0; int ok = 1;
+    vg_cobs_init(&r, rb, sizeof rb);
+    for (at = 0; at < total; ) {
+      size_t len = total - at < step ? total - at : step, used = 0;
+      while (used < len) {
+        const uint8_t *fr; size_t fl;
+        used += vg_cobs_feed(&r, s + at + used, len - used, &fr, &fl);
+        if (fr) { ok = ok && got < TV_VALID && fl == tv_valid_list[got].len && !memcmp(fr, tv_valid_list[got].bytes, fl); got++; }
+      }
+      at += len;
+    }
+    check(ok && got == TV_VALID && r.bad_crc == 0 && r.bad_cobs == 0, "every frame back at this chunk size");
+  }
+  { /* a flipped byte in the first packet costs that frame only */
+    unsigned got = 0;
+    vg_cobs_init(&r, rb, sizeof rb);
+    s[3] ^= 0x40;
+    for (at = 0; at < total; ) { const uint8_t *fr; size_t fl; at += vg_cobs_feed(&r, s + at, total - at, &fr, &fl); if (fr) got++; }
+    s[3] ^= 0x40;
+    check(got == TV_VALID - 1 && r.bad_crc + r.bad_cobs == 1, "a damaged packet is dropped and the rest read");
+  }
+  { /* a packet longer than the reader's buffer is skipped to its zero */
+    static uint8_t small[64]; unsigned got = 0;
+    vg_cobs_init(&r, small, sizeof small);
+    for (at = 0; at < total; ) { const uint8_t *fr; size_t fl; at += vg_cobs_feed(&r, s + at, total - at, &fr, &fl); if (fr) got++; }
+    CHECK(r.oversize > 0 && got + r.oversize == TV_VALID);
+  }
+  printf("cobs: %d frames, %lu bytes, equal to JS, resynchronised after damage\n", TV_VALID, (unsigned long)total);
+}
+
 /* ---- safety limits: the JS answers, then each behaviour on its own ---- */
 
 static void limit_tests(void) {
@@ -659,6 +719,10 @@ static void limit_tests(void) {
   CHECK(vg_limit_apply(&l, 5, 1000) > 0.0099 && vg_limit_apply(&l, 5, 1000) < 0.0101);
   CHECK(vg_limit_apply(&l, 5, 50000) > 0.4999 && vg_limit_apply(&l, 5, 50000) < 0.5001);
   CHECK(vg_limit_apply(&l, 5, 600000) == 5);
+  vg_limit_init(&l, 0, 0, 0, 10); /* a start value: the first output is the start, the first sample slews from it */
+  vg_limit_start(&l, 2);
+  CHECK(vg_limit_apply(&l, 5, 7000) == 2);
+  { double y = vg_limit_apply(&l, 5, 107000); CHECK(y > 2.9999 && y < 3.0001); }
   vg_limit_init(&l, 0, 0, 0, 0); /* negative control: no limit leaves every value as it is */
   CHECK(vg_limit_apply(&l, -1e6, 0) == -1e6 && vg_limit_apply(&l, 1e6, 0) == 1e6 && vg_limit_apply(&l, 0.125, 5) == 0.125);
   { /* the receiver's own limit replaces the map's: map clamp [0, 4] slew 100, the owner's [0, 6] without slew */
@@ -744,6 +808,7 @@ int main(void) {
   clock_tests();
   playout_tests();
   limit_tests();
+  cobs_tests();
   mutation_tests();
   printf("\n%u passed, %u failed\n", pass, fail);
   return fail ? 1 : 0;

@@ -5,9 +5,11 @@
 // 'hold' keeps the last value and 'interpolate' draws a line to the next sample when it is already here.
 // cap bounds the buffer (SPEC.md 6.6): when full the oldest sample is dropped, unless the newcomer would be the oldest,
 // and either way overflow counts it. The C core (vg_playout_push) does the same.
-export function samplePlayout({ mode = 'hold', cap = 16384 } = {}) {
+// interp: per channel, true for the MAP's "hold" (SPEC.md 4.3, 6): the value changes at the sample's time, no ramp.
+// A read behind the playhead (a clock correction backwards, SPEC.md 6.5) reads at the playhead, so it holds, never empty.
+export function samplePlayout({ mode = 'hold', cap = 16384, interp = [] } = {}) {
   const buf = []; // sorted by seq (extended), each { seq, t, v }
-  let playhead = -Infinity, overflow = 0;
+  let playhead = -Infinity, overflow = 0, hold = interp;
   const find = (seq) => { let lo = 0, hi = buf.length; while (lo < hi) { const m = (lo + hi) >> 1; if (buf[m].seq < seq) lo = m + 1; else hi = m; } return lo; };
   return {
     // false when the sample is already behind the playhead (late) or a repeat.
@@ -27,6 +29,7 @@ export function samplePlayout({ mode = 'hold', cap = 16384 } = {}) {
     },
     read(T) {
       playhead = Math.max(playhead, T);
+      T = playhead;
       let i = -1;
       for (let j = 0; j < buf.length && buf[j].t <= T; j++) i = j;
       if (i < 0) return { values: null, state: 'empty' };
@@ -36,8 +39,9 @@ export function samplePlayout({ mode = 'hold', cap = 16384 } = {}) {
       const gap = b.seq !== a.seq + 1;
       if (gap && mode === 'hold') return { values: a.v, state: 'gap' };
       const w = (T - a.t) / (b.t - a.t);
-      return { values: a.v.map((x, c) => x + (b.v[c] - x) * w), state: gap ? 'gap' : 'ok' };
+      return { values: a.v.map((x, c) => (hold[c] ? x : x + (b.v[c] - x) * w)), state: gap ? 'gap' : 'ok' };
     },
+    set interp(h) { hold = h ?? []; },
     get size() { return buf.length; },
     get overflow() { return overflow; },
     get playhead() { return playhead; },

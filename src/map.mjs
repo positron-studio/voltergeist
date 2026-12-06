@@ -1,7 +1,7 @@
 // The stream map (SPEC.md, "MAP"): what a stream's channels mean, its rate and its sample format.
 
 const FORMATS = ['f32', 'i16', 'i24'];
-const NUMERIC = ['min', 'max', 'voct'];
+const NUMERIC = ['min', 'max', 'voct', 'rest'];
 const FULL = { i16: 32767, i24: 8388607 };
 
 // null when the map is usable, otherwise a short reason.
@@ -17,6 +17,8 @@ export function validateMap(m) {
     // Safety limits (SPEC.md 6.1): a limit that cannot be read is a reject, never silently dropped.
     if ('clamp' in c && !(Array.isArray(c.clamp) && c.clamp.length === 2 && c.clamp.every(Number.isFinite) && c.clamp[0] <= c.clamp[1])) return 'channel clamp';
     if ('slew' in c && !(Number.isFinite(c.slew) && c.slew > 0)) return 'channel slew';
+    // interp (SPEC.md 4.3): "hold" holds, any other string interpolates, so a later value degrades to a ramp.
+    if ('interp' in c && typeof c.interp !== 'string') return 'channel interp';
   }
   if (m.kind === 'samples') {
     if (!Number.isFinite(m.rate) || m.rate <= 0) return 'rate';

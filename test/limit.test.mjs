@@ -49,8 +49,10 @@ test('a changed map limit starts from the last output, so the change lets no ste
 });
 
 test('--limit parsing and map validation', () => {
-  assert.deepEqual(parseLimits('0:0..5@2,cutoff:-1..1,2:@10'), [
-    { ch: '0', clamp: [0, 5], slew: 2 }, { ch: 'cutoff', clamp: [-1, 1], slew: 0 }, { ch: '2', clamp: null, slew: 10 }]);
+  assert.deepEqual(parseLimits('0:0..5@2,cutoff:-1..1,2:@10=-2.5'), [
+    { ch: '0', clamp: [0, 5], slew: 2, start: null }, { ch: 'cutoff', clamp: [-1, 1], slew: 0, start: null },
+    { ch: '2', clamp: null, slew: 10, start: -2.5 }]);
+  assert.throws(() => parseLimits('0:=1'), /write/);
   assert.throws(() => parseLimits('0:5..0'), /lo must not be above hi/);
   assert.throws(() => parseLimits('0:@0'), /above 0/);
   assert.throws(() => parseLimits('0:'), /write/);
@@ -58,6 +60,10 @@ test('--limit parsing and map validation', () => {
   assert.equal(m({ clamp: [0, 1], slew: 3 }), null);
   assert.equal(m({ clamp: [1, 0] }), 'channel clamp');
   assert.equal(m({ slew: 0 }), 'channel slew');
+  assert.equal(m({ interp: 'hold', rest: 0 }), null);
+  assert.equal(m({ interp: 'cubic' }), null);
+  assert.equal(m({ interp: 1 }), 'channel interp');
+  assert.equal(m({ rest: '0' }), 'channel rest');
   assert.deepEqual(limitsFor({ channels: [{ name: 'a' }] }), [null]);
 });
 
@@ -79,3 +85,9 @@ function run({ map: chs = [{ name: 'a' }, { name: 'b' }], own = [], resend = fal
   out.push(rx.read('', 1, 10000).values, rx.read('', 1, 100000).values);
   return out;
 }
+
+test('a start value: the first output is the start, and the first sample slews from it (SPEC.md 6.1)', () => {
+  // Step to (8, -8) at 1 ms; channel a slews 100 a second from 2, channel b has no start and steps.
+  const got = run({ own: [{ ch: 'a', clamp: null, slew: 100, start: 2 }, { ch: '1', clamp: null, slew: 100 }] });
+  assert.deepEqual(got.map((r) => r.map((x) => +x.toFixed(6))), [[2, 0], [3, -1], [8, -8]]);
+});

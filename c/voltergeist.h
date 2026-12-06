@@ -33,7 +33,8 @@ enum { VG_SAMPLES = 1, VG_EVENTS = 2, VG_MAP = 3, VG_MIDI = 4, VG_HELLO = 16, VG
 /* Sample formats, event kinds, HELLO roles, map kinds. */
 enum { VG_F32 = 1, VG_I16 = 2, VG_I24 = 3 };
 enum { VG_GATE = 1, VG_TRIGGER = 2, VG_NOTE_ON = 3, VG_NOTE_OFF = 4 };
-enum { VG_ROLE_SENDER = 1, VG_ROLE_RECEIVER = 2, VG_ROLE_BOTH = 3 };
+/* VG_ROLE_CLASH: a relay's HELLO to the later of two senders on one stream id in one room (SPEC.md 2, 5.1). */
+enum { VG_ROLE_SENDER = 1, VG_ROLE_RECEIVER = 2, VG_ROLE_BOTH = 3, VG_ROLE_CLASH = 4 };
 enum { VG_KIND_SAMPLES = 1, VG_KIND_EVENTS = 2 };
 
 /* Status. VG_OK and VG_SKIP are not rejects; every negative one is, named as the JS reader names it
@@ -135,6 +136,8 @@ typedef struct {
   const uint8_t *name; size_t name_len; /* the JSON string's raw bytes between the quotes, escapes as written */
   int has_min, has_max, has_voct; double min, max, voct;
   int has_clamp, has_slew; double clamp_lo, clamp_hi, slew; /* safety limits, SPEC.md 6.1 */
+  int has_rest; double rest;            /* the channel's rest value, a fallback a receiver may use (SPEC.md 6.3) */
+  int interp_hold;                      /* interp "hold" (SPEC.md 4.3): no ramp between samples; any other string ramps */
 } vg_map_channel_t;
 VG_API int vg_map_info(const uint8_t *json, size_t len, vg_map_info_t *info);
 VG_API int vg_map_channel(const uint8_t *json, size_t len, unsigned index, vg_map_channel_t *ch);
@@ -155,6 +158,21 @@ VG_API size_t vg_reader_feed(vg_reader *r, const uint8_t *data, size_t len, cons
 /* Puts the length in front of a frame: out gets len + 2 bytes. out and frame may overlap. 0 when refused. */
 VG_API size_t vg_stream_wrap(uint8_t *out, size_t cap, const uint8_t *frame, size_t len);
 
+/* COBS and CRC-16 framing for a raw UART (SPEC.md 1.1): the frame, then its CRC-16/CCITT-FALSE as a u16 little endian,
+ * COBS encoded, then one zero byte. A reader resynchronises at the next zero after any error. */
+#define VG_COBS_MAX(len) ((size_t)(len) + 2 + ((size_t)(len) + 2) / 254 + 2) /* the most bytes vg_cobs_wrap writes */
+VG_API uint16_t vg_crc16(const uint8_t *p, size_t len); /* polynomial 0x1021, initial 0xFFFF, "123456789" gives 0x29B1 */
+/* out gets the encoded packet and its zero; returns its length, or 0 when refused (out and frame must not overlap). */
+VG_API size_t vg_cobs_wrap(uint8_t *out, size_t cap, const uint8_t *frame, size_t len);
+typedef struct {
+  uint8_t *buf; size_t cap, have; int over; /* holds one encoded packet; a longer packet is skipped to its zero */
+  uint32_t frames, bad_cobs, bad_crc, oversize;
+} vg_cobs_reader;
+VG_API void vg_cobs_init(vg_cobs_reader *r, uint8_t *buf, size_t cap);
+/* As vg_reader_feed: consumes bytes until one frame is ready or data runs out, returns how many it consumed. A frame
+ * points into buf and is valid until the next call. Bad packets are counted and skipped, never fatal. */
+VG_API size_t vg_cobs_feed(vg_cobs_reader *r, const uint8_t *data, size_t len, const uint8_t **frame, size_t *frame_len);
+
 /* The clock estimator (SPEC.md 5.3): the last `keep` pongs, the fastest third by round trip, the median of their
  * offsets. offset is the answerer's clock minus this end's. */
 #ifndef VG_CLOCK_KEEP
@@ -171,9 +189,12 @@ VG_API int vg_clock_get(const vg_clock_est *e, vg_clock_best *out); /* 0 until a
 enum { VG_PLAY_EMPTY = 0, VG_PLAY_OK = 1, VG_PLAY_HOLD = 2, VG_PLAY_GAP = 3 };
 enum { VG_MODE_HOLD = 0, VG_MODE_INTERPOLATE = 1 };
 typedef struct { int64_t seq; double t; } vg_slot;
+/* hold: NULL, or one flag per channel, non zero where the map says interp "hold" (SPEC.md 4.3); set after init.
+ * A read behind the playhead (a clock correction backwards, SPEC.md 6.5) reads at the playhead: it holds, never empty. */
 typedef struct {
   vg_slot *slot; float *values; size_t cap, size; unsigned channels; int mode;
   int started; double playhead; uint32_t overflow;
+  const unsigned char *hold;
 } vg_playout;
 VG_API void vg_playout_init(vg_playout *p, vg_slot *slots, float *values, size_t cap, unsigned channels, int mode);
 VG_API int vg_playout_push(vg_playout *p, int64_t seq, double t, const float *values); /* 0: late, a repeat, or full */
@@ -182,9 +203,12 @@ VG_API int vg_playout_read(vg_playout *p, double T, float *out); /* VG_PLAY_*; o
 /* Safety limits on one channel (SPEC.md 6.1), no allocation: move at most `slew` units a second toward x (slew 0:
  * none), then clamp to [lo, hi] when has_clamp. now_us is the receiver's clock. Fill it from the map's channel, or
  * from the receiver's own setting, which replaces the map's; vg_limit_set keeps the last output across a change. */
-typedef struct { int has_clamp; double lo, hi, slew; int started; double y, t; } vg_limit;
+typedef struct { int has_clamp; double lo, hi, slew; int started; double y, t; int untimed; } vg_limit;
 VG_API void vg_limit_init(vg_limit *l, int has_clamp, double lo, double hi, double slew);
 VG_API void vg_limit_set(vg_limit *l, int has_clamp, double lo, double hi, double slew);
+/* The receiver's own start value (SPEC.md 6.1): the output before any sample. The first apply returns it (clamped)
+ * and later ones slew from it. Call after vg_limit_init, before the first vg_limit_apply. */
+VG_API void vg_limit_start(vg_limit *l, double y);
 VG_API double vg_limit_apply(vg_limit *l, double x, double now_us);
 
 /* Event playout: due(T) hands back events with t <= T in clock order, then seq. */
@@ -462,11 +486,14 @@ static int vg__pair(const uint8_t *p, const uint8_t *end, double *lo, double *hi
 /* One channel object of the map: name a non empty string, min max voct numbers, node port unit strings, clamp a
  * pair lo <= hi, slew a number above 0. */
 static int vg__channel(const uint8_t *p, const uint8_t *end, vg_map_channel_t *ch) {
-  vg__slot k[9] = { { "name", 0, 0 }, { "min", 0, 0 }, { "max", 0, 0 }, { "voct", 0, 0 },
-                    { "node", 0, 0 }, { "port", 0, 0 }, { "unit", 0, 0 }, { "clamp", 0, 0 }, { "slew", 0, 0 } };
+  vg__slot k[11] = { { "name", 0, 0 }, { "min", 0, 0 }, { "max", 0, 0 }, { "voct", 0, 0 },
+                    { "node", 0, 0 }, { "port", 0, 0 }, { "unit", 0, 0 }, { "clamp", 0, 0 }, { "slew", 0, 0 },
+                    { "rest", 0, 0 }, { "interp", 0, 0 } };
   vg__js s; unsigned i; double lo = 0, hi = 0, slew = 0;
   s.p = p; s.end = end;
-  if (!vg__object(&s, k, 9)) return 0;
+  if (!vg__object(&s, k, 11)) return 0;
+  if (k[9].at && (k[9].kind != VG__J_NUM || !vg__finite(vg__num_at(k[9].at, end)))) return 0;
+  if (k[10].at && k[10].kind != VG__J_STR) return 0;
   if (k[0].kind != VG__J_STR || k[0].at[1] == '"') return 0;
   for (i = 1; i < 4; i++)
     if (k[i].at && (k[i].kind != VG__J_NUM || !vg__finite(vg__num_at(k[i].at, end)))) return 0;
@@ -485,6 +512,8 @@ static int vg__channel(const uint8_t *p, const uint8_t *end, vg_map_channel_t *c
     ch->has_voct = k[3].at != 0; ch->voct = ch->has_voct ? vg__num_at(k[3].at, end) : 0;
     ch->has_clamp = k[7].at != 0; ch->clamp_lo = lo; ch->clamp_hi = hi;
     ch->has_slew = k[8].at != 0; ch->slew = slew;
+    ch->has_rest = k[9].at != 0; ch->rest = ch->has_rest ? vg__num_at(k[9].at, end) : 0;
+    ch->interp_hold = k[10].at != 0 && vg__str_is(k[10].at, "hold");
   }
   return 1;
 }
@@ -954,6 +983,71 @@ VG_API size_t vg_stream_wrap(uint8_t *out, size_t cap, const uint8_t *frame, siz
   return len + 2;
 }
 
+/* ---- COBS and CRC-16 (SPEC.md 1.1) ---- */
+
+VG_API uint16_t vg_crc16(const uint8_t *p, size_t len) {
+  unsigned crc = 0xFFFFu, b;
+  size_t i;
+  for (i = 0; i < len; i++) {
+    crc ^= (unsigned)p[i] << 8;
+    for (b = 0; b < 8; b++) crc = crc & 0x8000u ? ((crc << 1) ^ 0x1021u) & 0xFFFFu : (crc << 1) & 0xFFFFu;
+  }
+  return (uint16_t)crc;
+}
+VG_API size_t vg_cobs_wrap(uint8_t *out, size_t cap, const uint8_t *frame, size_t len) {
+  uint8_t tail[2];
+  size_t i, o = 1, code_at = 0, n = len + 2;
+  uint16_t crc;
+  if (!out || !frame || len < VG_HEAD || len > VG_FRAME_MAX || cap < VG_COBS_MAX(len)) return 0;
+  crc = vg_crc16(frame, len); tail[0] = (uint8_t)crc; tail[1] = (uint8_t)(crc >> 8);
+  for (i = 0; i < n; i++) {
+    uint8_t c = i < len ? frame[i] : tail[i - len];
+    if (c == 0) { out[code_at] = (uint8_t)(o - code_at); code_at = o++; continue; }
+    out[o++] = c;
+    if (o - code_at == 0xFF) { out[code_at] = 0xFF; code_at = o++; }
+  }
+  out[code_at] = (uint8_t)(o - code_at);
+  out[o++] = 0;
+  return o;
+}
+VG_API void vg_cobs_init(vg_cobs_reader *r, uint8_t *buf, size_t cap) {
+  memset(r, 0, sizeof *r);
+  r->buf = buf; r->cap = buf ? cap : 0;
+}
+/* Decodes buf[0..n) in place; the decoded length, or -1 when the codes do not fit. */
+static long vg__uncobs(uint8_t *b, size_t n) {
+  size_t i = 0, o = 0;
+  while (i < n) {
+    unsigned code = b[i++], k;
+    if (code == 0 || i + code - 1 > n) return -1;
+    for (k = 1; k < code; k++) b[o++] = b[i++];
+    if (code < 0xFF && i < n) b[o++] = 0;
+  }
+  return (long)o;
+}
+VG_API size_t vg_cobs_feed(vg_cobs_reader *r, const uint8_t *data, size_t len, const uint8_t **frame, size_t *frame_len) {
+  size_t used = 0;
+  *frame = 0; *frame_len = 0;
+  while (used < len) {
+    uint8_t c = data[used++];
+    long m;
+    if (c != 0) {
+      if (r->have < r->cap) r->buf[r->have++] = c; else r->over = 1;
+      continue;
+    }
+    if (r->over) { r->oversize++; r->over = 0; r->have = 0; continue; }
+    if (r->have == 0) continue; /* an empty packet: a zero sent to resynchronise */
+    m = vg__uncobs(r->buf, r->have);
+    r->have = 0;
+    if (m < VG_HEAD + 2 || m > VG_FRAME_MAX + 2) { r->bad_cobs++; continue; }
+    if (vg_crc16(r->buf, (size_t)m - 2) != vg__rd16(r->buf + m - 2)) { r->bad_crc++; continue; }
+    r->frames++;
+    *frame = r->buf; *frame_len = (size_t)m - 2;
+    return used;
+  }
+  return used;
+}
+
 /* ---- clock estimator ---- */
 
 VG_API void vg_clock_init(vg_clock_est *e, unsigned keep) {
@@ -1021,6 +1115,7 @@ VG_API int vg_playout_read(vg_playout *p, double T, float *out) {
   const float *a, *b; double w;
   if (!p->started || T > p->playhead) p->playhead = T;
   p->started = 1;
+  T = p->playhead;
   for (j = 0; j < p->size && p->slot[j].t <= T; j++) { i = j; any = 1; }
   if (!any) return VG_PLAY_EMPTY;
   if (i > 0) { vg__pl_move(p, 0, i, p->size - i); p->size -= i; }
@@ -1031,7 +1126,7 @@ VG_API int vg_playout_read(vg_playout *p, double T, float *out) {
     int gap = p->slot[1].seq != p->slot[0].seq + 1;
     if (gap && p->mode == VG_MODE_HOLD) { memcpy(out, a, p->channels * sizeof *out); return VG_PLAY_GAP; }
     w = (T - p->slot[0].t) / (p->slot[1].t - p->slot[0].t);
-    for (c = 0; c < p->channels; c++) out[c] = (float)(a[c] + ((double)b[c] - a[c]) * w);
+    for (c = 0; c < p->channels; c++) out[c] = p->hold && p->hold[c] ? a[c] : (float)(a[c] + ((double)b[c] - a[c]) * w);
     return gap ? VG_PLAY_GAP : VG_PLAY_OK;
   }
 }
@@ -1045,13 +1140,14 @@ VG_API void vg_limit_init(vg_limit *l, int has_clamp, double lo, double hi, doub
 VG_API void vg_limit_set(vg_limit *l, int has_clamp, double lo, double hi, double slew) {
   l->has_clamp = has_clamp; l->lo = lo; l->hi = hi; l->slew = slew > 0 ? slew : 0;
 }
+VG_API void vg_limit_start(vg_limit *l, double y) { l->y = y; l->started = 1; l->untimed = 1; }
 VG_API double vg_limit_apply(vg_limit *l, double x, double now) {
   if (l->slew > 0 && l->started) {
-    double dt = now > l->t ? now - l->t : 0, step = l->slew * dt / 1e6;
+    double dt = !l->untimed && now > l->t ? now - l->t : 0, step = l->slew * dt / 1e6;
     if (x > l->y + step) x = l->y + step; else if (x < l->y - step) x = l->y - step;
   }
   if (l->has_clamp) x = x < l->lo ? l->lo : x > l->hi ? l->hi : x;
-  l->y = x; l->t = now; l->started = 1;
+  l->y = x; l->t = now; l->started = 1; l->untimed = 0;
   return x;
 }
 

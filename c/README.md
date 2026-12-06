@@ -101,13 +101,21 @@ while (len) {
 
 `vg_stream_wrap(out, cap, frame, len)` puts the u16 length in front of a frame for sending.
 
+For a raw UART, where bytes can be corrupted, SPEC.md 1.1 gives COBS and CRC-16 framing instead, chosen per link:
+`vg_cobs_wrap(out, cap, frame, len)` writes at most `VG_COBS_MAX(len)` bytes ending in one zero, and a `vg_cobs_reader`
+(`vg_cobs_init`, then `vg_cobs_feed` as `vg_reader_feed`) counts and skips bad packets (`bad_cobs`, `bad_crc`,
+`oversize`) and resynchronises at the next zero. `vg_crc16` is CRC-16/CCITT-FALSE.
+
 ## Clock and playout
 
 `vg_clock_est` keeps the last 120 pongs and gives the median offset of the fastest third (SPEC.md 5.3):
 `vg_clock_pong(&e, &pong_frame, t3)`, then `vg_clock_get(&e, &best)`. `vg_playout` plays samples out of a fixed buffer
 the caller gives it (`vg_slot` per sample plus `channels` floats per sample), holding or interpolating over gaps;
 `vg_event_playout` hands back due events in clock order. Both take the time on the sender's clock, as the reference
-does: `T = receiver_now - offset - delay`. When a sample buffer is full the oldest sample is dropped and counted in
+does: `T = receiver_now - offset - delay`. A read behind the playhead (a clock corrected backwards) reads at the
+playhead, so it holds rather than reading empty. Set `play.hold` to one flag per channel, non zero where the map's
+channel says `interp` `"hold"` (`vg_map_channel` gives `interp_hold`), and that channel steps at each sample's time
+instead of ramping. When a sample buffer is full the oldest sample is dropped and counted in
 `overflow`; a full event buffer refuses the newcomer and counts it.
 
 ## Safety limits
@@ -123,11 +131,14 @@ out = vg_limit_apply(&lim, value, now_us);   /* slew toward value, then clamp */
 vg_limit_set(&lim, 1, 0, 6, 0);              /* a new limit keeps the last output, so no step slips through */
 ```
 
+`vg_limit_start(&lim, y)` after init gives the channel the receiver's own start value: the first output is `y` and the
+first sample slews from it, so a receiver that drives hardware never steps on its first value (SPEC.md 6.1).
+
 ## Build and test
 
 ```sh
 node c/gen-vectors.mjs     # vectors/*.json and the JS clock and playout answers into c/vectors.h (idempotent)
-node c/gen-traces.mjs      # vectors/traces.json into c/traces.h, with the JS output of the pending traces
+node c/gen-traces.mjs      # vectors/traces.json into c/traces.h, with the JS output of any pending trace
 cd c && make test          # -std=c99 -Wall -Wextra -Wpedantic -Werror, then run test.c and trace.c
 make trace                 # the behavioural traces alone
 make asan                  # the same under AddressSanitizer and UBSan
@@ -139,15 +150,17 @@ sh build.sh                # test and asan without make
 The test decodes every valid vector and checks every field, encodes each from its fields and compares the bytes,
 rejects every reject with the JS reader's reason, skips every skip, feeds the byte stream reader the whole vector set
 split at every point, runs 500 random round trips and 40,000 mutated or cut vectors, and checks 39 MAP JSON cases, 26
-UTF-8 cases, the clock estimator, both playouts and the safety limit against answers computed by the JS reference. 8314
-checks pass in an arm64 container (2026-12-06; the rise from 4980 is mostly the byte stream test splitting the stream at
-every point, which a 1024 byte SysEx vector lengthened).
+UTF-8 cases, the clock estimator, both playouts, the safety limit and the COBS writer (byte for byte) against answers
+computed by the JS reference. 8825 checks pass in an arm64 container (2026-12-06, after the v1 freeze decisions; 8314
+before them).
 
 `trace.c` runs the behavioural traces of SPEC.md 8.1 through a small receiver written from SPEC.md on top of this
-header (streams, held frames, seq extension, map id 0, offsets, the late event rule). That receiver is test code, not
-part of the header. On 2026-12-06 all 19 defined and limitation traces pass (257 steps), and on all 5 pending traces
-its output equals the JavaScript reference's. Built with `-DTR_SABOTAGE` (the first seq in cycle 0) it fails
-`sequence-wrap-reordered-first`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
+header (streams, held frames, seq extension, map id 0, the MAP lifecycle, offsets and their slew, the late event rule,
+lost state, stale and forget timeouts, fallbacks, restart, receiver limits). That receiver is test code, not part of
+the header. On 2026-12-06 all 38 traces pass (35 defined, 3 limitation, 363 steps; 28 of them are core profile
+traces). Built with `-DTR_SABOTAGE` (the first seq in cycle 0) it fails `sequence-wrap-reordered-first`, and with
+`-DTR_SABOTAGE_LOSS` (never close lost state) it fails `lost-note-off`, `lost-gap-next-event` and
+`gate-closed-on-silence`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
 `decodeOnly` vector (a key given twice) is checked as written. A MAP key given twice keeps its last value and a leading
 BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name keeps it), as SPEC.md 4.3 and 5.1 say.
 

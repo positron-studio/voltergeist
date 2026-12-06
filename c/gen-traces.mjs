@@ -27,11 +27,20 @@ w(`typedef struct {
   int nfired; const tr_fired *fired;                     /* TR_DUE */
   int probe[4];                                          /* TR_PROBE: samples, events, held, stale */
 } tr_step;`);
+w('enum { TR_FB_HOLD = 0, TR_FB_REST = 1, TR_FB_VALUE = 2 };');
+w('typedef struct { int ch, kind; double value, after; } tr_fallback;           /* SPEC.md 6.3, a channel by index */');
+w('typedef struct { int ch, has_clamp; double lo, hi, slew; int has_start; double start; } tr_limit; /* SPEC.md 6.1 */');
 w(`typedef struct {
-  const char *name, *status; int from_js;  /* from_js: a pending trace, expectations are the JS reference's output */
+  const char *name, *status, *profile; int from_js;  /* from_js: a pending trace, expectations are the JS reference's output */
   double delay, event_late; int interpolate, max_pending, cap, event_cap;
+  int close_on_loss; double stale, forget, restart_back, offset_slew, offset_step;
+  int fallback_kind; double fallback_value; size_t nfallbacks; const tr_fallback *fallbacks;
+  size_t nlimits; const tr_limit *limits;
   size_t nsteps; const tr_step *steps;
 } tr_trace;\n`);
+const fbKind = (to) => (to === 'hold' ? 'TR_FB_HOLD' : to === 'rest' ? 'TR_FB_REST' : 'TR_FB_VALUE');
+const fbValue = (to) => num(typeof to === 'number' ? to : 0);
+const chIndex = (ch) => { const i = Number(ch); if (!Number.isInteger(i)) throw new Error(`a trace names channels by index: ${ch}`); return i; };
 
 const rows = [];
 for (const t of traces) {
@@ -56,7 +65,11 @@ for (const t of traces) {
   const id = `tr_steps_${serial++}`;
   w(`static const tr_step ${id}[${steps.length}] = {\n  ${steps.join(',\n  ')}\n};`);
   const c = t.config;
-  rows.push(`{ ${JSON.stringify(t.name)}, ${JSON.stringify(t.status)}, ${pending ? 1 : 0}, ${num(c.delay)}, ${num(c.eventLate)}, ${c.mode === 'interpolate' ? 1 : 0}, ${c.maxPending}, ${c.cap}, ${c.eventCap}, ${steps.length}, ${id} }`);
+  const fbs = arr('tr_fallback', c.fallbacks, (f) => `{ ${chIndex(f.ch)}, ${fbKind(f.to)}, ${fbValue(f.to)}, ${num(f.after ?? c.stale)} }`);
+  const lims = arr('tr_limit', c.limits, (l) => `{ ${chIndex(l.ch)}, ${l.clamp ? 1 : 0}, ${num(l.clamp?.[0] ?? 0)}, ${num(l.clamp?.[1] ?? 0)}, ${num(l.slew ?? 0)}, ${Number.isFinite(l.start) ? 1 : 0}, ${num(Number.isFinite(l.start) ? l.start : 0)} }`);
+  rows.push(`{ ${JSON.stringify(t.name)}, ${JSON.stringify(t.status)}, ${JSON.stringify(t.profile)}, ${pending ? 1 : 0}, ${num(c.delay)}, ${num(c.eventLate)}, ${c.mode === 'interpolate' ? 1 : 0}, ${c.maxPending}, ${c.cap}, ${c.eventCap}, ` +
+    `${c.closeOnLoss ? 1 : 0}, ${num(c.stale)}, ${num(c.forget)}, ${num(c.restartBack)}, ${num(c.offsetSlew)}, ${num(c.offsetStep)}, ` +
+    `${fbKind(c.fallback)}, ${fbValue(c.fallback)}, ${c.fallbacks.length}, ${fbs}, ${c.limits.length}, ${lims}, ${steps.length}, ${id} }`);
 }
 w(`\nstatic const tr_trace tr_traces[${rows.length}] = {\n  ${rows.join(',\n  ')}\n};`);
 w(`#define TR_COUNT ${rows.length}\n#endif`);

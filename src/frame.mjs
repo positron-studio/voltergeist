@@ -12,7 +12,8 @@ export const FORMAT_SIZE = { 1: 4, 2: 2, 3: 3 };
 export const FORMAT_NAME = { 1: 'f32', 2: 'i16', 3: 'i24' };
 export const FORMAT_ID = { f32: 1, i16: 2, i24: 3 };
 export const GATE = 1, TRIGGER = 2, NOTE_ON = 3, NOTE_OFF = 4;
-export const ROLE_SENDER = 1, ROLE_RECEIVER = 2;
+// ROLE_CLASH: a relay's HELLO to the later of two sources on one stream id in one room (SPEC.md 2, 5.1).
+export const ROLE_SENDER = 1, ROLE_RECEIVER = 2, ROLE_BOTH = 3, ROLE_CLASH = 4;
 export const EVENT_SIZE = 12, SAMPLES_BODY = 8, EVENTS_BODY = 4, MAP_BODY = 4, MIDI_BODY = 4, MIDI_RECORD = 6;
 
 const view = (u8) => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);

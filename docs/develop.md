@@ -27,12 +27,13 @@ What a receiver uses:
 | export | what |
 | --- | --- |
 | `decode(bytes)` | `{ ok: true, frame }` or `{ ok: false, error }` |
-| `createReceiver({ delay, mode })` | feeds decoded frames into per stream playout, counts loss, late and repeats |
+| `createReceiver({ delay, mode, ... })` | feeds decoded frames into per stream playout, counts loss, late and repeats. Owner settings (SPEC.md 6.1 to 6.5), defaults in brackets: `limits` (your own clamp, slew and start per channel), `closeOnLoss` (true: close open gates and notes when loss is detected), `stale` (3 s of silence: fallbacks, close, start afresh), `fallback` ('hold', 'rest' or a value) and `fallbacks` (`[{ ch, to, after }]` per channel), `forget` (60 s: drop the stream), `restartBack` (1 s), `offsetSlew` (1 ms per second, 0 at once), `offsetStep` (100 ms), `eventLate` (10 ms), `cap`, `eventCap`, `sysex` (false). Times in microseconds |
 | `samplePlayout`, `eventPlayout` | the playout buffers on their own |
 | `streamStats` | the counts a REPORT frame carries |
 | `oscMessage`, `oscOut` | plain OSC 1.0 out |
-| `encodeStream(bytes)`, `streamReader({ onFrame })` | length prefixed frames over TCP or serial (SPEC.md 1.1) |
-| `parseLimits`, `channelLimit` | a receiver's own clamp and slew per channel |
+| `encodeStream(bytes)`, `streamReader({ onFrame })` | length prefixed frames over TCP or USB serial (SPEC.md 1.1) |
+| `encodeCobs(bytes)`, `cobsReader({ onFrame })`, `crc16` | COBS and CRC-16 frames for a raw UART, resynchronised at the next zero after damage (SPEC.md 1.1) |
+| `parseLimits`, `channelLimit` | a receiver's own clamp, slew and start value per channel |
 | `cc14`, `pitchBend`, `noteOn`, `midiParser` and the rest of `midi-encode.mjs` | MIDI bytes in and out |
 
 Node only, not exported from `index.mjs` because a browser cannot load them: `src/mcp4728.mjs` (an MCP4728 DAC over I2C)
@@ -102,7 +103,7 @@ and write at most a set rate and only when a value changed.
 | `--midi-rate 500` | per output, messages a second at most (Hz) |
 | `--midi-note 60`, `--midi-channel 1` | gates and triggers of an events stream play this note (plus the event's channel) on this MIDI channel; note events keep their note |
 | `--midi-sysex` | let SysEx in MIDI frames through. Off by default: SysEx can overwrite an instrument's memory, so without this flag it is dropped and counted. Other MIDI frame messages always pass through at their playout time (SPEC.md 4.4) |
-| `--limit 0:0..5@20,cutoff:-1..1` | your own limits per channel, by index or name: clamp to `lo..hi`, and `@` the most change per second, in the channel's unit. They replace the sender's map `clamp` and `slew` for those channels, and apply before every output, OSC too (SPEC.md 6.1). A clamp in software is not an electrical protection |
+| `--limit 0:0..5@20=0,cutoff:-1..1` | your own limits per channel, by index or name: clamp to `lo..hi`, `@` the most change per second, in the channel's unit, and `=` the start value the first output slews from. They replace the sender's map `clamp` and `slew` for those channels, and apply before every output, OSC too (SPEC.md 6.1). A clamp in software is not an electrical protection |
 
 macOS has no device file for MIDI, so Node cannot reach CoreMIDI without a native module: `--midi-cmd` hands the bytes to
 a program that can, and none ships with macOS. For MIDI on a Mac, the browser receive page with Web MIDI is the

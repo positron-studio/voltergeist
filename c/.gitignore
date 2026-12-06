@@ -3,3 +3,4 @@ test-vg-asan
 test-vg-ubsan
 cpp-check
 cpp-check.cpp
+trace-vg

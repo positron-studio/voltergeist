@@ -142,6 +142,10 @@ const mapL = { name: 'buchla', kind: 'samples', rate: 500, format: 'f32', channe
   { name: 'pitch', unit: 'V', min: -5, max: 5, clamp: [0, 4], slew: 20 }, { name: 'cutoff', unit: 'V', clamp: [-1.5, 10] }, { name: 'free' }] };
 ok('map-limits', 'safety limits: clamp [lo, hi] and slew in channel units per second, applied by the receiver before any output',
   mapFrame(9, 2, 0, mapL), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 2, json: mapL });
+const mapH = { name: 'steps', kind: 'samples', rate: 100, format: 'f32', channels: [
+  { name: 'gate', interp: 'hold', rest: 0 }, { name: 'pitch', interp: 'linear', rest: -1.5 }, { name: 'later', interp: 'cubic' }] };
+ok('map-interp-rest', 'interp per channel ("hold" holds, any other string ramps) and a rest value a receiver may fall back to (SPEC.md 4.3, 6.3)',
+  mapFrame(9, 3, 0, mapH), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 3, json: mapH });
 // decodeOnly: a writer never produces these bytes, so the vector is decoded and not encoded (SPEC.md 8).
 {
   const t = '{"name":"first","name":"desk","kind":"events","channels":[{"name":"a","name":"gate"}],"channels":[{"name":"gate"}]}';
@@ -157,6 +161,8 @@ ok('hello-bom', 'a leading U+FEFF (a UTF-8 BOM) in a HELLO name has no special m
   head(0, 16, 0, 0).u8(1).u8(0).u16(0).raw(0xef, 0xbb, 0xbf).text('pi'), { type: 16, stream: 0, seq: 0, clock: CLOCK, role: 1, name: '\ufeffpi' });
 ok('hello-receiver-empty', 'HELLO from a receiver without a name', head(0, 16, 0, 0).u8(2).u8(0).u16(0),
   { type: 16, stream: 0, seq: 0, clock: CLOCK, role: 2, name: '' });
+ok('hello-clash', 'HELLO role 4 from a relay: stream id 4660 is already used in room studio by another source (SPEC.md 2, 5.1)',
+  head(0, 16, 0x1234, 1).u8(4).u8(0).u16(0).text('studio'), { type: 16, stream: 0x1234, seq: 1, clock: CLOCK, role: 4, name: 'studio' });
 ok('ping', 'PING: the head alone, the clock is the asker\'s send time', head(0, 17, 7, 3),
   { type: 17, stream: 7, seq: 3, clock: CLOCK });
 ok('ping-extension', 'PING with an extension', head(1, 17, 7, 4).u16(2).u16(1).raw(0xde, 0xad, 0xbe, 0xef),
@@ -234,6 +240,8 @@ no('map-clamp-number', 'clamp as one number, not a pair', limitMap({ clamp: 5 })
 no('map-slew-0', 'slew 0 would freeze the channel: slew is a number above 0', limitMap({ slew: 0 }), 'map');
 no('map-slew-negative', 'slew -1', limitMap({ slew: -1 }), 'map');
 no('map-slew-string', 'slew as a string', limitMap({ slew: '10' }), 'map');
+no('map-interp-number', 'interp is a string', limitMap({ interp: 0 }), 'map');
+no('map-rest-string', 'rest is a finite number', limitMap({ rest: '0' }), 'map');
 no('map-irregular-flag', 'I flag on MAP', mapFrame(1, 1, 0, mapE, 2), 'flags');
 no('map-redundant-flag', 'R flag on MAP: R is allowed only on SAMPLES, EVENTS and MIDI', mapFrame(1, 1, 0, mapE, 4), 'flags');
 no('clock-redundant-flag', 'R flag on CLOCK', head(4, 19, 0, 0).f64(1).f64(2), 'flags');

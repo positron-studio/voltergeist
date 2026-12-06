@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { clockEstimator } from '../src/clock.mjs';
 import { samplePlayout, eventPlayout } from '../src/playout.mjs';
 import { channelLimit } from '../src/limit.mjs';
+import { encodeCobs } from '../src/stream.mjs';
 
 const DIR = new URL('./', import.meta.url);
 const load = (f) => JSON.parse(readFileSync(new URL(`../vectors/${f}`, import.meta.url), 'utf8'));
@@ -261,6 +262,15 @@ for (const mode of ['hold', 'interpolate']) {
   w(`#define TV_LIMIT_N ${ops.length}`);
   w(`static const struct { double x, now; } tv_limit_in[${ops.length}] = {\n  ${ops.join(',\n  ')}\n};`);
   w(`static const double tv_limit_out[4][${ops.length}] = {\n  { ${outs.join(' },\n  { ')} }\n};\n`);
+}
+
+// COBS and CRC-16 (SPEC.md 1.1): src/stream.mjs encodeCobs of every valid vector, one stream of packets, so the C
+// writer is checked byte for byte against the JS one and the C reader reads what JS wrote.
+{
+  const parts = valid.map((v) => encodeCobs(Uint8Array.from(hexBytes(v.hex))));
+  const all = parts.flatMap((p) => [...p]);
+  w(`static const uint8_t tv_cobs[${all.length}] = {\n  ${all.map((x) => `0x${x.toString(16).padStart(2, '0')}`).join(', ')}\n};`);
+  w(`#define TV_COBS_LEN ${all.length}\n`);
 }
 
 w('#endif');

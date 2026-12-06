@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encode, decode, SAMPLES, PING, F32 } from '../src/frame.mjs';
-import { encodeStream, streamReader } from '../src/stream.mjs';
+import { encodeStream, streamReader, crc16, encodeCobs, cobsReader, COBS_MAX } from '../src/stream.mjs';
 
 const frames = [
   encode({ type: PING, stream: 1, seq: 1, clock: 10 }),
@@ -51,4 +51,45 @@ test('a length shorter than the head stops the reader for good', () => {
 test('a frame too long for the u16 prefix, or shorter than a head, is refused on encode', () => {
   assert.throws(() => encodeStream(new Uint8Array(65536)), /framed length/);
   assert.throws(() => encodeStream(new Uint8Array(15)), /framed length/);
+});
+
+// COBS and CRC-16 framing for a raw UART (SPEC.md 1.1).
+const cobsWire = () => { const parts = frames.map(encodeCobs), out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+
+test('CRC-16/CCITT-FALSE check value, and a COBS packet has one zero, at its end', () => {
+  assert.equal(crc16(new TextEncoder().encode('123456789')), 0x29b1);
+  for (const f of frames) {
+    const p = encodeCobs(f);
+    assert.equal(p.indexOf(0), p.length - 1);
+    assert.ok(p.length <= COBS_MAX(f.length));
+  }
+});
+
+test('COBS: any split of the chunks gives every frame, and long runs without a zero encode and decode', () => {
+  const long = encode({ type: SAMPLES, stream: 3, seq: 0, clock: 1, channels: 1, format: F32, map: 1, values: Array.from({ length: 200 }, () => [1.2345]) }); // 800 bytes with no zero: several 254 byte blocks
+  const w = new Uint8Array([...cobsWire(), ...encodeCobs(long)]);
+  for (const step of [1, 3, 7, w.length]) {
+    const got = [], r = cobsReader({ onFrame: (b) => got.push(b) });
+    for (let i = 0; i < w.length; i += step) r.push(w.subarray(i, i + step));
+    assert.deepEqual(got, [...frames, long]);
+    assert.equal(decode(got[3]).ok, true);
+  }
+});
+
+test('COBS: a corrupted byte costs that frame only; the reader resynchronises at the next zero', () => {
+  const w = cobsWire(), first = encodeCobs(frames[0]).length;
+  const bad = w.slice(); bad[3] ^= 0x40; // inside the first packet, not its zero
+  const got = [], r = cobsReader({ onFrame: (b) => got.push(b) });
+  r.push(bad);
+  assert.deepEqual(got, frames.slice(1));
+  assert.equal(r.counts.crc + r.counts.cobs, 1);
+  // A dropped zero joins two packets into one bad one; the third still arrives.
+  const joined = new Uint8Array([...w.subarray(0, first - 1), ...w.subarray(first)]), got2 = [], r2 = cobsReader({ onFrame: (b) => got2.push(b) });
+  r2.push(joined);
+  assert.deepEqual(got2, frames.slice(2));
+  // Garbage before the first zero, and a packet longer than max, are skipped.
+  const got3 = [], r3 = cobsReader({ onFrame: (b) => got3.push(b), max: 64 });
+  r3.push(new Uint8Array([9, 9, 9, 0, ...new Uint8Array(100).fill(5), 0, ...w]));
+  assert.deepEqual(got3, frames);
+  assert.equal(r3.counts.oversize, 1);
 });
