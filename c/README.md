@@ -127,7 +127,9 @@ vg_limit_set(&lim, 1, 0, 6, 0);              /* a new limit keeps the last outpu
 
 ```sh
 node c/gen-vectors.mjs     # vectors/*.json and the JS clock and playout answers into c/vectors.h (idempotent)
-cd c && make test          # -std=c99 -Wall -Wextra -Wpedantic -Werror, then run
+node c/gen-traces.mjs      # vectors/traces.json into c/traces.h, with the JS output of the pending traces
+cd c && make test          # -std=c99 -Wall -Wextra -Wpedantic -Werror, then run test.c and trace.c
+make trace                 # the behavioural traces alone
 make asan                  # the same under AddressSanitizer and UBSan
 make ubsan                 # UBSan alone, where ASan cannot run (the Raspberry Pi 4 kernel)
 make cpp                   # compile the header as C++
@@ -137,9 +139,15 @@ sh build.sh                # test and asan without make
 The test decodes every valid vector and checks every field, encodes each from its fields and compares the bytes,
 rejects every reject with the JS reader's reason, skips every skip, feeds the byte stream reader the whole vector set
 split at every point, runs 500 random round trips and 40,000 mutated or cut vectors, and checks 39 MAP JSON cases, 26
-UTF-8 cases, the clock estimator, both playouts and the safety limit against answers computed by the JS reference. 8300
+UTF-8 cases, the clock estimator, both playouts and the safety limit against answers computed by the JS reference. 8314
 checks pass in an arm64 container (2026-12-06; the rise from 4980 is mostly the byte stream test splitting the stream at
-every point, which a 1024 byte SysEx vector lengthened). A MAP's JSON is taken from the vector's bytes, so a
+every point, which a 1024 byte SysEx vector lengthened).
+
+`trace.c` runs the behavioural traces of SPEC.md 8.1 through a small receiver written from SPEC.md on top of this
+header (streams, held frames, seq extension, map id 0, offsets, the late event rule). That receiver is test code, not
+part of the header. On 2026-12-06 all 19 defined and limitation traces pass (257 steps), and on all 5 pending traces
+its output equals the JavaScript reference's. Built with `-DTR_SABOTAGE` (the first seq in cycle 0) it fails
+`sequence-wrap-reordered-first`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
 `decodeOnly` vector (a key given twice) is checked as written. A MAP key given twice keeps its last value and a leading
 BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name keeps it), as SPEC.md 4.3 and 5.1 say.
 
@@ -148,7 +156,8 @@ BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name
 - A MAP's JSON may nest at most `VG_JSON_DEPTH` (32) deep here; JS accepts any depth.
 - Numbers in a MAP are read without `strtod`, so a value within a rounding step of the largest double may be judged
   finite where JS says infinite.
-- The event playout remembers the last 256 event seqs for repeats (JS 4096), and both playouts have a fixed capacity.
+- The event playout remembers the last 256 event seqs for repeats (JS 4096), and both playouts have the capacity the caller gives them (JS: 16,384 samples and 4,096 events per stream; the
+  full-buffer rules are the same).
 - The encoder refuses NaN and infinite numbers and out of order offsets, which the JS encoder writes without checking.
 - There is no receiver object here, so the SysEx policy is the caller's: drop a message whose first byte is F0 unless
   the owner allowed SysEx. `vg_midi_at` walks the records from the first, so reading every message of a frame is

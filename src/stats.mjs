@@ -1,5 +1,6 @@
 // A receiver's count per stream, for its REPORT (SPEC.md, "REPORT"; RTCP's receiver report, RFC 3550 6.4.1 and A.3, A.8).
-// Sequence numbers are u32 and extended past a wrap by picking the cycle nearest the highest seen.
+// Sequence numbers are u32 and extended past a wrap by picking the cycle nearest the highest seen. The first seq is
+// placed in cycle 1, so a frame from just before a wrap that arrives after the first one still sorts before it.
 
 const CYCLE = 2 ** 32, WINDOW = 1 << 16;
 
@@ -8,7 +9,7 @@ export function streamStats() {
   let expectedPrior = 0, receivedPrior = 0, jitter = 0, lastTransit = null;
   const seen = new Set();
   const extend = (seq) => {
-    if (highest === null) return seq;
+    if (highest === null) return CYCLE + seq;
     const cyc = Math.floor(highest / CYCLE);
     let best = null;
     for (const c of [cyc - 1, cyc, cyc + 1]) {

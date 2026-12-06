@@ -215,6 +215,8 @@ no('events-negative-offset', 'an offset before the head clock', head(0, 2, 1, 0)
 no('events-backwards', 'offsets go back', head(0, 2, 1, 0).u8(2).u8(0).u16(1).i32(10).u8(0).u8(1).u16(0).f32(1).i32(5).u8(0).u8(1).u16(0).f32(0), 'offsets');
 no('events-length', 'one byte short of the last event', head(0, 2, 1, 0).u8(1).u8(0).u16(1).i32(0).u8(0).u8(1).u16(0).raw(0, 0, 0), 'length');
 no('events-r-too-many', 'r 1 of m 1', head(4, 2, 1, 0).u8(1).u8(1).u16(1).i32(0).u8(0).u8(1).u16(0).f32(1), 'redundant');
+no('events-flag-without-r', 'R flag set on EVENTS but r 0', head(4, 2, 1, 0).u8(2).u8(0).u16(1).i32(0).u8(0).u8(2).u16(0).f32(1).i32(1).u8(0).u8(2).u16(0).f32(1), 'redundant');
+no('events-r-without-flag', 'r 1 on EVENTS but the R flag is clear', head(0, 2, 1, 0).u8(2).u8(1).u16(1).i32(0).u8(0).u8(2).u16(0).f32(1).i32(1).u8(0).u8(2).u16(0).f32(1), 'redundant');
 no('map-bad-json', 'not JSON', head(0, 3, 1, 0).u16(1).u16(3).text('{a}'), 'json');
 no('map-not-object', 'JSON but an array', head(0, 3, 1, 0).u16(1).u16(2).text('[]'), 'json');
 no('map-bad-utf8', 'invalid UTF-8', head(0, 3, 1, 0).u16(1).u16(2).raw(0xc3, 0x28), 'json');
@@ -233,6 +235,8 @@ no('map-slew-0', 'slew 0 would freeze the channel: slew is a number above 0', li
 no('map-slew-negative', 'slew -1', limitMap({ slew: -1 }), 'map');
 no('map-slew-string', 'slew as a string', limitMap({ slew: '10' }), 'map');
 no('map-irregular-flag', 'I flag on MAP', mapFrame(1, 1, 0, mapE, 2), 'flags');
+no('map-redundant-flag', 'R flag on MAP: R is allowed only on SAMPLES, EVENTS and MIDI', mapFrame(1, 1, 0, mapE, 4), 'flags');
+no('clock-redundant-flag', 'R flag on CLOCK', head(4, 19, 0, 0).f64(1).f64(2), 'flags');
 no('hello-role-0', 'role 0', head(0, 16, 0, 0).u8(0).u8(0).u16(0), 'role');
 no('hello-short', 'HELLO without its 4 byte body', head(0, 16, 0, 0).u8(1), 'short');
 no('ping-body', 'PING with a byte after the head', head(0, 17, 0, 0).u8(0), 'length');
@@ -246,6 +250,8 @@ no('unknown-type-clock-nan', 'an unknown type with a NaN clock', head(0, 9, 1, 1
 no('unknown-type-extension-overrun', 'an unknown type whose extension says 2 words and 1 follows', head(1, 9, 1, 1).u16(1).u16(2).raw(0, 0, 0, 0), 'short');
 no('map-bom', 'a MAP whose JSON starts with a UTF-8 BOM: U+FEFF is not JSON whitespace (RFC 8259 8.1)',
   (() => { const t = '{"name":"x","kind":"events","channels":[{"name":"a"}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length + 3).raw(0xef, 0xbb, 0xbf).text(t); })(), 'json');
+no('map-min-infinite', 'min 1e999 parses as infinity: min, max and voct are finite numbers',
+  (() => { const t = '{"name":"x","kind":"events","channels":[{"name":"a","min":1e999}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length).text(t); })(), 'map');
 no('map-rate-0', 'rate 0', mapFrame(1, 1, 0, { name: 'x', kind: 'samples', rate: 0, format: 'f32', channels: [{ name: 'a' }] }), 'map');
 no('map-rate-infinite', 'rate 1e999 parses as infinity: rate is a finite number above 0',
   (() => { const t = '{"name":"x","kind":"samples","rate":1e999,"format":"f32","channels":[{"name":"a"}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length).text(t); })(), 'map');
@@ -274,6 +280,8 @@ midiNo('midi-offsets-backwards', 'offsets go back', [[10, [0xf8]], [5, [0xf8]]],
 midiNo('midi-negative-offset', 'an offset before the head clock', [[-1, [0xf8]]], 'offsets');
 midiNo('midi-irregular-flag', 'I flag on MIDI', [[0, [0xf8]]], 'flags', 2);
 midiNo('midi-r-too-many', 'r 1 of m 1', [[0, [0xf8]]], 'redundant', 4, 1);
+midiNo('midi-flag-without-r', 'R flag on MIDI (allowed, SPEC.md 2) but r 0', [[0, [0xf8]], [1, [0xf8]]], 'redundant', 4, 0);
+midiNo('midi-r-without-flag', 'r 1 on MIDI but the R flag is clear', [[0, [0xf8]], [1, [0xf8]]], 'redundant', 0, 1);
 no('midi-count-0', 'm 0', head(0, 4, 11, 0).u8(0).u8(0).u16(0), 'count');
 no('midi-record-overrun', 'the record says 3 bytes, 2 follow', head(0, 4, 11, 0).u8(1).u8(0).u16(0).i32(0).u16(3).raw(0x90, 60), 'length');
 no('midi-trailing', 'a byte after the last record', midiFrame(0, 11, 0, 0, [[0, [0xf8]]]).u8(0), 'length');

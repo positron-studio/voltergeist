@@ -192,6 +192,18 @@
   "error": "redundant"
  },
  {
+  "name": "events-flag-without-r",
+  "about": "R flag set on EVENTS but r 0",
+  "hex": "140201000000000002c9870e5da218430200010000000000000200000000803f01000000000200000000803f",
+  "error": "redundant"
+ },
+ {
+  "name": "events-r-without-flag",
+  "about": "r 1 on EVENTS but the R flag is clear",
+  "hex": "100201000000000002c9870e5da218430201010000000000000200000000803f01000000000200000000803f",
+  "error": "redundant"
+ },
+ {
   "name": "map-bad-json",
   "about": "not JSON",
   "hex": "100301000000000002c9870e5da21843010003007b617d",
@@ -294,6 +306,18 @@
   "error": "flags"
  },
  {
+  "name": "map-redundant-flag",
+  "about": "R flag on MAP: R is allowed only on SAMPLES, EVENTS and MIDI",
+  "hex": "140301000000000002c9870e5da2184301005e007b226e616d65223a2276c3b57265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a2267617465227d2c7b226e616d65223a22636c6f636b227d2c7b226e616d65223a226b657973227d5d7d",
+  "error": "flags"
+ },
+ {
+  "name": "clock-redundant-flag",
+  "about": "R flag on CLOCK",
+  "hex": "141300000000000002c9870e5da21843000000000000f03f0000000000000040",
+  "error": "flags"
+ },
+ {
   "name": "hello-role-0",
   "about": "role 0",
   "hex": "101000000000000002c9870e5da2184300000000",
@@ -364,6 +388,12 @@
   "about": "a MAP whose JSON starts with a UTF-8 BOM: U+FEFF is not JSON whitespace (RFC 8259 8.1)",
   "hex": "100301000000000002c9870e5da2184301003900efbbbf7b226e616d65223a2278222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a2261227d5d7d",
   "error": "json"
+ },
+ {
+  "name": "map-min-infinite",
+  "about": "min 1e999 parses as infinity: min, max and voct are finite numbers",
+  "hex": "100301000000000002c9870e5da21843010042007b226e616d65223a2278222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a2261222c226d696e223a31653939397d5d7d",
+  "error": "map"
  },
  {
   "name": "map-rate-0",
@@ -471,6 +501,18 @@
   "name": "midi-r-too-many",
   "about": "r 1 of m 1",
   "hex": "14040b000000000002c9870e5da2184301010000000000000100f8",
+  "error": "redundant"
+ },
+ {
+  "name": "midi-flag-without-r",
+  "about": "R flag on MIDI (allowed, SPEC.md 2) but r 0",
+  "hex": "14040b000000000002c9870e5da2184302000000000000000100f8010000000100f8",
+  "error": "redundant"
+ },
+ {
+  "name": "midi-r-without-flag",
+  "about": "r 1 on MIDI but the R flag is clear",
+  "hex": "10040b000000000002c9870e5da2184302010000000000000100f8010000000100f8",
   "error": "redundant"
  },
  {

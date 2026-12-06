@@ -11,8 +11,9 @@ import { samplePlayout, eventPlayout } from './playout.mjs';
 // eventLate: an event up to this many microseconds past its play time still fires (counted late fired); later is dropped.
 // sysex: MIDI frames' SysEx messages are dropped and counted unless this is true (SPEC.md 4.4).
 // limits: the receiver's own [{ ch, clamp, slew }] (src/limit.mjs), which replace the map's for those channels.
+// cap, eventCap: the most samples and events one stream's playout holds (SPEC.md 6.6).
 export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, record = false, eventLate = 10000, sysex = false,
-  limits = [] } = {}) {
+  limits = [], cap = 16384, eventCap = 4096 } = {}) {
   const sources = new Map();
   const source = (key) => {
     let s = sources.get(key);
@@ -44,8 +45,8 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     if (st.mapId === 0 && st.map.kind === kind && st.map.channels.length === n && st.map.format === format) return;
     st.mapId = 0; st.period = null; st.ref = null;
     st.map = { name: String(st.id), kind, format, channels: Array.from({ length: n }, (_, c) => ({ name: String(c) })) };
-    st.playout = kind === 'samples' ? samplePlayout({ mode }) : null;
-    st.events = kind === 'events' ? eventPlayout() : null;
+    st.playout = kind === 'samples' ? samplePlayout({ mode, cap }) : null;
+    st.events = kind === 'events' ? eventPlayout({ cap: eventCap }) : null;
   };
   // No map means no rate: a regular frame's sample period is the clock difference of two frames over their seq difference.
   const learnPeriod = (st, f) => {
@@ -117,7 +118,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
       const st = stream(src, f.stream);
       // MIDI frames have no map: the stream is named by its id and the bytes are their own description.
       if (f.type === MIDI) {
-        if (st.map?.kind !== 'midi') { st.map = { name: String(st.id), kind: 'midi', channels: [] }; st.mapId = 0; st.playout = null; st.events = eventPlayout(); }
+        if (st.map?.kind !== 'midi') { st.map = { name: String(st.id), kind: 'midi', channels: [] }; st.mapId = 0; st.playout = null; st.events = eventPlayout({ cap: eventCap }); }
         apply(src, st, f, arrival);
         return 'data';
       }
@@ -126,8 +127,8 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
         const changed = st.mapId !== f.map || st.map?.kind !== f.json.kind;
         st.map = f.json; st.mapId = f.map;
         if (changed || (!st.playout && !st.events)) {
-          st.playout = f.json.kind === 'samples' ? samplePlayout({ mode }) : null;
-          st.events = f.json.kind === 'events' ? eventPlayout() : null;
+          st.playout = f.json.kind === 'samples' ? samplePlayout({ mode, cap }) : null;
+          st.events = f.json.kind === 'events' ? eventPlayout({ cap: eventCap }) : null;
         }
         st.stats.advance(f.seq);
         const waiting = st.pending; st.pending = [];
