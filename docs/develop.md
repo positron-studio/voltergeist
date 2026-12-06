@@ -132,7 +132,8 @@ node firmware/pico/check-page.mjs # the Pico cable page in headless Chrome with 
 `npm test` runs in about 12 s with no network. `web/check.mjs` needs Chrome (set `CHROME` if it is not in
 `/Applications`) and, for `--only relay`, the internet; it mutes Chrome and deletes its temporary profile. The C core,
 the VCV module and the Pico firmware are built and tested in containers: `c/README.md`, `plugins/vcv/README.md`,
-`firmware/pico/README.md`.
+`firmware/pico/README.md`. The C core also builds as WebAssembly, which `test/wasm.test.mjs` runs once built
+(`c/README.md`).
 
 ## Other implementations
 

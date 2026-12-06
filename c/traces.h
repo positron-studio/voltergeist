@@ -3,6 +3,7 @@
 #define VG_TRACES_H
 #include <stddef.h>
 #include <stdint.h>
+#include "trace-rx.h" /* tr_config, tr_fallback, tr_limit */
 
 enum { TR_FRAME = 0, TR_READ = 1, TR_DUE = 2, TR_PROBE = 3 };
 typedef struct { double t; int channel, kind, note; double value; } tr_fired;
@@ -13,15 +14,9 @@ typedef struct {
   int nfired; const tr_fired *fired;                     /* TR_DUE */
   int probe[4];                                          /* TR_PROBE: samples, events, held, stale */
 } tr_step;
-enum { TR_FB_HOLD = 0, TR_FB_REST = 1, TR_FB_VALUE = 2 };
-typedef struct { int ch, kind; double value, after; } tr_fallback;           /* SPEC.md 6.3, a channel by index */
-typedef struct { int ch, has_clamp; double lo, hi, slew; int has_start; double start; } tr_limit; /* SPEC.md 6.1 */
 typedef struct {
   const char *name, *status, *profile; int from_js;  /* from_js: a pending trace, expectations are the JS reference's output */
-  double delay, event_late; int interpolate, max_pending, cap, event_cap;
-  int close_on_loss; double stale, forget, restart_back, offset_slew, offset_step;
-  int fallback_kind; double fallback_value; size_t nfallbacks; const tr_fallback *fallbacks;
-  size_t nlimits; const tr_limit *limits;
+  tr_config config;
   size_t nsteps; const tr_step *steps;
 } tr_trace;
 
@@ -811,44 +806,44 @@ static const tr_step tr_steps_382[5] = {
 };
 
 static const tr_trace tr_traces[38] = {
-  { "reordered-samples", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 11, tr_steps_11 },
-  { "duplicate-trigger", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_19 },
-  { "redundant-samples-recover", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_27 },
-  { "sequence-wrap", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_36 },
-  { "sequence-wrap-reordered-first", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_45 },
-  { "equal-timestamps-events", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 5, tr_steps_51 },
-  { "step-two-samples", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_60 },
-  { "invalid-numeric", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 15, tr_steps_76 },
-  { "receiver-joins-late", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_83 },
-  { "held-bounded", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 72, tr_steps_155 },
-  { "no-map-period", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 5, tr_steps_161 },
-  { "no-map-period-reordered", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_168 },
-  { "late-event-threshold", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_176 },
-  { "future-timestamp-bounded", "limitation", "core", 0, 20000.0, 10000.0, 0, 64, 4, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 12, tr_steps_188 },
-  { "future-timestamp-stall", "limitation", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 11, tr_steps_200 },
-  { "map-change-keeps-samples", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_209 },
-  { "map-change-new-shape", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_217 },
-  { "map-rollback-ignored", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 10, tr_steps_227 },
-  { "sender-restart-same-id", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 11, tr_steps_238 },
-  { "sender-restart-boot-clock", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 11, tr_steps_249 },
-  { "sender-restart-quick", "limitation", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 11, tr_steps_260 },
-  { "sender-disconnect", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 6, tr_steps_267 },
-  { "disconnect-fallback-value", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 1, tr_276, 0, NULL, 7, tr_steps_275 },
-  { "disconnect-fallback-rest", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_REST, 0.0, 0, NULL, 0, NULL, 7, tr_steps_284 },
-  { "stream-forgotten", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 10000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_290 },
-  { "slew-from-start", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 1, tr_298, 6, tr_steps_297 },
-  { "lost-note-off", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 8, tr_steps_305 },
-  { "lost-note-off-policy-off", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 0, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 6, tr_steps_311 },
-  { "lost-gap-repaired", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 6, tr_steps_318 },
-  { "lost-gap-next-event", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 5, tr_steps_324 },
-  { "gate-closed-on-silence", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_330 },
-  { "step-single-sample", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 6, tr_steps_337 },
-  { "interp-hold", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_345 },
-  { "clock-step-backwards", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_353 },
-  { "clock-step-backwards-at-once", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 0.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_361 },
-  { "clock-step-forward", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 6, tr_steps_368 },
-  { "clock-step-forward-at-once", "defined", "events", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 0.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 7, tr_steps_376 },
-  { "unknown-critical-extension", "defined", "core", 0, 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL, 5, tr_steps_382 }
+  { "reordered-samples", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 11, tr_steps_11 },
+  { "duplicate-trigger", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_19 },
+  { "redundant-samples-recover", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_27 },
+  { "sequence-wrap", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_36 },
+  { "sequence-wrap-reordered-first", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_45 },
+  { "equal-timestamps-events", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 5, tr_steps_51 },
+  { "step-two-samples", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_60 },
+  { "invalid-numeric", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 15, tr_steps_76 },
+  { "receiver-joins-late", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_83 },
+  { "held-bounded", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 72, tr_steps_155 },
+  { "no-map-period", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 5, tr_steps_161 },
+  { "no-map-period-reordered", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_168 },
+  { "late-event-threshold", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_176 },
+  { "future-timestamp-bounded", "limitation", "core", 0, { 20000.0, 10000.0, 0, 64, 4, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 12, tr_steps_188 },
+  { "future-timestamp-stall", "limitation", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 11, tr_steps_200 },
+  { "map-change-keeps-samples", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_209 },
+  { "map-change-new-shape", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_217 },
+  { "map-rollback-ignored", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 10, tr_steps_227 },
+  { "sender-restart-same-id", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 11, tr_steps_238 },
+  { "sender-restart-boot-clock", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 11, tr_steps_249 },
+  { "sender-restart-quick", "limitation", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 11, tr_steps_260 },
+  { "sender-disconnect", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 6, tr_steps_267 },
+  { "disconnect-fallback-value", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 1, tr_276, 0, NULL }, 7, tr_steps_275 },
+  { "disconnect-fallback-rest", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_REST, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_284 },
+  { "stream-forgotten", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 10000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_290 },
+  { "slew-from-start", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 1, tr_298 }, 6, tr_steps_297 },
+  { "lost-note-off", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 8, tr_steps_305 },
+  { "lost-note-off-policy-off", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 0, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 6, tr_steps_311 },
+  { "lost-gap-repaired", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 6, tr_steps_318 },
+  { "lost-gap-next-event", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 5, tr_steps_324 },
+  { "gate-closed-on-silence", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_330 },
+  { "step-single-sample", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 6, tr_steps_337 },
+  { "interp-hold", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_345 },
+  { "clock-step-backwards", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_353 },
+  { "clock-step-backwards-at-once", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 0.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_361 },
+  { "clock-step-forward", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 6, tr_steps_368 },
+  { "clock-step-forward-at-once", "defined", "events", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 0.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 7, tr_steps_376 },
+  { "unknown-critical-extension", "defined", "core", 0, { 20000.0, 10000.0, 0, 64, 1024, 256, 1, 3000000.0, 60000000.0, 1000000.0, 1000.0, 100000.0, TR_FB_HOLD, 0.0, 0, NULL, 0, NULL }, 5, tr_steps_382 }
 };
 #define TR_COUNT 38
 #endif

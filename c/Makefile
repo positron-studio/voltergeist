@@ -2,6 +2,8 @@
 # make ubsan: UBSan alone, for a kernel whose address space ASan cannot map (the Pi 4 kernel, 39 bit VA).
 # make cpp: the header compiled as C++ too, for hosts (Rack, CLAP, JUCE) that include it from C++.
 # make trace: the behavioural traces (SPEC.md 8.1) through trace.c; make test runs them too.
+# make wasm: test.c, trace.c (and its two sabotage builds) as wasm32-wasi, plus wasm/voltergeist.wasm for src/wasm.mjs;
+# needs clang, lld and wasi-libc (wasm/docker.sh runs it in a container). make wasm-test: the WASI builds under Node.
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Wpedantic -Werror -O2
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g -O1
@@ -14,7 +16,7 @@ vectors.h: gen-vectors.mjs ../vectors/valid.json ../vectors/skip.json ../vectors
 traces.h: gen-traces.mjs ../vectors/traces.json
 	node gen-traces.mjs
 
-trace-vg: trace.c voltergeist.h traces.h
+trace-vg: trace.c trace-rx.h voltergeist.h traces.h
 	$(CC) $(CFLAGS) -o $@ trace.c
 
 trace: trace-vg
@@ -43,7 +45,14 @@ cpp:
 	printf '#define VOLTERGEIST_IMPLEMENTATION\n#include "voltergeist.h"\nint main(void){vg_frame f; return vg_decode(0,0,&f)==VG_E_SHORT?0:1;}\n' > cpp-check.cpp
 	c++ -std=c++11 -Wall -Wextra -Werror -o cpp-check cpp-check.cpp && ./cpp-check && rm -f cpp-check cpp-check.cpp
 
+wasm:
+	CLANG=$(CC) sh wasm/build.sh
+
+wasm-test:
+	node wasm/run.mjs
+
 clean:
 	rm -f test-vg test-vg-asan test-vg-ubsan trace-vg cpp-check cpp-check.cpp
+	rm -rf wasm/out
 
-.PHONY: all test trace asan ubsan cpp clean
+.PHONY: all test trace asan ubsan cpp wasm wasm-test clean

@@ -1,7 +1,8 @@
 /* voltergeist.h: the voltergeist wire format (SPEC.md, draft v1) in C99, one header.
  *
  * Declarations always; the code under `#define VOLTERGEIST_IMPLEMENTATION` in exactly one .c file.
- * No allocation (the caller passes every buffer), no global state, no libc beyond memcpy, memmove and memset.
+ * No allocation (the caller passes every buffer), no global state, no libc beyond memcpy, memmove, memset,
+ * memcmp, strlen and strchr (c/wasm/vg-wasm.c defines all six for a build with no libc).
  * Every multi-byte number is read and written byte by byte, so the code is endian independent.
  * Assumes float is IEEE 754 binary32 and double binary64 (true on ARM, x86, RISC-V; not on AVR).
  * MIT licence, as the rest of the repository. */

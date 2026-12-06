@@ -5,7 +5,7 @@ import { createReceiver } from '../src/receiver.mjs';
 
 export const fromHex = (h) => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
 
-// make(config) builds the receiver; a test passes a broken one to prove the harness can fail.
+// make(config) builds the receiver; a test passes a broken one to prove the harness can fail, or the wasm one.
 export function runTrace(trace, make = createReceiver) {
   const rx = make({ ...trace.config });
   let last = -Infinity;
@@ -13,6 +13,7 @@ export function runTrace(trace, make = createReceiver) {
     if (s.at < last) throw new Error(`${trace.name}: step at ${s.at} goes back in time`);
     last = s.at;
     if (s.hex !== undefined) {
+      if (rx.handleBytes) return rx.handleBytes(fromHex(s.hex), s.at); // a receiver that decodes for itself (src/wasm.mjs)
       const r = decode(fromHex(s.hex));
       return r.ok ? rx.handle(r.frame, s.at) : `reject:${r.error}`;
     }
