@@ -1,7 +1,7 @@
 {
   "slug": "voltergeist",
   "name": "voltergeist",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "MIT",
   "brand": "voltergeist",
   "author": "Kristjan Jansen",
@@ -13,10 +13,22 @@
   "changelogUrl": "",
   "modules": [
     {
-      "slug": "Voltergeist",
-      "name": "Voltergeist",
+      "slug": "VoltergeistRX",
+      "name": "Voltergeist RX",
       "description": "Receives voltergeist control voltages and events over UDP, played out on a shared clock",
-      "tags": ["External", "Polyphonic"]
+      "tags": [
+        "External",
+        "Polyphonic"
+      ]
+    },
+    {
+      "slug": "VoltergeistTX",
+      "name": "Voltergeist TX",
+      "description": "Sends control voltages and gates as voltergeist frames over UDP, on a shared clock",
+      "tags": [
+        "External",
+        "Polyphonic"
+      ]
     }
   ]
 }

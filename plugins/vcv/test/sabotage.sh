@@ -15,8 +15,32 @@ case_() {  # name, file under src/core, from, to, sanitizer flags
   grep -E "^FAIL|checks,|WARNING: ThreadSanitizer: data race|SUMMARY" /tmp/sab/out.txt | head -4
 }
 export TSAN_OPTIONS=halt_on_error=1
+if [ "${1:-}" != tx ]; then  # sabotage.sh [rx|tx]: only the receiver or only the sender
 case_ "ring never full (overwrites unread slots)" ring.hpp "if (h - tail_.load(std::memory_order_acquire) >= N) return nullptr;" "(void)tail_.load(std::memory_order_acquire);" ""
 case_ "playout ignores the delay knob" core.cpp "vg_playout_read(&s->play, now - off - delay_, tmp)" "vg_playout_read(&s->play, now - off, tmp)" ""
 case_ "PONG answers with the wrong seq" core.cpp "h.stream = f.stream; h.seq = f.seq; h.clock = nowUs();" "h.stream = f.stream; h.seq = f.seq + 1; h.clock = nowUs();" ""
 case_ "receiver limits lose to the map" core.cpp "if (u.on.load(std::memory_order_relaxed)) {" "if (false) {" ""
 case_ "ring publishes without release (TSan)" ring.hpp "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_release); }" "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed); }" "-fsanitize=thread"
+fi
+
+# The sender: the same, with test_sender.cpp, core.cpp and sender.cpp.
+case_tx() {  # name, file under src/core, from, to, sanitizer flags
+  rm -rf /tmp/sab && mkdir -p /tmp/sab && cp -r /repo/plugins/vcv/src /repo/plugins/vcv/test /tmp/sab/
+  F=/tmp/sab/src/core/$2
+  FROM="$3" TO="$4" perl -0777 -pi -e '$n += s/\Q$ENV{FROM}\E/$ENV{TO}/; END { exit($n ? 0 : 3) }' $F || { echo "$1: PATTERN NOT FOUND"; return; }
+  cd /tmp/sab/test
+  clang -std=c99 -g -O1 $5 -I/repo/c -c ../src/core/vg.c -o /tmp/sab/vg.o
+  clang++ -std=c++17 -g -O1 $5 -I../src/core -I/repo/c test_sender.cpp ../src/core/core.cpp ../src/core/sender.cpp /tmp/sab/vg.o -o /tmp/sab/u -lpthread 2>/dev/null
+  timeout 300 /tmp/sab/u > /tmp/sab/out.txt 2>&1
+  code=$?
+  echo "== tx $1: exit $code ($( [ $code -ne 0 ] && echo CAUGHT || echo NOT CAUGHT ))"
+  grep -E "^FAIL|checks,|WARNING: ThreadSanitizer: data race|SUMMARY" /tmp/sab/out.txt | head -4
+}
+[ "${1:-}" = rx ] && exit 0
+case_tx "MAP seq counts held samples as sent" sender.cpp "h.seq = heldN_ ? heldSeq_ : seq_;" "h.seq = seq_;" ""
+case_tx "EVENTS sent once, the copy never leaves" sender.cpp "if (copies_[i].due <= now) out(copies_[i].data, copies_[i].len, now);" "if (copies_[i].due <= now) {}" ""
+case_tx "a PONG that answers no ping is believed" sender.cpp "if (pg.seq != f.seq || !(pg.t0 == f.u.pong.t0)) continue;" "if (false) continue;" ""
+case_tx "redundant frame keeps the new samples' seq" sender.cpp "h.seq = heldSeq_ - r;" "h.seq = heldSeq_;" ""
+case_tx "gate on above 1 V instead of at 1 V" sender.cpp "bool hi = c < ng && g[c] >= 1.f;" "bool hi = c < ng && g[c] > 1.f;" ""
+case_tx "settings handed over without the lock (TSan)" sender.cpp "  std::lock_guard<std::mutex> g(cfgMu_);
+  cfg_ = c;" "  cfg_ = c;" "-fsanitize=thread"

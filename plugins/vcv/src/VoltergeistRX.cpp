@@ -1,14 +1,15 @@
-// The VOLTERGEIST receiver module. All network and playout logic is in core/ (testable without Rack);
+// The VOLTERGEIST RX receiver module. All network and playout logic is in core/ (testable without Rack);
 // this file is the panel, the menu, the patch storage and the copy from Core's outputs to Rack's ports.
 #include "plugin.hpp"
 
 #include <cstdio>
 
 #include "core.hpp"
+#include "widgets.hpp"
 
 static const char* kRangeLabels[] = {"0..10 V", "±5 V", "0..5 V"};
 
-struct Voltergeist : Module {
+struct VoltergeistRX : Module {
   enum ParamId { DELAY_PARAM, STREAM_PARAM, PARAMS_LEN };
   enum InputId { INPUTS_LEN };
   enum OutputId { ENUMS(CV_OUTPUT, vgr::kOut), POLY_OUTPUT, GATES_OUTPUT, OUTPUTS_LEN };
@@ -20,7 +21,7 @@ struct Voltergeist : Module {
   dsp::ClockDivider lightDivider;
   std::string limitText[vgr::kPoly];  // UI thread only; parsed into core.settings
 
-  Voltergeist() {
+  VoltergeistRX() {
     config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
     configParam(DELAY_PARAM, 10.f, 200.f, 40.f, "Playout delay", " ms");
     configButton(STREAM_PARAM, "Next stream");
@@ -32,9 +33,9 @@ struct Voltergeist : Module {
     lightDivider.setDivision(64);
   }
 
-  ~Voltergeist() override {
+  ~VoltergeistRX() override {
     core.stop();
-    INFO("voltergeist: %llu datagrams, %llu rejected, %llu skipped, %llu dropped at the ring, %llu handled, %llu pongs, %llu reports",
+    INFO("voltergeist rx: %llu datagrams, %llu rejected, %llu skipped, %llu dropped at the ring, %llu handled, %llu pongs, %llu reports",
          (unsigned long long)core.net.datagrams.load(), (unsigned long long)core.net.rejected.load(),
          (unsigned long long)core.net.skipped.load(), (unsigned long long)core.net.ringDrops.load(),
          (unsigned long long)core.handled(), (unsigned long long)core.net.pongs.load(), (unsigned long long)core.net.reports.load());
@@ -131,61 +132,17 @@ struct Voltergeist : Module {
   }
 };
 
-// The three line display, drawn the way Core's MIDI displays draw text.
-struct VoltergeistDisplay : LedDisplay {
-  std::string line[3] = {"9100  voltergeist", "clock not set", "lost 0  late 0"};
-
-  void drawLayer(const DrawArgs& args, int layer) override {
-    if (layer == 1) {
-      std::shared_ptr<window::Font> font = APP->window->loadFont(asset::system("res/fonts/ShareTechMono-Regular.ttf"));
-      if (font && font->handle >= 0) {
-        nvgScissor(args.vg, RECT_ARGS(args.clipBox));
-        nvgFontFaceId(args.vg, font->handle);
-        nvgFontSize(args.vg, 11);
-        nvgTextLetterSpacing(args.vg, 0.0);
-        nvgFillColor(args.vg, SCHEME_YELLOW);
-        for (int i = 0; i < 3; i++) nvgText(args.vg, 6.0, 16.0 + 15.0 * i, line[i].c_str(), NULL);
-        nvgResetScissor(args.vg);
-      }
-    }
-    LedDisplay::drawLayer(args, layer);
-  }
-};
-
-// A text field inside a context menu; Enter applies and closes the menu.
-struct MenuField : ui::TextField {
-  std::function<void(const std::string&)> apply;
-  MenuField() { box.size.x = 140; }
-  void onSelectKey(const SelectKeyEvent& e) override {
-    if (e.action == GLFW_PRESS && (e.key == GLFW_KEY_ENTER || e.key == GLFW_KEY_KP_ENTER)) {
-      if (apply) apply(text);
-      ui::MenuOverlay* overlay = getAncestorOfType<ui::MenuOverlay>();
-      if (overlay) overlay->requestDelete();
-      e.consume(this);
-    }
-    if (!e.getTarget()) ui::TextField::onSelectKey(e);
-  }
-};
-
-static MenuField* createField(std::string text, std::string placeholder, std::function<void(const std::string&)> apply) {
-  MenuField* f = new MenuField;
-  f->text = text;
-  f->placeholder = placeholder;
-  f->apply = apply;
-  return f;
-}
-
-struct VoltergeistWidget : ModuleWidget {
+struct VoltergeistRXWidget : ModuleWidget {
   VoltergeistDisplay* display = nullptr;
   vgr::Snapshot snap;
   uint32_t namesGen = 0xffffffffu;
   int namesIndex = -2;
   int routeSeen[vgr::kOut];
 
-  VoltergeistWidget(Voltergeist* module) {
+  VoltergeistRXWidget(VoltergeistRX* module) {
     setModule(module);
-    setPanel(createPanel(asset::plugin(pluginInstance, "res/Voltergeist.svg"),
-                         asset::plugin(pluginInstance, "res/Voltergeist-dark.svg")));
+    setPanel(createPanel(asset::plugin(pluginInstance, "res/VoltergeistRX.svg"),
+                         asset::plugin(pluginInstance, "res/VoltergeistRX-dark.svg")));
 
     addChild(createWidget<ThemedScrew>(Vec(RACK_GRID_WIDTH, 0)));
     addChild(createWidget<ThemedScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
@@ -196,25 +153,25 @@ struct VoltergeistWidget : ModuleWidget {
     display->box.size = mm2px(Vec(44.8, 17.0));
     addChild(display);
 
-    addChild(createLightCentered<MediumLight<GreenRedLight>>(mm2px(Vec(8.5, 40.0)), module, Voltergeist::LINK_LIGHT));
-    addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(19.0, 40.0)), module, Voltergeist::CLOCK_LIGHT));
-    addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(31.5, 40.0)), module, Voltergeist::DELAY_PARAM));
-    addParam(createParamCentered<VCVButton>(mm2px(Vec(43.5, 40.0)), module, Voltergeist::STREAM_PARAM));
+    addChild(createLightCentered<MediumLight<GreenRedLight>>(mm2px(Vec(8.5, 40.0)), module, VoltergeistRX::LINK_LIGHT));
+    addChild(createLightCentered<MediumLight<GreenLight>>(mm2px(Vec(19.0, 40.0)), module, VoltergeistRX::CLOCK_LIGHT));
+    addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(31.5, 40.0)), module, VoltergeistRX::DELAY_PARAM));
+    addParam(createParamCentered<VCVButton>(mm2px(Vec(43.5, 40.0)), module, VoltergeistRX::STREAM_PARAM));
 
     static const float rows[4] = {59.0, 70.0, 81.0, 92.0};
     for (int i = 0; i < vgr::kOut; i++) {
       float px = i < 4 ? 13.0 : 36.3, y = rows[i % 4];
-      addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(px, y)), module, Voltergeist::CV_OUTPUT + i));
-      addChild(createLightCentered<SmallLight<GreenRedLight>>(mm2px(Vec(px + 6.5, y)), module, Voltergeist::CV_LIGHT + 2 * i));
+      addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(px, y)), module, VoltergeistRX::CV_OUTPUT + i));
+      addChild(createLightCentered<SmallLight<GreenRedLight>>(mm2px(Vec(px + 6.5, y)), module, VoltergeistRX::CV_LIGHT + 2 * i));
     }
-    addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(13.0, 109.0)), module, Voltergeist::POLY_OUTPUT));
-    addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(36.3, 109.0)), module, Voltergeist::GATES_OUTPUT));
+    addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(13.0, 109.0)), module, VoltergeistRX::POLY_OUTPUT));
+    addOutput(createOutputCentered<ThemedPJ301MPort>(mm2px(Vec(36.3, 109.0)), module, VoltergeistRX::GATES_OUTPUT));
     for (int i = 0; i < vgr::kOut; i++) routeSeen[i] = -1;
   }
 
   // UI thread: take the newest snapshot, fill the display, name the ports after the MAP's channels.
   void step() override {
-    Voltergeist* m = dynamic_cast<Voltergeist*>(module);
+    VoltergeistRX* m = dynamic_cast<VoltergeistRX*>(module);
     if (m && display) {
       m->core.latest(snap);
       int port = m->core.net.boundPort.load();
@@ -242,25 +199,25 @@ struct VoltergeistWidget : ModuleWidget {
     ModuleWidget::step();
   }
 
-  void nameOutputs(Voltergeist* m) {
+  void nameOutputs(VoltergeistRX* m) {
     std::string all;
     for (int i = 0; i < vgr::kOut; i++) {
       int c = m->core.settings.route[i].load();
       routeSeen[i] = c;
       std::string name = string::f("CV %d", i + 1);
       if (snap.index >= 0 && c < snap.nChan && snap.chan[c][0]) name += string::f(": %s", snap.chan[c]);
-      m->outputInfos[Voltergeist::CV_OUTPUT + i]->name = name;
+      m->outputInfos[VoltergeistRX::CV_OUTPUT + i]->name = name;
     }
     for (int c = 0; c < snap.nChan && snap.index >= 0; c++) all += string::f("%s%d %s", c ? ", " : "", c + 1, snap.chan[c]);
-    m->outputInfos[Voltergeist::POLY_OUTPUT]->description = all;
+    m->outputInfos[VoltergeistRX::POLY_OUTPUT]->description = all;
     std::string gates;
     for (int c = 0; c < snap.nGate; c++)
       if (snap.gate[c][0]) gates += string::f("%s%d %s", gates.empty() ? "" : ", ", c + 1, snap.gate[c]);
-    m->outputInfos[Voltergeist::GATES_OUTPUT]->description = gates;
+    m->outputInfos[VoltergeistRX::GATES_OUTPUT]->description = gates;
   }
 
   void appendContextMenu(Menu* menu) override {
-    Voltergeist* m = dynamic_cast<Voltergeist*>(module);
+    VoltergeistRX* m = dynamic_cast<VoltergeistRX*>(module);
     if (!m) return;
     vgr::Settings* s = &m->core.settings;
 
@@ -307,4 +264,4 @@ struct VoltergeistWidget : ModuleWidget {
   }
 };
 
-Model* modelVoltergeist = createModel<Voltergeist, VoltergeistWidget>("Voltergeist");
+Model* modelVoltergeistRX = createModel<VoltergeistRX, VoltergeistRXWidget>("VoltergeistRX");

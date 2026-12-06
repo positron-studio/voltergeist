@@ -4,4 +4,5 @@
 using namespace rack;
 
 extern Plugin* pluginInstance;
-extern Model* modelVoltergeist;
+extern Model* modelVoltergeistRX;
+extern Model* modelVoltergeistTX;

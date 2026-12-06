@@ -4,5 +4,6 @@ Plugin* pluginInstance;
 
 void init(Plugin* p) {
   pluginInstance = p;
-  p->addModel(modelVoltergeist);
+  p->addModel(modelVoltergeistRX);
+  p->addModel(modelVoltergeistTX);
 }

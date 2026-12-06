@@ -5,7 +5,7 @@ VG_C ?= ../../c
 FLAGS += -I$(VG_C) -Isrc/core
 CXXFLAGS += -std=c++11
 
-SOURCES += src/plugin.cpp src/Voltergeist.cpp src/core/core.cpp src/core/vg.c
+SOURCES += src/plugin.cpp src/VoltergeistRX.cpp src/VoltergeistTX.cpp src/core/core.cpp src/core/sender.cpp src/core/vg.c
 
 DISTRIBUTABLES += res
 

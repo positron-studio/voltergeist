@@ -1,7 +1,7 @@
 // node tools/panel.mjs <inter-600.woff> <inter-700.woff> <rack res dir>
-// Writes res/Voltergeist.svg and res/Voltergeist-dark.svg (text as paths, as Fundamental's panels), and
-// build/preview-light.svg, build/preview-dark.svg with Rack's own component SVGs placed where the widget puts them.
-// Positions are in mm and must match src/Voltergeist.cpp.
+// Writes res/VoltergeistRX.svg, res/VoltergeistTX.svg and their -dark twins (text as paths, as Fundamental's panels), and
+// build/preview-rx-{light,dark}.svg and build/preview-tx-{light,dark}.svg with Rack's own component SVGs placed where
+// the widgets put them. Positions are in mm and must match src/VoltergeistRX.cpp and src/VoltergeistTX.cpp.
 import fs from 'node:fs';
 import path from 'node:path';
 import opentype from 'opentype.js';
@@ -25,25 +25,51 @@ const text = (font, s, x, y, size, fill, anchor = 'middle') => {
 const ROWS = [59, 70, 81, 92];
 const COLS = [13.0, 36.3];
 
+const colours = (dark) => ({
+  bgA: dark ? '#2a2a2b' : '#ebebeb', bgB: dark ? '#171717' : '#e1e1e1',
+  ink: dark ? '#ebebeb' : '#1f1f1f', plate: dark ? '#ededed' : '#1f1f1f', plateInk: dark ? '#1f1f1f' : '#ebebeb',
+});
+const open = (k) => [
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`,
+  `<defs><linearGradient id="bg" x1="75" x2="75" y1="0" y2="${H}" gradientUnits="userSpaceOnUse">`
+    + `<stop offset="0" stop-color="${k.bgA}"/><stop offset="1" stop-color="${k.bgB}"/></linearGradient></defs>`,
+  `<rect width="${W}" height="${H}" fill="url(#bg)"/>`,
+];
+
+// The receiver: outputs on a dark plate, as Fundamental marks outputs.
 function panel(dark) {
-  const bgA = dark ? '#2a2a2b' : '#ebebeb', bgB = dark ? '#171717' : '#e1e1e1';
-  const ink = dark ? '#ebebeb' : '#1f1f1f', plate = dark ? '#ededed' : '#1f1f1f', plateInk = dark ? '#1f1f1f' : '#ebebeb';
-  const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`);
-  out.push(`<defs><linearGradient id="bg" x1="75" x2="75" y1="0" y2="${H}" gradientUnits="userSpaceOnUse">`
-    + `<stop offset="0" stop-color="${bgA}"/><stop offset="1" stop-color="${bgB}"/></linearGradient></defs>`);
-  out.push(`<rect width="${W}" height="${H}" fill="url(#bg)"/>`);
-  out.push(text(fBold, 'VOLTERGEIST', 25.4, 7.4, 9.5, ink));
-  for (const [s, x] of [['LINK', 8.5], ['CLOCK', 19.0], ['DELAY', 31.5], ['STREAM', 43.5]]) out.push(text(fSemi, s, x, 33.6, 6.6, ink));
-  out.push(`<rect x="${mm(2.5)}" y="${mm(48)}" width="${mm(45.8)}" height="${mm(69)}" rx="2.83465" fill="${plate}"/>`);
-  out.push(text(fSemi, 'CV OUT', 25.4, 52.9, 6.6, plateInk));
+  const k = colours(dark), out = open(k);
+  out.push(text(fBold, 'VOLTERGEIST RX', 25.4, 7.4, 9.5, k.ink));
+  for (const [s, x] of [['LINK', 8.5], ['CLOCK', 19.0], ['DELAY', 31.5], ['STREAM', 43.5]]) out.push(text(fSemi, s, x, 33.6, 6.6, k.ink));
+  out.push(`<rect x="${mm(2.5)}" y="${mm(48)}" width="${mm(45.8)}" height="${mm(69)}" rx="2.83465" fill="${k.plate}"/>`);
+  out.push(text(fSemi, 'CV OUT', 25.4, 52.9, 6.6, k.plateInk));
   for (let i = 0; i < 8; i++) {
     const x = COLS[i < 4 ? 0 : 1] - 7.4, y = ROWS[i % 4];
-    out.push(text(fSemi, String(i + 1), x, y + 1.15, 7.2, plateInk));
+    out.push(text(fSemi, String(i + 1), x, y + 1.15, 7.2, k.plateInk));
   }
-  out.push(text(fSemi, 'POLY', COLS[0], 102.4, 6.6, plateInk));
-  out.push(text(fSemi, 'GATES', COLS[1], 102.4, 6.6, plateInk));
-  out.push(text(fSemi, 'UDP RECEIVER', 25.4, 125.9, 5.2, ink));
+  out.push(text(fSemi, 'POLY', COLS[0], 102.4, 6.6, k.plateInk));
+  out.push(text(fSemi, 'GATES', COLS[1], 102.4, 6.6, k.plateInk));
+  out.push(text(fSemi, 'UDP RECEIVER', 25.4, 125.9, 5.2, k.ink));
+  out.push('</svg>');
+  return out.join('\n');
+}
+
+// The sender: inputs on the bare panel, as Fundamental marks inputs; a thin outline groups them.
+function panelTx(dark) {
+  const k = colours(dark), out = open(k);
+  out.push(text(fBold, 'VOLTERGEIST TX', 25.4, 7.4, 9.5, k.ink));
+  for (const [s, x] of [['LINK', 8.5], ['SEND', 19.0], ['RATE', 31.5], ['ON', 43.5]]) out.push(text(fSemi, s, x, 33.6, 6.6, k.ink));
+  out.push(text(fSemi, '250', 26.6, 46.9, 4.6, k.ink));
+  out.push(text(fSemi, '4k', 36.6, 46.9, 4.6, k.ink));
+  out.push(`<rect x="${mm(2.5)}" y="${mm(48)}" width="${mm(45.8)}" height="${mm(69)}" rx="2.83465" fill="none" stroke="${k.ink}" stroke-width="0.8"/>`);
+  out.push(text(fSemi, 'CV IN', 25.4, 52.9, 6.6, k.ink));
+  for (let i = 0; i < 8; i++) {
+    const x = COLS[i < 4 ? 0 : 1] - 7.4, y = ROWS[i % 4];
+    out.push(text(fSemi, String(i + 1), x, y + 1.15, 7.2, k.ink));
+  }
+  out.push(text(fSemi, 'POLY', COLS[0], 102.4, 6.6, k.ink));
+  out.push(text(fSemi, 'GATES', COLS[1], 102.4, 6.6, k.ink));
+  out.push(text(fSemi, 'UDP SENDER', 25.4, 125.9, 5.2, k.ink));
   out.push('</svg>');
   return out.join('\n');
 }
@@ -78,16 +104,21 @@ const lit = (file, cx, cy, color) => {
   uid--;
   return centred(file, cx, cy) + `<circle cx="${mm(cx)}" cy="${mm(cy)}" r="${(w / 2) * 0.75}" fill="${color}"/>`;
 };
-
-function preview(dark) {
-  const body = panel(dark).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+const frame = (body, dark, lines) => {
   const out = [`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, body];
-  const screw = dark ? 'ScrewBlack.svg' : 'ScrewSilver.svg', port = dark ? 'PJ301M-dark.svg' : 'PJ301M.svg';
+  const screw = dark ? 'ScrewBlack.svg' : 'ScrewSilver.svg';
   for (const [x, y] of [[15, 0], [W - 30, 0], [15, H - 15], [W - 30, H - 15]]) out.push(place(screw, x, y).svg);
   out.push(`<rect x="${mm(3)}" y="${mm(11.5)}" width="${mm(44.8)}" height="${mm(17)}" rx="5" fill="#000"/>`);
-  ['9100  test 1/2', 'clock drift +0.03ms', 'lost 0  late 2'].forEach((s, i) => {
+  lines.forEach((s, i) => {
     out.push(`<path d="${fMono.getPath(s, mm(3) + 6, mm(11.5) + 16 + 15 * i, 11).toPathData(3)}" fill="#ffd714"/>`);
   });
+  return out;
+};
+const strip = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+
+function preview(dark) {
+  const out = frame(strip(panel(dark)), dark, ['9100  test 1/2', 'clock drift +0.03ms', 'lost 0  late 2']);
+  const port = dark ? 'PJ301M-dark.svg' : 'PJ301M.svg';
   out.push(lit('MediumLight.svg', 8.5, 40, '#00e000'));
   out.push(lit('MediumLight.svg', 19.0, 40, '#00e000'));
   out.push(centred('RoundBlackKnob_bg.svg', 31.5, 40));
@@ -105,10 +136,30 @@ function preview(dark) {
   return out.join('\n');
 }
 
+function previewTx(dark) {
+  const out = frame(strip(panelTx(dark)), dark, ['127.0.0.1:9100 rack', 'clk +0.01 rtt 0.21ms', 'lost 0  late 0']);
+  const port = dark ? 'PJ301M-dark.svg' : 'PJ301M.svg';
+  out.push(lit('MediumLight.svg', 8.5, 40, '#00e000'));
+  out.push(lit('MediumLight.svg', 19.0, 40, '#00e000'));
+  out.push(centred('RoundBlackKnob_bg.svg', 31.5, 40));
+  out.push(centred('RoundBlackKnob.svg', 31.5, 40));  // 1000, the middle of five steps
+  out.push(centred('VCVButton_1.svg', 43.5, 40));
+  out.push(`<circle cx="${mm(43.5)}" cy="${mm(40)}" r="4.5" fill="#ffffff" opacity="0.9"/>`);
+  for (let i = 0; i < 8; i++) out.push(centred(port, COLS[i < 4 ? 0 : 1], ROWS[i % 4]));
+  out.push(centred(port, COLS[0], 109));
+  out.push(centred(port, COLS[1], 109));
+  out.push('</svg>');
+  return out.join('\n');
+}
+
 fs.mkdirSync(path.join(root, 'res'), { recursive: true });
 fs.mkdirSync(path.join(root, 'build'), { recursive: true });
-fs.writeFileSync(path.join(root, 'res/Voltergeist.svg'), panel(false));
-fs.writeFileSync(path.join(root, 'res/Voltergeist-dark.svg'), panel(true));
-fs.writeFileSync(path.join(root, 'build/preview-light.svg'), preview(false));
-fs.writeFileSync(path.join(root, 'build/preview-dark.svg'), preview(true));
-console.log('panel: res/Voltergeist.svg, res/Voltergeist-dark.svg, build/preview-*.svg');
+fs.writeFileSync(path.join(root, 'res/VoltergeistRX.svg'), panel(false));
+fs.writeFileSync(path.join(root, 'res/VoltergeistRX-dark.svg'), panel(true));
+fs.writeFileSync(path.join(root, 'res/VoltergeistTX.svg'), panelTx(false));
+fs.writeFileSync(path.join(root, 'res/VoltergeistTX-dark.svg'), panelTx(true));
+fs.writeFileSync(path.join(root, 'build/preview-rx-light.svg'), preview(false));
+fs.writeFileSync(path.join(root, 'build/preview-rx-dark.svg'), preview(true));
+fs.writeFileSync(path.join(root, 'build/preview-tx-light.svg'), previewTx(false));
+fs.writeFileSync(path.join(root, 'build/preview-tx-dark.svg'), previewTx(true));
+console.log('panel: res/Voltergeist{RX,TX}{,-dark}.svg, build/preview-{rx,tx}-*.svg');
