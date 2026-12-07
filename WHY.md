@@ -1,10 +1,10 @@
 # Why voltergeist, and not an existing standard
 
-voltergeist carries control signals between machines: continuous values (CV, knobs, envelopes) sampled at a steady
-rate, events at exact times (gates, triggers, notes), and a map saying what each channel means, over UDP, WebSocket
-or a byte stream, on a clock both ends share. Before writing it we read the standards that come close, and looked at
-who else plays instruments over the network. None of them carries all four things together. This page says what
-each one gets right, why it is not enough on its own, and how voltergeist uses it anyway.
+voltergeist is small on purpose: a 16-byte head shaped like RTP's, samples and events on one clock, a map sent once,
+loss counted and optionally repaired, and **bridges out to the standards people already run**: OSC for Max and Pure
+Data, 14-bit MIDI for VCV and DAWs, DC-coupled audio interfaces and DAC chips for real voltages. A studio that speaks
+OSC or MIDI joins without writing a line of voltergeist; a studio that wants the whole chain gets a C header and a
+JavaScript module that agree byte for byte.
 
 Read on 2026-12-06 unless marked: RFC 3550, RFC 2198 and OSC 1.0 in full; the Network MIDI 2.0 (UDP) specification's
 overview and release date. The AES67, Dante and AVB / Milan rows are from their public descriptions, not read from
@@ -111,14 +111,15 @@ one clock.
 Tempo, beat and phase between apps on a network. It keeps a band in time; it carries no control values. A voltergeist
 stream can sit beside it.
 
-## Prior art, briefly
+## Prior art
 
-The closest precedent is Patchwerk (MIT Media Lab, NIME 2012): a museum modular played from browsers, with a map of each output's range, but no clock, sequence numbers or playout buffer. Play-a-Synth and Stompenberg FX show people play real hardware remotely; network CV modules exist, all OSC or MIDI over Wi-Fi with no timestamps. voltergeist grew out of Play My Synth (v2in, ECCM), whose relay test measured UDP against WebSocket on emulated bad lines. The full account: `notebook/prior-art.md`; the 28 item survey with links: `research/prior-art-2026-12-06.md`.
+- **[Patchwerk](https://resenv.media.mit.edu/pubs/papers/2012-NIME-MAYTON.pdf)** (MIT Media Lab, NIME 2012): a museum
+  modular played from browsers, with a voltage range per output. The closest precedent, with no clock, sequence numbers
+  or playout buffer.
+- **Play-a-Synth** and **Stompenberg FX**: real hardware played remotely, its sound streamed back.
+- **Network CV modules**: OSC or MIDI over Wi-Fi, none with timestamps.
+- **Play My Synth** (ECCM): where voltergeist started. Its relay test measured UDP against WebSocket on emulated bad
+  lines.
 
-## So
-
-voltergeist is small on purpose: a 16-byte head shaped like RTP's, samples and events on one clock, a map sent once,
-loss counted and optionally repaired, and **bridges out to the standards people already run**: OSC for Max and Pure
-Data, 14-bit MIDI for VCV and DAWs, DC-coupled audio interfaces and DAC chips for real voltages. A studio that speaks
-OSC or MIDI joins without writing a line of voltergeist; a studio that wants the whole chain gets a C header and a
-JavaScript module that agree byte for byte.
+More: [notebook/prior-art.md](notebook/prior-art.md), and the 28 item survey with links,
+[research/prior-art-2026-12-06.md](research/prior-art-2026-12-06.md).
