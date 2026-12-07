@@ -44,9 +44,8 @@ strong, b { color: var(--fg); font-weight: 600; }
 .top nav a:hover, .top nav a[aria-current="page"] { color: var(--accent); text-decoration: none; }
 main { padding-top: 8px; padding-bottom: 48px; }
 .foot { padding-top: 18px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
-.foot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; font-family: var(--mono); }
-.foot nav a { color: var(--dim); }
-.foot nav a:hover { color: var(--accent); }
+.foot a { color: var(--dim); }
+.foot a:hover { color: var(--fg); }
 .foot ul { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
 .foot li { margin: 0; color: var(--dim); }
 
