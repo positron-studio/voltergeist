@@ -10,6 +10,8 @@ hardware are in the repository as experiments. Draft v1, MIT licensed, not produ
 
 Website: https://voltergeist.positron.studio/
 
+Agents: load the skills in `.claude/skills/` first (using it in a studio, implementing the protocol, changing this repository).
+
 ## Quickstart: two terminals, one machine
 
 Needs Node 22 or newer. Nothing is published on npm; the tools run from the clone.
@@ -55,5 +57,6 @@ Measurements, studio notes and research: [notebook/README.md](notebook/README.md
 | `firmware/pico/`, `hardware/` | experimental: the Pico 2 W receiver and DAC wiring |
 | `docs/` | CLI, JS, the minimal sender and receiver |
 | `notebook/` | measurements, studio setup, research |
+| `.claude/skills/` | how agents use, implement and develop voltergeist, with the test and build detail |
 
 The website is built from these files: `node build.mjs && node site-src/check.mjs`. Licence: MIT, see `LICENSE`.

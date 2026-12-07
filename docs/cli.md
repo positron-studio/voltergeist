@@ -2,7 +2,7 @@
 
 Five tools in `tools/`, run from a clone with Node 22 or newer; nothing to install. `node tools/cli.mjs <tool>` runs
 any of them, and `package.json` names that command `voltergeist`, so a package installed from the clone answers to
-`voltergeist <tool>`. Every tool prints its flags and defaults with `--help` and warns about a flag it does not know.
+`voltergeist <tool>`. Every tool prints its flags and defaults with `--help` (the one reference for flags) and warns about a flag it does not know.
 The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9); stop any tool with Ctrl+C.
 
 ## Smoke test: one machine, two terminals
@@ -45,17 +45,6 @@ A UDP sender of test signals. It pings the receiver for the clock and prints the
 $ node tools/cli.mjs send --to 127.0.0.1:9100 --gate
 ```
 
-```text
-node tools/send.mjs [--to 127.0.0.1:9100] [--rate 1000] [--channels 4] [--batch 10] [--redundant [r]] [--loss pct]
-  [--signals ramp,sine,square] [--gate] [--format f32|i16|i24] [--irregular] [--name test] [--stream id]
-  [--seconds 0] [--seed 1] [--quiet] [--json]
-A UDP sender of test signals. Pings the receiver for the clock, sends CLOCK, prints the receiver's REPORTs.
---loss drops that per cent of data frames before they leave (for testing); --gate adds an events stream (stream + 1).
---redundant without a number repeats a whole batch. Without --stream the id is random (PROTOCOL.md 2); events go twice.
-
-defaults: --to 127.0.0.1:9100 --rate 1000 --channels 4 --batch 10 --redundant 0 --loss 0 --signals ramp,sine,square --format f32 --name test --stream 0 --seconds 0 --seed 1 --map-every 1 --ping-every 250
-```
-
 Into `receive` on the same machine, one line a second:
 
 ```text
@@ -73,24 +62,6 @@ the sender's pings and reports back, and can drive OSC, MIDI or a DAC.
 
 ```sh
 $ node tools/cli.mjs receive --port 9100
-```
-
-```text
-node tools/receive.mjs [--port 9100] [--delay 20] [--mode hold|interpolate] [--event-late 10] [--osc host:port]
-  [--osc-rate 200] [--osc-steady Hz] [--seconds 0] [--json file] [--quiet]
-  [--mcp4728 [bus=1,addr=0x60,ref=vdd|2.048|4.096,channels=0-3,rate=200,min=,max=,stream=]] [--mcp4728-cmd path]
-  [--midi /dev/snd/midiC1D0] [--midi-cmd "<command>"] [--midi-format raw|text] [--midi-map 0:cc1@1,1:pb@2,2:nrpn300@1]
-  [--midi-rate 500] [--midi-note 60] [--midi-channel 1] [--midi-stream name|id] [--midi-sysex]
-  [--limit ch:lo..hi[@slew],...]
-A UDP receiver: answers PING (so no server is needed), plays every stream out --delay ms after its clock, prints, and
-with --osc sends plain OSC 1.0 to /<stream name>/<channel name>, changes only unless --osc-steady sends every period.
-An event up to --event-late ms past its play time still fires; later ones are dropped. A REPORT goes back twice a second.
---mcp4728 writes a samples stream's channels to an MCP4728 DAC through i2ctransfer; --midi or --midi-cmd sends 14 bit
-MIDI (src/mcp4728.mjs, src/midi.mjs; README.md has the wiring and the flags). MIDI frames pass through to the MIDI sink
-at their playout time, SysEx only with --midi-sysex. --limit clamps and slews channels before every output, and replaces
-the sender's map limits for those channels.
-
-defaults: --port 9100 --host 0.0.0.0 --delay 20 --mode hold --event-late 10 --osc-rate 200 --osc-steady 0 --seconds 0 --midi-format raw --midi-rate 500 --midi-note 60 --midi-channel 1
 ```
 
 From the `send` run above:
@@ -132,15 +103,6 @@ $ node tools/cli.mjs measure --seconds 5
 ```
 
 ```text
-node tools/measure.mjs [--seconds 20] [--rate 1000] [--channels 4] [--batch 10] [--redundant [r]] [--loss 0]
-  [--delay 20] [--format f32] [--gate]
-One loopback run: starts receive.mjs and send.mjs as child processes on this machine, then prints loss, delay p50 and
-p99, jitter and what redundancy recovered. Both children are stopped on every way out.
-
-defaults: --seconds 20 --rate 1000 --channels 4 --batch 10 --redundant 0 --loss 0 --delay 20 --format f32 --port 0 --seed 1
-```
-
-```text
 setup                                       1000 Hz, 4 ch f32, batch 10, redundant 0, loss 0 %, delay 20 ms, 5 s
 frames sent / dropped by --loss             501 / 0
 samples sent / received                     5003 / 5003
@@ -163,15 +125,6 @@ $ node tools/cli.mjs bridge --to 127.0.0.1:9100
 ```
 
 ```text
-node tools/bridge.mjs [--port 8090] [--to 127.0.0.1:9100] [--host 127.0.0.1]
-WebSocket in, UDP out: every binary message from a browser goes to the receiver as one datagram, from a UDP socket of
-that browser's own, and what the receiver answers (PONG, REPORT) goes back down the same WebSocket. Also serves
-web/ and src/ over HTTP, so http://127.0.0.1:8090/ opens the browser sender with no build step.
-
-defaults: --port 8090 --host 127.0.0.1 --to 127.0.0.1:9100
-```
-
-```text
 bridge: http://127.0.0.1:39390/ (ws /ws) to udp 127.0.0.1:39301
 ```
 
@@ -182,17 +135,6 @@ other across the internet. The relay never rewrites a frame.
 
 ```sh
 $ node tools/cli.mjs relay --room vg-studio --port 9100
-```
-
-```text
-UDP and a relay room, both ways. Datagrams arriving on the UDP port go into the room as binary messages, and binary
-messages from the room go out as datagrams to every UDP peer: the --to address and any address that sent to us in
-the last 30 s. So VCV TX, tools/send.mjs or a Pico can reach a browser page in the room, and its PONG and REPORT
-come back. The relay echoes a sender's own frames in ordinary rooms; those are recognised and not sent back out.
-
-node tools/relay.mjs --room vg-studio [--port 9100] [--to 192.168.1.241:9100] [--relay wss://ws.positron.studio]
-
-defaults: --port 9100 --relay wss://ws.positron.studio
 ```
 
 `send` into one relay on port 39311, through positron's relay, out of a second relay into `receive --delay 150` on

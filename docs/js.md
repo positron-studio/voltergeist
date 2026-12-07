@@ -268,13 +268,3 @@ set that row to *CC 7-bit*. MIDI needs a secure page (https or 127.0.0.1).
 
 Node only, not in `index.mjs`: `src/midi.mjs` (MIDI out to a device file or a command) and `src/mcp4728.mjs` (an
 MCP4728 DAC over I2C).
-
-## Tests
-
-```sh
-$ npm test             # the library and the tools, about 12 s, no network
-$ node web/check.mjs   # the browser pages in headless Chrome: locally, through the bridge, through the relay
-```
-
-The C core and the VCV modules are built and tested in containers: [C](../c/README.md#build-and-test) and
-[VCV](../plugins/vcv/README.md#build). The website: `node build.mjs && node site-src/check.mjs`.

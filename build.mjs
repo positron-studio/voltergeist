@@ -30,9 +30,8 @@ const SECTIONS = [
   { id: 'protocol', nav: 'Protocol', href: '/protocol/' },
 ];
 
-// The pages made from Markdown. A page whose file is missing is left out. The Pico firmware, the hardware notes and
-// the WebAssembly build stay in the repository and are not rendered: they are experimental.
-const mdIn = (dir) => (has(dir) ? readdirSync(join(ROOT, dir)).filter((n) => n.endsWith('.md') && n !== 'README.md').sort() : []);
+// The pages made from Markdown. A page whose file is missing is left out. The Pico firmware, the hardware notes, the
+// notebook, plans/ and research/ stay in the repository and are not rendered; a link to them goes to GitHub.
 const DOCS = [
   { src: 'docs/cli.md', path: 'cli', section: 'cli' },
   { src: 'docs/js.md', path: 'js', section: 'js' },
@@ -40,8 +39,6 @@ const DOCS = [
   { src: 'plugins/vcv/README.md', path: 'vcv', section: 'vcv' },
   { src: 'PROTOCOL.md', path: 'protocol', section: 'protocol', title: 'Protocol' },
   { src: 'WHY.md', path: 'why', section: 'protocol' },
-  { src: 'notebook/README.md', path: 'notebook', section: 'notebook' },
-  ...mdIn('notebook').map((n) => ({ src: `notebook/${n}`, path: `notebook/${n.slice(0, -3)}`, section: 'notebook' })),
 ].filter((d) => has(d.src));
 
 // Downloads, copied as they are; each one listed on its page with its size and SHA-256.
@@ -53,19 +50,17 @@ const DOWNLOADS = [
   ...readdirSync(join(ROOT, 'vectors')).filter((n) => n.endsWith('.json')).sort().map((n) => ({ from: `vectors/${n}`, to: `vectors/${n}`, page: 'vectors', what: '' })),
 ].filter((d) => has(d.from));
 
-const PICTURES = [...['plugins/vcv/panel.png', 'plugins/vcv/panel-tx.png'].filter(has), ...readdirSync(join(ROOT, "hardware")).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/${n}`), ...readdirSync(join(ROOT, 'hardware/ltc2668')).filter((n) => n.endsWith('.png')).sort().map((n) => `hardware/ltc2668/${n}`)];
+const PICTURES = ['plugins/vcv/panel.png', 'plugins/vcv/panel-tx.png'].filter(has);
 
 // Build outputs and local caches: never linked to GitHub, where they do not exist.
 const IGNORED = ['site/', 'firmware/pico/build', 'firmware/.cache', 'plugins/vcv/dist', 'plugins/vcv/build', 'node_modules', '.wrangler'];
 
 // The browser pages the site serves, at /send and /receive. web/serial.html (the Pico cable) stays in the repository.
 const PAGES = ['send', 'receive'];
-// Repository path to site path, for links in the Markdown and for inline code that names a file. Files that left
-// docs/ in the 2026-12-07 restructures still map to their new home, for the notebook's links.
+// Repository path to site path, for links in the Markdown and for inline code that names a file.
 const SITE = new Map([
   ...DOCS.map((d) => [d.src, `/${d.path}/`]),
   ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k),
-  ['docs/examples.md', '/cli/'], ['docs/develop.md', '/cli/'],
   ...PAGES.map((t) => [`web/${t}.html`, `/${t}`]),
   ['vectors/', '/protocol/#test-files'], ['LICENSE', '/licence.txt'],
   ...DOWNLOADS.map((d) => [d.from, `/${d.to}`]),
@@ -165,7 +160,6 @@ const DESCRIPTIONS = {
   why: 'Why voltergeist and not MIDI, OSC, RTP or CV as audio: one comparison table, then each standard in turn.',
   vcv: 'The voltergeist RX and TX modules for VCV Rack: install, patches to try, and how they were tested.',
   c: 'The voltergeist protocol in one C header.',
-  notebook: 'Measurements, studio notes and hardware research behind voltergeist.',
 };
 
 // Every link to /send or /receive on the home page and on /js/ gets one random relay room, made in the page so each
@@ -180,17 +174,9 @@ for (const a of document.querySelectorAll('a[href="/send"], a[href="/receive"]')
 // /protocol/: a short orientation above PROTOCOL.md.
 const protocolIntro = readFileSync(join(SRC, 'protocol.html'), 'utf8');
 
-// c/README.md's WebAssembly section stays in the repository; the site says it in one line (the browser build is experimental).
-const WASM_LINE = '## WebAssembly\n\nThe same C is also built and tested as WebAssembly, a third check on a 32 bit target with no libc.\n\n';
-const sourceOf = (d) => {
-  const text = read(d.src);
-  if (d.path === 'c') return text.replace(/^## WebAssembly\n[^]*?(?=^## )/m, WASM_LINE);
-  return text;
-};
-
 for (const d of DOCS) {
   const r = resolver(d.src);
-  const md = markdown(sourceOf(d), r);
+  const md = markdown(read(d.src), r);
   let extra = '';
   if (d.path === 'protocol') {
     const what = { 'valid.json': 'frames that must decode to exactly the frame given', 'skip.json': 'frames of an unknown type that a reader skips', 'reject.json': 'frames a reader must refuse', 'traces.json': 'frame sequences and the output a receiver must produce' };
@@ -200,14 +186,10 @@ for (const d of DOCS) {
 <div class="table"><table><thead><tr><th>file</th><th>what it holds</th><th style="text-align:right">entries</th><th style="text-align:right">size</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     md.headings.push({ level: 2, id: 'test-files', html: 'Test files' });
   }
-  if (d.path === 'notebook/hardware-research') {
-    extra = `<h2 id="pictures">Pictures</h2><div class="pictures">${PICTURES.filter((p) => p.startsWith("hardware/")).map((p) => `<figure><a href="/${p}"><img src="/${p}" alt="${esc(p.split('/').pop())}" loading="lazy"></a><figcaption><code>${esc(p)}</code></figcaption></figure>`).join('')}</div>`;
-    md.headings.push({ level: 2, id: 'pictures', html: 'Pictures' });
-  }
   const title = d.title ?? md.title.replace(/<[^>]+>/g, '');
   const intro = d.path === 'protocol' ? protocolIntro : '';
   const article = `<article class="doc"><h1>${d.title ? esc(d.title) : md.title}</h1>
-${d.section === 'notebook' && d.path !== 'notebook' ? '<p class="crumb"><a href="/notebook/">Engineering notebook</a></p>' : ''}<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
+<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
 ${intro}${downloadBox(d.path)}
 ${md.html}
 ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
