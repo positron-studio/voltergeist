@@ -176,7 +176,7 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 | measurements, studio setup, research, decision history | `notebook/` (in the repository, not on the site) |
 | plans and research | `plans/`, `research/` (not on the site) |
 | outside reviews | `reviews/` |
-| status of every part | `README.md` table and `site-src/status.html` (keep them in step) |
+| status of every part | `README.md` table, and each page says its own status (hardware, VCV, the home integrations table) |
 | using it in a studio | `.claude/skills/voltergeist-use/SKILL.md` |
 | writing an implementation | `.claude/skills/voltergeist-implement/SKILL.md` |
 

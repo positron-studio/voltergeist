@@ -207,17 +207,15 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
   page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body, here: d.section });
 }
 
-// The home page and the status page, written as HTML in site-src/ with the timing model drawn in at build time.
+// The home page, the hardware page and the skills page, written as HTML in site-src/ with the timing model drawn in at build time.
 {
   const { draw, DEFAULTS } = await import('./site-src/timing-model.mjs');
   const timing = draw(DEFAULTS);
   const home = readFileSync(join(SRC, 'home.html'), 'utf8')
     .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
-  const status = readFileSync(join(SRC, 'status.html'), 'utf8');
   page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
   page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: 'skills' });
-  page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
 }
 
 // 404.
