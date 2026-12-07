@@ -212,7 +212,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
     .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
   const status = readFileSync(join(SRC, 'status.html'), 'utf8');
-  page({ path: 'agents', title: 'Coding agents', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'agents.html'), 'utf8'), here: '' });
+  page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: '' });
   page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
 }
 
