@@ -20,10 +20,8 @@
 <span class="result{{timing-miss}}" id="result" aria-live="polite">{{timing-result}}</span>
 </div>
 </div>
-<p>A packet's block starts at the moment it is sent or arrives; its width is only a mark. Each packet holds 10 samples, 50 ms of signal, and leaves when its last sample is taken. So with no jitter a sample is at most 55 ms old when it arrives (45 ms waiting for the rest of its packet, 10 ms in transit), and 55 ms is the smallest playback delay that plays everything.</p>
-<p>The receiver schedules samples by their timestamps, and the output runs exactly one playback delay behind the source. A larger delay gives late packets more time to arrive. A sample whose packet misses its deadline is not played; the output holds the last value until the next sample that arrived in time, as the receiver does in its default hold mode.</p>
-<p class="note">The jitter pattern is fixed, so the same settings always draw the same picture. Reset returns to 100 ms jitter and 120 ms playback delay.</p>
-<p>Try sending a signal to another device: open the <a href="/receive">receiver</a> on one device and the <a href="/send">sender</a> on another. Both links share one relay room.</p>
+<p>Each packet carries 50 ms of samples, so with no jitter the oldest sample is 55 ms old when it arrives, and 55 ms is the shortest delay that plays everything. A sample that misses its deadline is skipped and the output holds the last value.</p>
+<p>Try it between two devices: open the <a href="/receive">receiver</a> on one and the <a href="/send">sender</a> on the other.</p>
 <noscript><p class="note">With JavaScript off the picture shows the default settings, 100 ms jitter and 120 ms playback delay.</p></noscript>
 </section>
 <script type="module" src="/timing-model.mjs"></script>
