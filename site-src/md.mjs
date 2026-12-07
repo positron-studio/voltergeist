@@ -16,7 +16,9 @@ export function inline(src, opts = {}) {
     return hold(href ? `<a href="${esc(href)}"><code>${esc(c)}</code></a>` : `<code>${esc(c)}</code>`);
   });
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, u) => hold(`<img src="${esc(opts.link?.(u) ?? u)}" alt="${esc(alt)}" loading="lazy">`));
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => hold(`<a href="${esc(opts.link?.(u) ?? u)}">${inline(t, opts)}</a>`));
+  // A label's code spans are already held in this call's keep, so resolve them here (unlinked: no anchor in an anchor).
+  const label = (t) => esc(t).replace(/\*\*(?=\S)([^]*?\S)\*\*/g, '<strong>$1</strong>').replace(/\u0000(\d+)\u0000/g, (_, i) => keep[i].replace(/^<a [^>]*>([^]*)<\/a>$/, '$1'));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => hold(`<a href="${esc(opts.link?.(u) ?? u)}">${label(t)}</a>`));
   s = s.replace(/https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"*]/g, (u) => hold(`<a href="${esc(u)}">${esc(u)}</a>`));
   s = esc(s);
   s = s.replace(/\*\*(?=\S)([^]*?\S)\*\*/g, '<strong>$1</strong>');
