@@ -281,12 +281,209 @@ static void test_raw(void) {
      "the new stream drives the DAC: -1, 0, 1, 0.5 become codes 0, 2048, 4095, 3071");
 }
 
+
+/* ---- the v1 receiver rules (PROTOCOL.md 4.3, 6.1, 6.3 to 6.5), on frames made here; sender clock = Pico clock ---- */
+
+#define C0 1000000000.0 /* 1000 s: the sender's clock and the Pico's at the start of each test */
+#define MAP1 "{\"name\":\"t\",\"kind\":\"samples\",\"rate\":1000,\"format\":\"f32\",\"channels\":[{\"name\":\"a\",\"min\":0,\"max\":1"
+#define EVMAP "{\"name\":\"g\",\"kind\":\"events\",\"channels\":[{\"name\":\"a\"},{\"name\":\"b\"},{\"name\":\"c\"}]}"
+
+static void send(const uint8_t *fr, size_t len) { static uint8_t buf[4096]; size_t n; wrapped(buf, &n, fr, len); feed(buf, n); }
+static void send_map(uint16_t id, uint32_t seq, double clock, uint16_t map, const char *json) {
+  static uint8_t fr[2048];
+  vg_head h; h.stream = id; h.seq = seq; h.clock = clock; h.ext = 0;
+  send(fr, vg_encode_map(fr, sizeof fr, &h, map, (const uint8_t *)json, strlen(json)));
+}
+/* k samples of one value on n channels, 1 ms apart from clock. */
+static void send_samples(uint16_t id, uint32_t seq, double clock, uint16_t map, unsigned n, unsigned k, float value) {
+  static uint8_t fr[4096];
+  float v[8 * 64];
+  unsigned i;
+  vg_samples_in in;
+  vg_head h; h.stream = id; h.seq = seq; h.clock = clock; h.ext = 0;
+  for (i = 0; i < n * k; i++) v[i] = value;
+  memset(&in, 0, sizeof in);
+  in.map = map; in.channels = (uint8_t)n; in.format = VG_F32; in.count = (uint8_t)k; in.f32 = v;
+  send(fr, vg_encode_samples(fr, sizeof fr, &h, &in));
+}
+static void send_event(uint16_t id, uint32_t seq, double clock, int kind, unsigned ch, float value) {
+  static uint8_t fr[256];
+  vg_event e;
+  vg_head h; h.stream = id; h.seq = seq; h.clock = clock; h.ext = 0;
+  memset(&e, 0, sizeof e); e.kind = (uint8_t)kind; e.channel = (uint8_t)ch; e.value = value;
+  send(fr, vg_encode_events(fr, sizeof fr, &h, 1, 0, &e, 1));
+}
+static void send_clock(double offset) {
+  static uint8_t fr[64];
+  vg_head h; h.stream = 0; h.seq = 0; h.clock = fake_now; h.ext = 0;
+  send(fr, vg_encode_clock(fr, sizeof fr, &h, offset, 0));
+}
+static void tick_to(double t) { while ((double)fake_now < t) { fake_now += 1000; vgrx_tick(&rx); } }
+static unsigned code0(void) { return nwrites ? ((writes[nwrites - 1].b[1] & 15u) << 8) | writes[nwrites - 1].b[2] : 99999; }
+static void start(const vgrx_config *cfg) {
+  reset();
+  if (cfg) vgrx_init(&rx, &io, cfg);
+  fake_now = (uint64_t)C0;
+  send_clock(0);
+}
+static int gate_edge(unsigned pin, int on, uint64_t *at) {
+  size_t i;
+  for (i = 0; i < ngates; i++) if (gates[i].pin == pin && gates[i].on == on) { if (at) *at = gates[i].at; return (int)i; }
+  return -1;
+}
+
+static void test_interp_hold(void) {
+  printf("-- interp \"hold\" from the map holds each sample until the next (PROTOCOL.md 4.3)\n");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 ",\"interp\":\"hold\"}]}");
+  send_samples(1, 0, C0, 1, 1, 1, 0.0f);
+  send_samples(1, 1, C0 + 1000, 1, 1, 1, 1.0f);
+  fake_now = (uint64_t)(C0 + DELAY + 500); vgrx_tick(&rx); /* halfway between the two samples */
+  ok(nwrites == 1 && code0() == 0, "halfway between 0 and 1 a hold channel writes code 0, not 2048");
+}
+
+static void test_limits(void) {
+  vgrx_config cfg;
+  printf("-- limits: a start value, and the map's clamp (PROTOCOL.md 6.1)\n");
+  vgrx_config_default(&cfg);
+  cfg.limit[0].on = 1; cfg.limit[0].slew = 10; cfg.limit[0].has_start = 1; cfg.limit[0].start = 0;
+  start(&cfg);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_samples(1, 0, C0, 1, 1, 60, 1.0f);
+  tick_to(C0 + DELAY);
+  ok(nwrites == 1 && code0() == 0, "the first output is the start value (code 0), not the first sample (4095)");
+  tick_to(C0 + DELAY + 10000);
+  ok(code0() >= 408 && code0() <= 411, "10 ms later it has slewed 0.1 at 10 per second (code 410)");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 ",\"clamp\":[0,0.5]}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 1.0f);
+  tick_to(C0 + DELAY + 2000);
+  ok(code0() == 2048, "the map's clamp [0, 0.5] holds a 1 at code 2048");
+}
+
+static void test_fallback(void) {
+  vgrx_config cfg;
+  printf("-- fallback after silence: a value, and the map's rest (PROTOCOL.md 6.3)\n");
+  vgrx_config_default(&cfg);
+  cfg.fallback[0].kind = VGRX_FB_VALUE; cfg.fallback[0].value = 0.25;
+  start(&cfg);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 1.0f);
+  tick_to(C0 + 2990000);
+  ok(code0() == 4095, "silent 2.99 s: still holding the last value (4095)");
+  tick_to(C0 + 3010000);
+  ok(code0() == 1024, "silent 3 s (the stale timeout): the fallback value 0.25 (code 1024)");
+  cfg.fallback[0].kind = VGRX_FB_REST; cfg.fallback[0].after_us = 500000;
+  start(&cfg);
+  send_map(1, 0, C0, 1, MAP1 ",\"rest\":0.75}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 1.0f);
+  tick_to(C0 + 510000);
+  ok(code0() == 3071, "with rest and a 0.5 s timeout: the map's rest 0.75 (code 3071)");
+}
+
+static void test_stale_forget(void) {
+  printf("-- stale: the next frame starts afresh; forget drops the stream (PROTOCOL.md 6.3)\n");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 0.2f);
+  tick_to(C0 + 4000000);
+  ok(code0() == 819, "0.2 played and held (code 819)");
+  send_map(1, 0, C0 + 4000000, 1, MAP1 "}]}"); /* the same id restarted within its counting clock: seqs from 0 again */
+  send_samples(1, 0, C0 + 4000000, 1, 1, 10, 0.8f);
+  tick_to(C0 + 4000000 + DELAY + 5000);
+  ok(code0() == 3276 && rx.c.restarts == 1, "after 4 s of silence the same seqs play again: 0.8 (code 3276)");
+  fake_now = (uint64_t)(C0 + 4000000 + 10000000); vgrx_tick(&rx);
+  ok(rx.s[0].used, "silent 10 s: still known (forget is 60 s)");
+  fake_now = (uint64_t)(C0 + 4000000 + 61000000); vgrx_tick(&rx);
+  ok(!rx.s[0].used, "silent 61 s: forgotten");
+}
+
+static void test_map_rules(void) {
+  printf("-- MAP lifecycle (PROTOCOL.md 4.3)\n");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 0.2f);
+  tick_to(C0 + DELAY + 20000);
+  send_map(1, 0, 5000000, 1, MAP1 "}]}"); /* a sender whose clock is from boot restarted: 995 s back */
+  send_samples(1, 0, 5000000, 1, 1, 10, 0.8f);
+  tick_to(C0 + DELAY + 25000);
+  ok(code0() == 3276 && rx.c.restarts == 1, "a MAP more than 1 s behind restarts the stream: its seqs 0..9 play (code 3276)");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_map(1, 0, C0 - 500000, 2, MAP1 ",\"max\":2}]}");
+  ok(rx.s[0].map_id == 1 && rx.s[0].max[0] == 1 && rx.c.maps_ignored == 1, "a MAP 0.5 s older than the current one is ignored");
+  send_samples(1, 0, C0, 1, 1, 50, 0.5f);
+  send_map(1, 50, C0 + 1000, 3, MAP1 ",\"name\":\"renamed\"}]}");
+  ok(rx.s[0].map_id == 3 && rx.s[0].play.size == 50, "a new map id of the same shape keeps the 50 buffered samples");
+  send_map(1, 50, C0 + 2000, 4, "{\"name\":\"t\",\"kind\":\"samples\",\"rate\":1000,\"format\":\"f32\",\"channels\":[{\"name\":\"a\"},{\"name\":\"b\"}]}");
+  ok(rx.s[0].map_id == 4 && rx.s[0].play.size == 0, "a different shape drops them");
+}
+
+static void test_offset_slew(void) {
+  printf("-- a CLOCK correction slews at 1 ms per second, a step over 100 ms applies at once (PROTOCOL.md 6.5)\n");
+  start(0);
+  send_map(1, 0, C0, 1, MAP1 "}]}");
+  send_samples(1, 0, C0, 1, 1, 10, 0.5f);
+  tick_to(C0 + 1000);
+  send_clock(5000);
+  tick_to(C0 + 1001000);
+  printf("     offset after 1 s: %.1f us\n", rx.s[0].off_value);
+  ok(rx.s[0].off_value > 990 && rx.s[0].off_value < 1010, "1 s after a 5 ms correction the offset has moved 1 ms");
+  send_clock(500000);
+  tick_to(C0 + 1002000);
+  ok(rx.s[0].off_value == 500000, "a 495 ms correction applies at once");
+}
+
+static void test_close_on_loss(void) {
+  uint64_t off_at = 0, trig_at = 0;
+  int off_i, trig_i;
+  printf("-- closing on loss (PROTOCOL.md 6.4)\n");
+  start(0);
+  send_map(2, 0, C0, 1, EVMAP);
+  send_event(2, 0, C0, VG_GATE, 1, 1);
+  fake_now = (uint64_t)(C0 + 200000);
+  send_event(2, 2, C0 + 200000, VG_TRIGGER, 2, 1); /* seq 1, the gate off at 100 ms, never arrives */
+  tick_to(C0 + 300000);
+  off_i = gate_edge(1, 0, &off_at); trig_i = gate_edge(2, 1, &trig_at);
+  ok(gate_edge(1, 1, 0) >= 0 && off_i >= 0 && off_at == (uint64_t)(C0 + 200000 + DELAY), "a lost gate off: gate 1 closes when the event after the gap plays");
+  ok(trig_i > off_i && trig_at == off_at, "the close fires before that event");
+  start(0);
+  send_map(2, 0, C0, 1, EVMAP);
+  send_event(2, 0, C0, VG_GATE, 0, 1);
+  tick_to(C0 + 3100000);
+  ok(gate_edge(0, 0, &off_at) >= 0 && off_at == (uint64_t)(C0 + 3000000), "a stream silent for the stale timeout closes its open gate, at 3 s");
+  start(0);
+  send_map(2, 0, C0, 1, EVMAP);
+  send_event(2, 0, C0, VG_GATE, 0, 1);
+  tick_to(C0 + 135000);
+  send_event(2, 1, C0 + 100000, VG_GATE, 0, 0); /* 15 ms past its play time: dropped as late */
+  tick_to(C0 + 140000);
+  ok(rx.s[0].stats.late == 1 && gate_edge(0, 0, 0) >= 0, "a gate off dropped as late still closes the gate");
+}
+
+static void test_first_seq(void) {
+  printf("-- the first seq goes in cycle 1 (PROTOCOL.md 6.2)\n");
+  start(0);
+  send_map(1, 6, C0, 1, MAP1 "}]}");
+  send_samples(1, 5, C0, 1, 1, 1, 0.5f);
+  send_samples(1, 0xffffffffu, C0 - 6000, 1, 1, 1, 0.5f);
+  ok((rx.s[0].stats.highest & 0xffffffff) == 5, "a seq from before the wrap, arriving second, extends below the first");
+}
+
 int main(void) {
   test_vector();
   test_loss_and_late();
   test_malformed();
   test_i2c_retry();
   test_raw();
+  test_interp_hold();
+  test_limits();
+  test_fallback();
+  test_stale_forget();
+  test_map_rules();
+  test_offset_slew();
+  test_close_on_loss();
+  test_first_seq();
   printf("\n%u ok, %u failed\n", pass, fail);
   return fail ? 1 : 0;
 }

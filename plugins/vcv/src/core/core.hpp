@@ -51,6 +51,16 @@ struct UserLimit {
   std::atomic<int> on{0};
   std::atomic<int> hasClamp{0};
   std::atomic<float> lo{0.f}, hi{0.f}, slew{0.f};
+  std::atomic<int> hasStart{0};  // the output before the first sample; the first sample slews from it (PROTOCOL 6.1)
+  std::atomic<float> start{0.f};
+};
+
+// What an output channel does once its stream has been silent for afterMs (PROTOCOL 6.3).
+enum { FALLBACK_HOLD = 0, FALLBACK_REST = 1, FALLBACK_VALUE = 2 };
+struct UserFallback {
+  std::atomic<int> kind{FALLBACK_HOLD};
+  std::atomic<float> value{0.f};    // FALLBACK_VALUE, in the channel's unit
+  std::atomic<float> afterMs{0.f};  // 0: the stale timeout
 };
 
 // Written by the UI thread, read by the audio and network threads. Atomics only.
@@ -61,7 +71,14 @@ struct Settings {
   std::atomic<int> route[kOut];
   UserLimit limit[kPoly];
   std::atomic<uint32_t> limitVersion{0};
+  UserFallback fallback[kPoly];
   std::atomic<int> eventLateMs{10};
+  std::atomic<int> closeOnLoss{1};      // close open gates and notes when state was lost (PROTOCOL 6.4)
+  std::atomic<int> staleMs{3000};       // PROTOCOL 6.3
+  std::atomic<int> forgetMs{60000};
+  std::atomic<int> restartBackMs{1000}; // PROTOCOL 4.3 rule 1
+  std::atomic<int> offsetSlew{1000};    // us per second; 0 applies a CLOCK correction at once (PROTOCOL 6.5)
+  std::atomic<int> offsetStepMs{100};
   Settings() {
     for (int i = 0; i < kOut; i++) route[i].store(i);
   }
@@ -145,7 +162,11 @@ class Core {
   std::atomic<bool> stop_{false};
 };
 
-// The receiver's own limit text, as the reference CLI writes it: "lo..hi", "lo..hi@slew" or "@slew". Empty clears.
+// The receiver's own limit text, as the reference CLI writes it: "lo..hi", "lo..hi@slew" or "@slew", each optionally
+// followed by "=start". Empty clears.
 bool parseLimit(const char* s, int* hasClamp, float* lo, float* hi, float* slew);
+bool parseLimit(const char* s, int* hasClamp, float* lo, float* hi, float* slew, int* hasStart, float* start);
+// A fallback: "hold", "rest" or a value, optionally followed by "@seconds" (the timeout). Empty is hold.
+bool parseFallback(const char* s, int* kind, float* value, float* afterMs);
 
 }  // namespace vgr

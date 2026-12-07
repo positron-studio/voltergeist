@@ -48,10 +48,18 @@ double SampleClock::tick(double dtUs) {
 // ---------------------------------------------------------------- limits text
 
 bool parseLimit(const char* s, int* hasClamp, float* lo, float* hi, float* slew) {
+  int hs;
+  float st;
+  return parseLimit(s, hasClamp, lo, hi, slew, &hs, &st);
+}
+
+bool parseLimit(const char* s, int* hasClamp, float* lo, float* hi, float* slew, int* hasStart, float* start) {
   *hasClamp = 0;
   *lo = *hi = *slew = 0;
+  *hasStart = 0;
+  *start = 0;
   while (*s == ' ') s++;
-  if (!*s) return false;
+  if (!*s || *s == '=') return false;
   char* e;
   if (*s != '@') {
     // strtod reads the "0." of "0..1" as a number, so the left side is cut at ".." first.
@@ -74,6 +82,39 @@ bool parseLimit(const char* s, int* hasClamp, float* lo, float* hi, float* slew)
     double v = std::strtod(s + 1, &e);
     if (e == s + 1 || !std::isfinite(v) || v <= 0) return false;
     *slew = (float)v;
+    s = e;
+  }
+  if (*s == '=') {
+    double v = std::strtod(s + 1, &e);
+    if (e == s + 1 || !std::isfinite(v)) return false;
+    *hasStart = 1;
+    *start = (float)v;
+    s = e;
+  }
+  while (*s == ' ') s++;
+  return *s == 0;
+}
+
+bool parseFallback(const char* s, int* kind, float* value, float* afterMs) {
+  *kind = FALLBACK_HOLD;
+  *value = 0;
+  *afterMs = 0;
+  while (*s == ' ') s++;
+  if (!*s) return true;
+  char* e;
+  if (std::strncmp(s, "hold", 4) == 0) s += 4;
+  else if (std::strncmp(s, "rest", 4) == 0) { *kind = FALLBACK_REST; s += 4; }
+  else {
+    double v = std::strtod(s, &e);
+    if (e == s || !std::isfinite(v)) return false;
+    *kind = FALLBACK_VALUE;
+    *value = (float)v;
+    s = e;
+  }
+  if (*s == '@') {
+    double v = std::strtod(s + 1, &e);
+    if (e == s + 1 || !std::isfinite(v) || v <= 0 || v > 3600) return false;
+    *afterMs = (float)(v * 1000);
     s = e;
   }
   while (*s == ' ') s++;
@@ -172,8 +213,8 @@ struct Stats {
     else for (int64_t s = highest + 1; s <= e; s++) clr(s);
     highest = e;
   }
-  int64_t extend(uint32_t seq) const {
-    if (!any) return seq;
+  int64_t extend(uint32_t seq) const {  // the first seq goes in cycle 1, so one from before a wrap sorts below it (PROTOCOL 6.2)
+    if (!any) return 4294967296LL + seq;
     int64_t cyc = highest >> 32, best = -1;
     for (int64_t c = cyc - 1; c <= cyc + 1; c++) {
       int64_t e = c * 4294967296LL + seq;
@@ -235,9 +276,15 @@ struct Stats {
 
 struct ChanInfo {
   char name[kNameLen];
-  bool hasRange, unitV, hasClamp;
-  double min, max, lo, hi, slew;
+  bool hasRange, unitV, hasClamp, hasRest;
+  double min, max, lo, hi, slew, rest;
 };
+
+struct Gap { int64_t lo, hi; double at; };  // event seqs missing, shown by what has clock at (PROTOCOL 6.4)
+struct Open { int channel, kind, note; };    // a gate or note fired on and not yet off
+enum { kGaps = 64, kMarks = 64, kOpen = 64 };
+enum { OFF_CLOCK = 1, OFF_TRANSIT = 2 };
+static const double kNever = -1e300;
 
 struct Held {
   double arrival;
@@ -285,6 +332,18 @@ struct Stream {
   vg_timed_event* evbuf;
   Held* held;
   unsigned heldHead, heldN;
+  unsigned char hold[kPoly];   // interp "hold" per channel (PROTOCOL 4.3), play.hold points here
+  bool hasLast, wentStale;     // silence is measured from the arrival of the last frame (PROTOCOL 6.3)
+  double last, latest, mapClock;
+  bool offSet;                 // the offset played by, slewed toward the newest CLOCK (PROTOCOL 6.5)
+  int offHow;
+  double offValue, offAt;
+  Gap gaps[kGaps];
+  unsigned nGaps;
+  double marks[kMarks];        // sender clocks at which every open gate and note closes
+  unsigned nMarks;
+  Open open[kOpen];
+  unsigned nOpen;
 };
 
 static uint32_t fnv(const uint8_t* p, size_t n) {
@@ -309,6 +368,8 @@ class Receiver {
     for (int c = 0; c < kPoly; c++) {
       vg_limit_init(&lim_[c], 0, 0, 0, 0);
       last_[c] = 0;
+      hadValue_[c] = false;
+      heldPoly_[c] = 0;
       gateOn_[c] = false;
       trigUntil_[c] = 0;
     }
@@ -327,6 +388,12 @@ class Receiver {
   void process(double now, float delayMs, bool step, Outputs& o) {
     delay_ = (double)(delayMs < 1 ? 1 : delayMs) * 1000.0;
     eventLate_ = (double)set_.eventLateMs.load(std::memory_order_relaxed) * 1000.0;
+    closeOnLoss_ = set_.closeOnLoss.load(std::memory_order_relaxed) != 0;
+    stale_ = (double)set_.staleMs.load(std::memory_order_relaxed) * 1000.0;
+    forget_ = (double)set_.forgetMs.load(std::memory_order_relaxed) * 1000.0;
+    restartBack_ = (double)set_.restartBackMs.load(std::memory_order_relaxed) * 1000.0;
+    offsetSlew_ = (double)set_.offsetSlew.load(std::memory_order_relaxed);
+    offsetStep_ = (double)set_.offsetStepMs.load(std::memory_order_relaxed) * 1000.0;
     int mode = set_.mode.load(std::memory_order_relaxed);
     if (mode != mode_) {
       mode_ = mode;
@@ -338,50 +405,64 @@ class Receiver {
       onPacket(*p, now);
       in_.release();
     }
+    for (int i = 0; i < kStreams; i++) alive(st_[i], now);
     if (step) nextStream(now);
     if (sel_ < 0 || !st_[sel_].used || st_[sel_].kind != VG_KIND_SAMPLES) autoSelect(now);
     uint32_t lv = set_.limitVersion.load(std::memory_order_acquire);
     if (lv != limitVersion_ || (sel_ >= 0 && st_[sel_].mapHash != limitHash_) || sel_ != limitSel_) applyLimits(lv);
 
-    // Samples of the selected stream, through the limits, into volts.
+    // Samples of the selected stream, through its fallback and the limits, into volts. With none, the outputs hold.
     Stream* s = sel_ >= 0 ? &st_[sel_] : nullptr;
     unsigned m = 0;
     int clock = CLOCK_NONE;
     if (s) {
       m = s->m;
       double off = 0;
-      clock = offsetOf(*s, &off);
+      clock = offNow(*s, now, &off);
       if (clock != CLOCK_NONE) {
         float tmp[kPoly];
         if (vg_playout_read(&s->play, now - off - delay_, tmp) != VG_PLAY_EMPTY)
-          for (unsigned c = 0; c < m; c++) last_[c] = tmp[c];
+          for (unsigned c = 0; c < m; c++) { last_[c] = tmp[c]; hadValue_[c] = true; }
       }
+      double silent = s->hasLast ? now - s->last : 0;
+      int range = set_.range.load(std::memory_order_relaxed);
+      for (unsigned c = 0; c < kPoly; c++) {
+        if (c >= m) { o.poly[c] = 0; continue; }
+        double v = last_[c];
+        const UserFallback& fb = set_.fallback[c];
+        double after = (double)fb.afterMs.load(std::memory_order_relaxed) * 1000.0;
+        if (silent > 0 && silent >= (after > 0 ? after : stale_)) {  // PROTOCOL 6.3
+          int kind = fb.kind.load(std::memory_order_relaxed);
+          if (kind == FALLBACK_REST && s->ch[c].hasRest) v = s->ch[c].rest;
+          else if (kind == FALLBACK_VALUE) v = fb.value.load(std::memory_order_relaxed);
+        }
+        v = vg_limit_apply(&lim_[c], v, now);
+        o.poly[c] = volts(*s, c, v, range);
+      }
+      o.polyN = m ? (int)m : 1;
+      std::memcpy(heldPoly_, o.poly, sizeof heldPoly_);
+      heldN_ = m;
+    } else {
+      for (unsigned c = 0; c < kPoly; c++) o.poly[c] = c < heldN_ ? heldPoly_[c] : 0.f;
+      m = heldN_;
+      o.polyN = m ? (int)m : 1;
     }
-    int range = set_.range.load(std::memory_order_relaxed);
-    for (unsigned c = 0; c < kPoly; c++) {
-      if (c >= m) { o.poly[c] = 0; continue; }
-      double v = vg_limit_apply(&lim_[c], last_[c], now);
-      o.poly[c] = volts(*s, c, v, range);
-    }
-    o.polyN = m ? (int)m : 1;
     for (int i = 0; i < kOut; i++) {
       int c = set_.route[i].load(std::memory_order_relaxed);
       o.mono[i] = (c >= 0 && c < (int)m) ? o.poly[c] : 0.f;
     }
 
-    // Events of the selected stream's sender (or of anyone, with nothing selected).
+    // Events of the selected stream's sender (or of anyone, with nothing selected), with lost state closed.
     int gatesN = 1;
     for (int i = 0; i < kStreams; i++) {
       Stream& e = st_[i];
       if (!e.used || e.kind != VG_KIND_EVENTS) continue;
       if (s && (e.ip != s->ip || e.port != s->port)) continue;
-      if (now - e.lastHeard > 5e6 && e.ev.size == 0) continue;
+      if (now - e.lastHeard > 5e6 && e.ev.size == 0 && e.nMarks == 0 && e.nGaps == 0) continue;
       if ((int)e.m > gatesN) gatesN = (int)e.m;
       double off = 0;
-      if (offsetOf(e, &off) == CLOCK_NONE) continue;
-      vg_timed_event due[32];
-      size_t nd = vg_events_due(&e.ev, now - off - delay_, due, 32);
-      for (size_t k = 0; k < nd; k++) fire(due[k].ev, now, &gatesN);
+      if (offNow(e, now, &off) == CLOCK_NONE) continue;
+      due(e, now - off - delay_, now, &gatesN);
     }
     for (int c = 0; c < kPoly; c++) o.gates[c] = (c < gatesN && (gateOn_[c] || now < trigUntil_[c])) ? 10.f : 0.f;
     o.gatesN = gatesN;
@@ -402,9 +483,14 @@ class Receiver {
   Source src_[kSources];
   vg_limit lim_[kPoly];
   float last_[kPoly];
+  bool hadValue_[kPoly];  // a channel has played a sample: a start value no longer applies
+  float heldPoly_[kPoly]; // the last volts out, held while no stream is selected
+  unsigned heldN_ = 0;
   bool gateOn_[kPoly];
   double trigUntil_[kPoly];
   double delay_ = 40000, eventLate_ = 10000, nextReport_ = 0, nextSnap_ = 0;
+  double stale_ = 3e6, forget_ = 60e6, restartBack_ = 1e6, offsetSlew_ = 1000, offsetStep_ = 1e5;
+  bool closeOnLoss_ = true;
   int sel_ = -1, mode_ = VG_MODE_HOLD, limitSel_ = -2, gatesN_ = 1;
   uint32_t limitVersion_ = 0xffffffffu, limitHash_ = 0, mapGen_ = 0;
 
@@ -417,9 +503,143 @@ class Receiver {
     st.slots = slots; st.values = values; st.evbuf = evbuf; st.held = held;
     st.mapId = -1;
     st.minTransit = INFINITY;
+    st.latest = st.mapClock = kNever;
     st.stats.reset();
     vg_playout_init(&st.play, st.slots, st.values, kSlots, 1, mode_);
     vg_events_init(&st.ev, st.evbuf, kEventSlots);
+  }
+
+  // Starts a stream afresh (PROTOCOL 4.3, 6.3): seqs, buffers, held frames, the period and the transit go; the map,
+  // the limits, the offset from CLOCK, the open gates and notes and the last values played stay.
+  void restart(Stream& st) {
+    st.stats.reset();
+    st.heldN = 0; st.heldHead = 0;
+    st.period = 0; st.haveRef = false;
+    st.minTransit = INFINITY;
+    st.nGaps = 0;
+    st.latest = st.mapClock = kNever;
+    vg_playout_init(&st.play, st.slots, st.values, kSlots, st.kind == VG_KIND_SAMPLES && st.m ? st.m : 1, mode_);
+    st.play.hold = st.hold;
+    vg_events_init(&st.ev, st.evbuf, kEventSlots);
+  }
+
+  // Silence (PROTOCOL 6.3): stale closes open state once, forget drops the stream whole.
+  void alive(Stream& st, double now) {
+    if (!st.used || !st.hasLast) return;
+    if (now - st.last >= forget_) {
+      if (&st - st_ == sel_) sel_ = -1;
+      clear(st);
+      return;
+    }
+    if (now - st.last >= stale_ && !st.wentStale) {
+      st.wentStale = true;
+      markLoss(st, st.last + stale_);
+    }
+  }
+
+  // ---- lost state (PROTOCOL 6.4), as c/trace-rx.h
+
+  void pushMark(Stream& st, double t) {
+    if (st.nMarks < kMarks) st.marks[st.nMarks++] = t;
+  }
+  void markLoss(Stream& st, double at) {  // at: receiver time of the loss
+    double off;
+    if (!closeOnLoss_ || st.kind != VG_KIND_EVENTS) return;
+    if (offNow(st, at, &off) != CLOCK_NONE) pushMark(st, at - off - delay_);
+  }
+  void gap(Stream& st, int64_t lo, int64_t hi, double at) {
+    if (!closeOnLoss_ || hi < lo) return;
+    if (st.nGaps == kGaps) { std::memmove(&st.gaps[0], &st.gaps[1], (kGaps - 1) * sizeof st.gaps[0]); st.nGaps--; }
+    st.gaps[st.nGaps++] = Gap{lo, hi, at};
+  }
+  void filled(Stream& st, int64_t e) {
+    for (unsigned i = 0; i < st.nGaps; i++) {
+      Gap g = st.gaps[i];
+      if (e < g.lo || e > g.hi) continue;
+      std::memmove(&st.gaps[i], &st.gaps[i + 1], (st.nGaps - i - 1) * sizeof g);
+      st.nGaps--;
+      if (e < g.hi && st.nGaps < kGaps) {  // the part after e, then the part before it, both at i
+        std::memmove(&st.gaps[i + 1], &st.gaps[i], (st.nGaps - i) * sizeof g);
+        st.nGaps++;
+        st.gaps[i] = Gap{e + 1, g.hi, g.at};
+      }
+      if (e > g.lo && st.nGaps < kGaps) {
+        std::memmove(&st.gaps[i + 1], &st.gaps[i], (st.nGaps - i) * sizeof g);
+        st.nGaps++;
+        st.gaps[i] = Gap{g.lo, e - 1, g.at};
+      }
+      return;
+    }
+  }
+  void track(Stream& st, const vg_event& e) {
+    if (e.kind != VG_GATE && e.kind != VG_NOTE_ON && e.kind != VG_NOTE_OFF) return;
+    int kind = e.kind == VG_GATE ? VG_GATE : VG_NOTE_ON, note = e.kind == VG_GATE ? 0 : e.note;
+    unsigned i;
+    for (i = 0; i < st.nOpen; i++)
+      if (st.open[i].channel == e.channel && st.open[i].kind == kind && st.open[i].note == note) break;
+    if ((e.kind == VG_GATE && e.value != 0) || e.kind == VG_NOTE_ON) {
+      if (i == st.nOpen && st.nOpen < kOpen) st.open[st.nOpen++] = Open{e.channel, kind, note};
+    } else if (i < st.nOpen) {
+      std::memmove(&st.open[i], &st.open[i + 1], (st.nOpen - i - 1) * sizeof st.open[0]);
+      st.nOpen--;
+    }
+  }
+  // Closes every open gate and note: a gate off or note off each, by channel, gates before notes, then note number.
+  void closeAll(Stream& st, double now, int* gatesN) {
+    for (unsigned i = 1; i < st.nOpen; i++) {
+      Open x = st.open[i];
+      unsigned j = i;
+      for (; j > 0; j--) {
+        const Open& y = st.open[j - 1];
+        if (y.channel < x.channel || (y.channel == x.channel && (y.kind < x.kind || (y.kind == x.kind && y.note <= x.note)))) break;
+        st.open[j] = st.open[j - 1];
+      }
+      st.open[j] = x;
+    }
+    for (unsigned i = 0; i < st.nOpen; i++) {
+      vg_event off;
+      std::memset(&off, 0, sizeof off);
+      off.channel = (uint8_t)st.open[i].channel;
+      off.kind = st.open[i].kind == VG_GATE ? VG_GATE : VG_NOTE_OFF;
+      off.note = (uint8_t)st.open[i].note;
+      fire(off, now, gatesN);
+    }
+    st.nOpen = 0;
+  }
+  // The events due by sender time T, in order, with the closes of lost state between them (PROTOCOL 6.4).
+  void due(Stream& e, double T, double now, int* gatesN) {
+    vg_timed_event evs[32];
+    size_t nd = vg_events_due(&e.ev, T, evs, 32);
+    double marks[kMarks + kGaps];
+    unsigned nm = 0, kept = 0;
+    if (closeOnLoss_) {
+      for (unsigned i = 0; i < e.nMarks; i++) {
+        if (e.marks[i] <= T) marks[nm++] = e.marks[i];
+        else e.marks[kept++] = e.marks[i];
+      }
+      e.nMarks = kept;
+      kept = 0;
+      for (unsigned i = 0; i < e.nGaps; i++) {
+        if (e.gaps[i].at <= T) marks[nm++] = e.gaps[i].at;
+        else e.gaps[kept++] = e.gaps[i];
+      }
+      e.nGaps = kept;
+      for (unsigned i = 1; i < nm; i++) {
+        double x = marks[i];
+        unsigned j = i;
+        for (; j > 0 && marks[j - 1] > x; j--) marks[j] = marks[j - 1];
+        marks[j] = x;
+      }
+    } else {
+      e.nMarks = 0; e.nGaps = 0; e.nOpen = 0;
+    }
+    unsigned i = 0;
+    for (size_t k = 0; k < nd; k++) {
+      while (i < nm && marks[i] <= evs[k].t) { closeAll(e, now, gatesN); i++; }
+      if (closeOnLoss_) track(e, evs[k].ev);
+      fire(evs[k].ev, now, gatesN);
+    }
+    if (i < nm) closeAll(e, now, gatesN);
   }
 
   Stream* stream(uint32_t ip, uint16_t port, uint16_t id, double now) {
@@ -459,6 +679,25 @@ class Receiver {
     if (std::isfinite(st.minTransit)) { *off = st.minTransit; return CLOCK_TRANSIT; }
     return CLOCK_NONE;
   }
+  // The offset played by at receiver time now (PROTOCOL 6.5): the first CLOCK and the transit guess apply at once, a
+  // correction larger than offsetStep_ too; a smaller one moves at most offsetSlew_ us per second.
+  int offNow(Stream& st, double now, double* off) {
+    double want;
+    int clock = offsetOf(st, &want);
+    if (clock == CLOCK_NONE) return CLOCK_NONE;
+    int how = clock == CLOCK_SET ? OFF_CLOCK : OFF_TRANSIT;
+    double d = want - st.offValue;
+    if (!st.offSet || how != st.offHow || how != OFF_CLOCK || offsetSlew_ <= 0 || std::fabs(d) > offsetStep_) {
+      st.offAt = st.offSet ? std::fmax(now, st.offAt) : now;
+      st.offValue = want; st.offHow = how; st.offSet = true;
+    } else if (now > st.offAt) {
+      double max = offsetSlew_ * (now - st.offAt) / 1e6;
+      st.offValue += d > max ? max : d < -max ? -max : d;
+      st.offAt = now;
+    }
+    *off = st.offValue;
+    return clock;
+  }
 
   void onPacket(const Packet& p, double now) {
     vg_frame f;
@@ -479,8 +718,14 @@ class Receiver {
     }
     if (f.type != VG_SAMPLES && f.type != VG_EVENTS && f.type != VG_MAP) return;
     Stream* st = stream(p.ip, p.port, f.stream, now);
+    if (st->hasLast) {  // PROTOCOL 6.3: forgotten, or stale and so started afresh
+      alive(*st, p.arrival);
+      if (!st->used) st = stream(p.ip, p.port, f.stream, now);
+      else if (p.arrival - st->last >= stale_) restart(*st);
+    }
+    st->last = p.arrival; st->hasLast = true; st->wentStale = false;
     st->lastHeard = now;
-    if (f.type == VG_MAP) { onMap(*st, f); return; }
+    if (f.type == VG_MAP) { onMap(*st, f, p.arrival); return; }
     uint16_t map = f.type == VG_SAMPLES ? f.u.samples.map : f.u.events.map;
     if (map == 0) {
       rawShape(*st, f);
@@ -506,6 +751,7 @@ class Receiver {
   void setKind(Stream& st, int kind, unsigned n, int format) {
     st.kind = kind; st.n = n; st.m = kind == VG_KIND_SAMPLES ? (n < (unsigned)kPoly ? n : (unsigned)kPoly) : 0; st.format = format;
     vg_playout_init(&st.play, st.slots, st.values, kSlots, st.m ? st.m : 1, mode_);
+    st.play.hold = st.hold;
     vg_events_init(&st.ev, st.evbuf, kEventSlots);
   }
 
@@ -515,6 +761,7 @@ class Receiver {
     int format = f.type == VG_SAMPLES ? f.u.samples.format : 0;
     if (st.mapId == 0 && st.kind == kind && st.n == n && st.format == format) return;
     st.mapId = 0; st.mapHash = 0; st.period = 0; st.haveRef = false;
+    std::memset(st.hold, 0, sizeof st.hold);
     setKind(st, kind, n, format);
     if (kind == VG_KIND_EVENTS) st.m = kPoly;
     std::snprintf(st.name, sizeof st.name, "%u", (unsigned)st.id);
@@ -533,12 +780,23 @@ class Receiver {
     if (ds > 0 && ds < 0x80000000u && p > 0 && std::isfinite(p)) st.period = p;
   }
 
-  void onMap(Stream& st, const vg_frame& f) {
+  // PROTOCOL 4.3 Lifecycle: a restart, a delayed copy, a change of shape, or the same shape (buffer kept).
+  void onMap(Stream& st, const vg_frame& f, double arrival) {
     vg_map_info_t info;
     if (vg_map_info(f.u.map.json, f.u.map.len, &info) != VG_OK) return;
+    if (st.latest > kNever && f.clock < st.latest - restartBack_) {
+      markLoss(st, arrival);
+      restart(st);
+    } else if (f.clock < st.mapClock) {
+      return;
+    }
+    bool had = st.stats.any;
+    int64_t before = st.stats.highest;
+    st.mapClock = f.clock;
+    if (f.clock > st.latest) st.latest = f.clock;
     uint32_t h = fnv(f.u.map.json, f.u.map.len) ^ f.u.map.map;
     if (h != st.mapHash || st.mapId != (int)f.u.map.map) {
-      bool reshape = st.mapId != (int)f.u.map.map || st.kind != info.kind || st.n != info.channels || st.format != info.format;
+      bool reshape = st.mapId < 0 || st.kind != info.kind || st.n != info.channels || st.format != info.format;
       st.mapId = f.u.map.map;
       st.mapHash = h;
       if (reshape) setKind(st, info.kind, info.kind == VG_KIND_SAMPLES ? info.channels : 0, info.format);
@@ -551,6 +809,7 @@ class Receiver {
       for (unsigned c = 0; c < kPoly; c++) {
         ChanInfo& ci = st.ch[c];
         std::memset(&ci, 0, sizeof ci);
+        st.hold[c] = 0;
         vg_map_channel_t mc;
         if (c >= info.channels || vg_map_channel(j, f.u.map.len, c, &mc) != VG_OK) {
           std::snprintf(ci.name, kNameLen, "%u", c);
@@ -563,12 +822,15 @@ class Receiver {
         ci.min = mc.min; ci.max = mc.max;
         ci.hasClamp = mc.has_clamp != 0; ci.lo = mc.clamp_lo; ci.hi = mc.clamp_hi;
         ci.slew = mc.has_slew ? mc.slew : 0;
+        ci.hasRest = mc.has_rest != 0; ci.rest = mc.rest;
+        st.hold[c] = (unsigned char)(mc.interp_hold ? 1 : 0);
         const uint8_t* u = json::key(json::nth(chans, e, c), e, "unit");
         ci.unitV = u && e - u >= 3 && u[0] == '"' && u[1] == 'V' && u[2] == '"';
       }
       mapGen_++;
     }
     st.stats.advance(f.seq);
+    if (st.kind == VG_KIND_EVENTS && had && st.stats.highest > before) gap(st, before + 1, st.stats.highest, f.clock);
     replay(st);
   }
 
@@ -620,8 +882,9 @@ class Receiver {
       double period = st.mapId == 0 ? st.period : 1e6 / st.rate;
       double lastClock = f.clock + (s.offsets ? vg_offset(&f, s.count - 1) : (s.count - 1) * period);
       if (arrival - lastClock < st.minTransit) st.minTransit = arrival - lastClock;
+      if (lastClock > st.latest) st.latest = lastClock;
       st.stats.transit(arrival, lastClock);
-      offsetOf(st, &off);
+      offNow(st, arrival, &off);
       float vals[kPoly];
       for (unsigned i = 0; i < s.count; i++) {
         int64_t e = st.stats.add(f.seq + i);
@@ -639,16 +902,24 @@ class Receiver {
       vg_event_at(&f, ev.count - 1, &last);
       double lastClock = f.clock + last.offset;
       if (arrival - lastClock < st.minTransit) st.minTransit = arrival - lastClock;
+      if (lastClock > st.latest) st.latest = lastClock;
       st.stats.transit(arrival, lastClock);
-      offsetOf(st, &off);
+      offNow(st, arrival, &off);
       for (unsigned i = 0; i < ev.count; i++) {
-        int64_t e = st.stats.add(f.seq + i);
+        bool had = st.stats.any;
+        int64_t before = st.stats.highest, e = st.stats.add(f.seq + i);
         if (e < 0) continue;
         if (i < ev.redundant) st.stats.recovered++;
         vg_event x;
         vg_event_at(&f, i, &x);
         double t = f.clock + x.offset, d = arrival - (t + off);
-        if (d - delay_ > eventLate_) { st.stats.late++; continue; }
+        if (had && e > before + 1) gap(st, before + 1, e - 1, t);  // PROTOCOL 6.4: lost if still missing at t
+        else if (had && e < before) filled(st, e);
+        if (d - delay_ > eventLate_) {  // too late: dropped, and a dropped gate or note is lost state
+          st.stats.late++;
+          if (closeOnLoss_ && (x.kind == VG_GATE || x.kind == VG_NOTE_ON || x.kind == VG_NOTE_OFF)) pushMark(st, t);
+          continue;
+        }
         if (d > delay_) st.stats.lateFired++;
         vg_events_push(&st.ev, e, t, &x);
       }
@@ -693,6 +964,10 @@ class Receiver {
       if (u.on.load(std::memory_order_relaxed)) {
         vg_limit_set(&lim_[c], u.hasClamp.load(std::memory_order_relaxed), u.lo.load(std::memory_order_relaxed),
                      u.hi.load(std::memory_order_relaxed), u.slew.load(std::memory_order_relaxed));
+        if (u.hasStart.load(std::memory_order_relaxed) && !hadValue_[c]) {  // PROTOCOL 6.1: the output before the first sample
+          last_[c] = u.start.load(std::memory_order_relaxed);
+          vg_limit_start(&lim_[c], last_[c]);
+        }
       } else if (s && c < (int)s->m) {
         vg_limit_set(&lim_[c], s->ch[c].hasClamp, s->ch[c].lo, s->ch[c].hi, s->ch[c].slew);
       } else {

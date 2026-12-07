@@ -756,8 +756,7 @@ These are receiver behaviours, the same in every conforming receiver unless mark
   - **Forget timeout** (the reference: 60 seconds, `forget`): after this much silence the receiver drops the stream
     whole, map and limits included. A later frame on the id starts a new stream with nothing held over.
 
-  The Pico firmware (`firmware/pico/vgrx.h`) predates these settings. It stops writing its DAC after 0.5 s of silence,
-  which leaves the DAC holding its last code. It reuses a stream slot after 5 s.
+  The reference receivers follow these settings: the JS receiver, `vgrx` on Linux, the Pico firmware and VCV RX.
 - **Restart.** A sender that restarts picks a new random stream id (section 2), and its old stream simply falls silent
   at the receiver.
 

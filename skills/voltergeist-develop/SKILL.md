@@ -44,20 +44,22 @@ Makefile targets: `test`, `example`, `trace`, `asan`, `ubsan` (where ASan cannot
 **WebAssembly** (experimental; not on the site): `sh c/wasm/docker.sh` builds in `alpine:3.20` and runs under host
 Node. `test/wasm.test.mjs` skips when `c/wasm/out/` is not built.
 
-**VCV Rack plugin** (RUN: `run.sh unit` printed `1224 checks, 0 failed` three times, plain, ASan plus UBSan, TSan,
-in 13 s; the sabotage, headless Rack and plugin build lines below were read, not run today):
+**VCV Rack plugin** (RUN 2026-12-07, 2.2.0: `run.sh unit` printed `1484 checks, 0 failed` three times, plain, ASan
+plus UBSan, TSan; `sabotage.sh` 21 of 21 rx and 6 of 6 tx CAUGHT; `rack-headless.sh 40` exit 0, lost 0; all three
+builds below):
 
 ```sh
 docker run --rm -v "$PWD":/repo:ro vgr-build sh /repo/plugins/vcv/test/run.sh unit     # or sender, stress-asan [s], stress-tsan [s], stress-tx-asan [s], stress-tx-tsan [s], e2e-send host port s
 docker run --rm -v "$PWD":/repo:ro vgr-build sh /repo/plugins/vcv/test/sabotage.sh rx   # or tx; each case must print CAUGHT
 docker run --rm -v "$PWD":/repo:ro vgr-rack sh /repo/plugins/vcv/test/rack-headless.sh 40  # needs dist/*-lin-x64.vcvplugin and .sdk/rack
 docker run --rm -v "$PWD":/repo -v /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk:/macsdk:ro vgr-build \
-  sh /repo/plugins/vcv/build.sh mac-arm64 win-x64 lin-x64                      # writes plugins/vcv/dist/
+  sh /repo/plugins/vcv/build.sh mac-arm64 win-x64                              # writes plugins/vcv/dist/
+docker run --rm -v "$PWD":/repo vgr-lin sh /repo/plugins/vcv/build.sh lin-x64    # glibc 2.31, or Rack refuses it (vcv.md)
 ```
 
 The Rack SDKs are unpacked in `plugins/vcv/.sdk/<target>/Rack-SDK` (git-ignored, present). `docker/lin.Dockerfile`
-says lin-x64 should build against glibc 2.31 (`vgr-lin`) so it loads wherever Rack does. Which image built the
-current lin-x64 file is not recorded.
+says lin-x64 should build against glibc 2.31 (`vgr-lin`) so it loads wherever Rack does. The 2.2.0
+lin-x64 file was built there (GLIBC 2.14 at most).
 
 Rebuilding an image: `docker build -t vgr-build -f plugins/vcv/docker/build.Dockerfile
 plugins/vcv/docker` (inferred from the file names; not run). `node plugins/vcv/test/decode-frames.mjs` checks TX's frames

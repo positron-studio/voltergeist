@@ -40,7 +40,8 @@ was on the desk, so the sections between "Files" and "Flashing" were checked in 
   offset (stream 0 for all streams); until one arrives the smallest transit seen is used (PROTOCOL.md 6).
 - **Playout.** `vg_playout` per samples stream (512 slots, 512 ms at 1 kHz), read every 1 ms by a repeating timer at
   `T = now - offset - D`, D = 20 ms (`VGRX_DELAY_US`). Hold on loss, linear between consecutive samples.
-- **The DAC.** Channels 0 to 3 of the first samples stream heard in the last 500 ms go to DAC A to D. A value maps
+- **The DAC.** Channels 0 to 3 of the first samples stream heard in the last 500 ms go to DAC A to D. With none
+  heard lately, the stream that drove it last keeps it, so its fallback applies. A value maps
   through its channel's `min` and `max` to 0..4095 (`dacCode` in `src/mcp4728.mjs`); with no range, or map id 0, the
   range is -1..1. Integer formats are scaled first (`vg_to_unit`). When any code changed, one Multi-Write of every
   routed channel goes to 0x60 on i2c0, VDD reference, UDAC 0 (no LDAC needed): 13 bytes, about 0.3 ms at 400 kHz. A
@@ -52,6 +53,25 @@ was on the desk, so the sections between "Files" and "Flashing" were checked in 
 - **Once a second** a REPORT per stream (lost, late, late fired, recovered, jitter, highest seq; PROTOCOL.md 5.5) and a
   HELLO whose name is the status: `vgrx 1 i2c=ok writes=600 i2cerr=0 frames=67 rejected=0 skipped=0 stale=0
   oversize=0 link=ok delay=20`.
+- **The v1 receiver rules** (PROTOCOL.md 4.3, 6.1 to 6.5; added 2026-12-07, checked in the container host test, not yet
+  on the Pico). Each is a `vgrx_config` field, by the names of `createReceiver`'s options:
+  - `limit[c]` per DAC channel: `on`, `has_clamp`, `lo`, `hi`, `slew`, `has_start`, `start`, in the channel's unit. It
+    replaces the map's `clamp` and `slew` for that channel. A start value is the first output, and the first sample
+    slews from it. The limits keep their last output across a MAP re-send.
+  - `fallback[c]` per DAC channel: `kind` (`VGRX_FB_HOLD`, `VGRX_FB_REST` for the map's `rest`, `VGRX_FB_VALUE`),
+    `value`, `after_us` (0: the stale timeout). The fallback goes through the limits. Default: hold.
+  - `stale_us` (3 s): open gates and notes close, once, and the next frame starts the stream afresh (seqs, buffers,
+    the held frame, period, transit). The map, the limits and the last values stay.
+  - `forget_us` (60 s): the stream is dropped, map and all.
+  - `restart_back_us` (1 s): a MAP that much older than the newest clock seen restarts the stream. A MAP older than
+    the current one's otherwise is ignored (`maps_ignored`). The same shape under any id keeps the buffer.
+  - `offset_slew` (1000 us per second, 0 at once) and `offset_step_us` (100 ms): a CLOCK correction slews, a larger one
+    steps.
+  - `close_on_loss` (on): a seq gap still open when the playhead reaches what showed it, a gate or note dropped as
+    late, silence past `stale_us` or a MAP restart closes every open gate and note (gate pin low), before the events
+    at or after that moment.
+  - `interp: "hold"` in the map holds each sample until the next.
+  - The first seq of a stream goes in cycle 1 (PROTOCOL.md 6.2).
 - **LED** (on the wireless chip, so `pico_cyw43_arch_none`): a short blink each second while waiting, on while frames
   arrive, a fast blink after an I2C error or a stopped byte stream.
 
@@ -63,7 +83,8 @@ guards the streams; the I2C write happens outside it.
 - A frame whose map does not match is dropped and counted `stale`, not held for up to 64 frames: on a serial line the
   page sends the MAP first and nothing is reordered.
 - Repeats are recognised over the last 1024 seqs per stream (JS: 65536).
-- A samples stream wider than 8 channels is not played (`unsupported`); four streams at most, a slot idle 5 s is reused.
+- A samples stream wider than 8 channels is not played (`unsupported`); four streams at most. With all four
+  taken, a slot idle 5 s is reused.
 - The page adds its own delay on top of the fixed 20 ms by adding it to the CLOCK offset (below).
 
 ## The page
@@ -101,10 +122,10 @@ Measured 2026-12-06, OrbStack on an M-series Mac, arm64 container:
 
 | | result |
 | --- | --- |
-| firmware | `build/voltergeist-rx.uf2`, **600,576 bytes** (1,172 UF2 blocks, family RP2350 ARM-S plus the SDK's E10 workaround block); text 303,808 bytes (most of it the CYW43 firmware the LED needs), bss 135,628 bytes of the 520 KB RAM |
+| firmware | `build/voltergeist-rx.uf2`, **620,544 bytes** on 2026-12-07 with the v1 rules: text 314,064 bytes (most of it the CYW43 firmware the LED needs), bss 142,812 bytes of the 520 KB RAM. Before them (2026-12-06): 600,576 bytes, text 303,808, bss 135,628 |
 | compiler warnings | 0, with `-Wall -Wextra` on the target |
-| host test | 30 of 30 |
-| sabotage | 5 of 5 caught |
+| host test | 52 of 52 (2026-12-07; 30 before the v1 rules) |
+| sabotage | 20 of 20 caught (2026-12-07; 5 before) |
 | page check | 24 of 24; with `--sabotage` 2 fail as they must |
 
 ### The host test
@@ -121,10 +142,14 @@ Measured 2026-12-06, OrbStack on an M-series Mac, arm64 container:
   stream until `vgrx_reset_link`;
 - a failing I2C bus is counted and the codes go out on the first tick after it answers;
 - map id 0 raw values -1, 0, 1, 0.5 become codes 0, 2048, 4095, 3071, from a stream that starts after another ended.
+- the v1 rules, on frames the test makes: interp hold, a start value and the map's clamp, the fallback value and the
+  map's rest, a stale restart and forget, a MAP restart, an older MAP ignored, the buffer kept or dropped by shape, the
+  offset slew and step, closing on a gap, on stale and on a late gate off, the first seq in cycle 1.
 
 `build.sh sabotage` breaks one thing at a time in a copy of `vgrx.c` and requires the test to fail: the Multi-Write
-command byte (2 checks fail), half the delay (5), PONG's t0 and t1 swapped (2), late samples not counted (1), the DAC
-staying on a stream that went quiet (1).
+command byte (2 checks fail), half the delay (9), PONG's t0 and t1 swapped (2), late samples not counted (1), the DAC
+staying on a stream that went quiet (1), and one per v1 rule above (15 more, each failing its own check). RUN 2026-12-07:
+20 of 20 caught.
 
 ### The page check
 

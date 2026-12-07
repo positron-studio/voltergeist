@@ -17,7 +17,22 @@ sabotage() {
            's/T = now - off - r->cfg.delay_us;/T = now - off - r->cfg.delay_us \/ 2;/' \
            's/f->clock, arrival));/arrival, f->clock));/' \
            's/if (arrival - (t + off) > r->cfg.delay_us) s->stats.late++;//' \
-           's/ \&\& now - (double)s->last_seen < VGRX_DAC_QUIET_US//'; do
+           's/ \&\& now - (double)s->last_seen < VGRX_DAC_QUIET_US//' \
+           's/ s->play.hold = s->hold;//' \
+           's/if (own->on \&\& own->has_start)/if (0)/' \
+           's/s->map_clamp\[c\] = ch.has_clamp;/s->map_clamp[c] = 0;/' \
+           's/else if (fb->kind == VGRX_FB_VALUE) x = fb->value;//' \
+           's/s->has_rest\[c\] = ch.has_rest;/s->has_rest[c] = 0;/' \
+           's/{ go_stale(r, s); restart(r, s); }/{ go_stale(r, s); }/' \
+           's/now - (double)s->last_seen >= r->cfg.forget_us/0/' \
+           's/if (s->latest > NEG \&\& f->clock < s->latest - r->cfg.restart_back_us)/if (0)/' \
+           's/else if (f->clock < s->map_clock) { r->c.maps_ignored++; return; }//' \
+           's/if (!same) {/if (!same || 1) {/' \
+           's/r->cfg.offset_slew <= 0 ||/1 ||/' \
+           's/if (!r->cfg.close_on_loss || hi < lo) return;/if (r || hi < lo) return;/' \
+           's/  mark_loss(r, s, (double)s->last_seen + r->cfg.stale_us);/  (void)r;/' \
+           's/ push_mark(s, t);/ (void)0;/' \
+           's/return 4294967296LL + seq;/return (int64_t)seq;/'; do
     n=$((n + 1))
     mkdir -p /tmp/sab && cp vgrx.h vector.h host-test.c /tmp/sab/ && sed "$s" vgrx.c > /tmp/sab/vgrx.c
     cmp -s vgrx.c /tmp/sab/vgrx.c && { echo "sabotage $n: the sed matched nothing, so it proves nothing"; exit 1; }

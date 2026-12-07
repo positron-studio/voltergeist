@@ -21,6 +21,22 @@ case_ "playout ignores the delay knob" core.cpp "vg_playout_read(&s->play, now -
 case_ "PONG answers with the wrong seq" core.cpp "h.stream = f.stream; h.seq = f.seq; h.clock = nowUs();" "h.stream = f.stream; h.seq = f.seq + 1; h.clock = nowUs();" ""
 case_ "receiver limits lose to the map" core.cpp "if (u.on.load(std::memory_order_relaxed)) {" "if (false) {" ""
 case_ "ring publishes without release (TSan)" ring.hpp "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_release); }" "void commit() { head_.store(head_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed); }" "-fsanitize=thread"
+case_ "fallback never applies" core.cpp "if (silent > 0 && silent >= (after > 0 ? after : stale_)) {" "if (false) {" ""
+case_ "rest ignored, the fallback holds" core.cpp "if (kind == FALLBACK_REST && s->ch[c].hasRest) v = s->ch[c].rest;" "if (false) v = 0;" ""
+case_ "stale does not start the stream afresh" core.cpp "else if (p.arrival - st->last >= stale_) restart(*st);" "else if (false) restart(*st);" ""
+case_ "stale closes nothing" core.cpp "if (now - st.last >= stale_ && !st.wentStale) {" "if (false) {" ""
+case_ "a stream is never forgotten" core.cpp "if (now - st.last >= forget_) {" "if (false) {" ""
+case_ "start value ignored" core.cpp "if (u.hasStart.load(std::memory_order_relaxed) && !hadValue_[c]) {" "if (false) {" ""
+case_ "interp hold ignored" core.cpp "st.hold[c] = (unsigned char)(mc.interp_hold ? 1 : 0);" "st.hold[c] = 0;" ""
+case_ "an older MAP is taken" core.cpp "} else if (f.clock < st.mapClock) {" "} else if (false) {" ""
+case_ "a new map id drops the buffer" core.cpp "bool reshape = st.mapId < 0 || st.kind" "bool reshape = true || st.kind" ""
+case_ "a much older MAP is no restart" core.cpp "if (st.latest > kNever && f.clock < st.latest - restartBack_) {" "if (false) {" ""
+case_ "CLOCK corrections apply at once" core.cpp "offsetSlew_ <= 0 ||" "true ||" ""
+case_ "a large CLOCK correction slews" core.cpp "std::fabs(d) > offsetStep_" "std::fabs(d) > 1e12" ""
+case_ "a seq gap closes nothing" core.cpp "if (had && e > before + 1) gap(st, before + 1, e - 1, t);" "if (false) gap(st, before + 1, e - 1, t);" ""
+case_ "a repaired gap still closes" core.cpp "else if (had && e < before) filled(st, e);" "else if (false) filled(st, e);" ""
+case_ "a gate dropped late closes nothing" core.cpp "if (closeOnLoss_ && (x.kind == VG_GATE || x.kind == VG_NOTE_ON || x.kind == VG_NOTE_OFF)) pushMark(st, t);" "(void)0;" ""
+case_ "the first seq in cycle 0" core.cpp "if (!any) return 4294967296LL + seq;" "if (!any) return seq;" ""
 fi
 
 # The sender: the same, with test_sender.cpp, core.cpp and sender.cpp.

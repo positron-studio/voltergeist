@@ -36,9 +36,20 @@ Right-click menu, all saved in the patch:
 - **Volts** when a channel's unit is not V: 0 to 10, ±5 or 0 to 5 V, through the map's min and max. Unit V passes as volts.
 - **Hold or interpolate** on loss.
 - **Receiver limits** per channel: `lo..hi`, `lo..hi@slew` or `@slew`. They win over the sender's map (PROTOCOL.md 6.1).
+  Add `=start` at the end (`@10=0`) to set the output before the first sample. The first sample then slews from it.
+- **Fallback after silence** per channel: `hold` (the default), `rest` (the map's `rest` value) or a value in the
+  channel's unit. Add `@seconds` for the wait (`0@1.5`), else 3 s. The value goes through the limits (PROTOCOL.md 6.3).
+- **Close gates when state is lost**, on by default. A lost gate off or note off, or 3 s of silence, closes the open
+  gates (PROTOCOL.md 6.4).
 - **Which channel** goes to each of the outputs 1 to 8.
 
 The module answers PING with PONG, so a sender sets the clock. It sends a REPORT once a second.
+
+After 3 s of silence a stream starts afresh at its next frame, so a sender that restarts on the same id is heard. After
+60 s it is forgotten, and the outputs hold where they were.
+
+It also follows the map and clock rules of PROTOCOL.md 4.3 and 6.5. A channel whose map says `interp: "hold"` steps
+instead of ramping. An older MAP is ignored. A CLOCK correction under 100 ms slews at 1 ms a second.
 
 ## voltergeist TX (10 HP)
 

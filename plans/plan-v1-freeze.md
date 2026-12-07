@@ -291,6 +291,29 @@ split, damage and oversize, and the C writer checked byte for byte against the J
   timing under loss, browser and embedded effort). That is its own piece of work and nothing above depends on it.
 - **Pico firmware**: `firmware/pico/vgrx.c:38-44` extends a stream's first seq into cycle 0, the shape fixed in
   `src/stats.mjs` today. Placing the first seq in cycle 1 (`return seq + 4294967296LL`) fixes it; the firmware was not
-  in this change's files.
+  in this change's files. **DONE** (it was already in `st_extend`; a host test check now pins it). The VCV RX had the
+  same shape in its `Stats::extend` and is fixed too.
 - **Pending traces**: done; `lost-note-off`, `clock-step-*`, `step-single-sample` and `unknown-critical-extension`
   are defined, and no trace is pending.
+
+## 15. Follow-ups in the Pico firmware and the VCV RX
+
+The decisions above were made in `src/receiver.mjs` and `c/trace-rx.h`. The two C receivers outside Linux followed on
+2026-12-07, porting `c/trace-rx.h`'s logic (neither includes it: its state is one static).
+
+| follow-up | Pico (`firmware/pico/vgrx.c`) | VCV RX (`plugins/vcv/src/core/core.cpp`) |
+| --- | --- | --- |
+| fallback per channel after a timeout: hold, a value, the map's `rest` (item 2 A) | DONE, `vgrx_config.fallback[]` | DONE, right-click "Fallback after silence" |
+| stale timeout 3 s: close open gates and notes, start the stream afresh (item 2 C) | DONE | DONE |
+| forget timeout 60 s (item 2 C) | DONE | DONE, the outputs hold |
+| start value per channel, the first sample slews from it (item 3 A) | DONE, `vgrx_config.limit[]` (and limits, which the Pico lacked) | DONE, `=start` in the limits field |
+| `interp: "hold"` (item 6 B) | DONE | DONE |
+| MAP rules: an older MAP ignored, same shape keeps the buffer, a MAP over 1 s behind restarts (items 4, 9) | DONE | DONE |
+| CLOCK offset slew 1 ms per second, step over 100 ms (item 5 A) | DONE | DONE |
+| close on loss for gates and notes (item 1 A) | DONE | DONE, right-click "Close gates when state is lost" |
+| first seq in cycle 1 (6.2) | was done | DONE |
+
+Each is pinned by a check in `firmware/pico/host-test.c` or `plugins/vcv/test/test_core.cpp`. Sabotage cases break
+them one at a time and every one is caught (`firmware/pico/build-inside.sh`, `plugins/vcv/test/sabotage.sh`). The VCV
+RX 2.2.0 ran 40 s in headless Rack for Linux, TX into RX, lost 0. Neither has run on hardware since.
+

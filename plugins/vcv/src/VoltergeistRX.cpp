@@ -19,7 +19,8 @@ struct VoltergeistRX : Module {
   vgr::SampleClock clock;
   dsp::BooleanTrigger streamTrigger;
   dsp::ClockDivider lightDivider;
-  std::string limitText[vgr::kPoly];  // UI thread only; parsed into core.settings
+  std::string limitText[vgr::kPoly];     // UI thread only; parsed into core.settings
+  std::string fallbackText[vgr::kPoly];  // the same, for the fallback after silence
 
   VoltergeistRX() {
     config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -52,6 +53,8 @@ struct VoltergeistRX : Module {
     core.settings.range.store(vgr::RANGE_0_10);
     for (int i = 0; i < vgr::kOut; i++) core.settings.route[i].store(i);
     for (int c = 0; c < vgr::kPoly; c++) setLimit(c, "");
+    for (int c = 0; c < vgr::kPoly; c++) setFallback(c, "");
+    core.settings.closeOnLoss.store(1);
   }
 
   void process(const ProcessArgs& args) override {
@@ -81,16 +84,31 @@ struct VoltergeistRX : Module {
   // UI thread: parse a receiver limit and hand it to the audio thread through atomics.
   void setLimit(int c, const std::string& text) {
     vgr::UserLimit& u = core.settings.limit[c];
-    int hasClamp;
-    float lo, hi, slew;
-    bool ok = vgr::parseLimit(text.c_str(), &hasClamp, &lo, &hi, &slew);
+    int hasClamp, hasStart;
+    float lo, hi, slew, start;
+    bool ok = vgr::parseLimit(text.c_str(), &hasClamp, &lo, &hi, &slew, &hasStart, &start);
     limitText[c] = ok ? text : "";
     u.hasClamp.store(hasClamp);
     u.lo.store(lo);
     u.hi.store(hi);
     u.slew.store(slew);
+    u.hasStart.store(hasStart);
+    u.start.store(start);
     u.on.store(ok ? 1 : 0);
     core.settings.limitVersion.fetch_add(1, std::memory_order_release);
+  }
+
+  // UI thread: "hold", "rest" or a value, then optionally "@seconds". Invalid text falls back to hold.
+  void setFallback(int c, const std::string& text) {
+    vgr::UserFallback& u = core.settings.fallback[c];
+    int kind;
+    float value, afterMs;
+    bool ok = vgr::parseFallback(text.c_str(), &kind, &value, &afterMs);
+    if (!ok) vgr::parseFallback("", &kind, &value, &afterMs);
+    fallbackText[c] = ok ? text : "";
+    u.value.store(value);
+    u.afterMs.store(afterMs);
+    u.kind.store(kind);
   }
 
   json_t* dataToJson() override {
@@ -104,6 +122,10 @@ struct VoltergeistRX : Module {
     json_t* lim = json_array();
     for (int c = 0; c < vgr::kPoly; c++) json_array_append_new(lim, json_string(limitText[c].c_str()));
     json_object_set_new(root, "limits", lim);
+    json_t* fb = json_array();
+    for (int c = 0; c < vgr::kPoly; c++) json_array_append_new(fb, json_string(fallbackText[c].c_str()));
+    json_object_set_new(root, "fallbacks", fb);
+    json_object_set_new(root, "closeOnLoss", json_boolean(core.settings.closeOnLoss.load() != 0));
     return root;
   }
 
@@ -129,6 +151,12 @@ struct VoltergeistRX : Module {
         json_t* s = json_array_get(j, c);
         setLimit(c, json_is_string(s) ? json_string_value(s) : "");
       }
+    if ((j = json_object_get(root, "fallbacks")) && json_is_array(j))
+      for (int c = 0; c < vgr::kPoly && c < (int)json_array_size(j); c++) {
+        json_t* s = json_array_get(j, c);
+        setFallback(c, json_is_string(s) ? json_string_value(s) : "");
+      }
+    if ((j = json_object_get(root, "closeOnLoss")) && json_is_boolean(j)) core.settings.closeOnLoss.store(json_is_true(j) ? 1 : 0);
   }
 };
 
@@ -247,12 +275,24 @@ struct VoltergeistRXWidget : ModuleWidget {
     };
     menu->addChild(createSubmenuItem("Receiver limits", "", [=](Menu* sub) {
       sub->addChild(createMenuLabel("lo..hi, lo..hi@slew or @slew, in the channel's unit"));
+      sub->addChild(createMenuLabel("=start at the end: the output before the first sample"));
       sub->addChild(createMenuLabel("These win over the sender's map. Empty clears."));
       for (int c = 0; c < vgr::kPoly; c++) {
         sub->addChild(createMenuLabel(string::f("Channel %s", chanLabel(c).c_str())));
         sub->addChild(createField(m->limitText[c], "none", [=](const std::string& t) { m->setLimit(c, t); }));
       }
     }));
+    menu->addChild(createSubmenuItem("Fallback after silence", "", [=](Menu* sub) {
+      sub->addChild(createMenuLabel("hold, rest (the map's rest value) or a value in the channel's unit"));
+      sub->addChild(createMenuLabel("@seconds at the end sets the wait, else 3 s. Empty holds."));
+      for (int c = 0; c < vgr::kPoly; c++) {
+        sub->addChild(createMenuLabel(string::f("Channel %s", chanLabel(c).c_str())));
+        sub->addChild(createField(m->fallbackText[c], "hold", [=](const std::string& t) { m->setFallback(c, t); }));
+      }
+    }));
+    menu->addChild(createBoolMenuItem("Close gates when state is lost", "",
+                                      [=]() { return s->closeOnLoss.load() != 0; },
+                                      [=](bool v) { s->closeOnLoss.store(v ? 1 : 0); }));
     menu->addChild(createSubmenuItem("Outputs 1 to 8", "", [=](Menu* sub) {
       std::vector<std::string> labels;
       for (int c = 0; c < vgr::kPoly; c++) labels.push_back(chanLabel(c));
