@@ -7,6 +7,9 @@
 //   loss: send.mjs --loss 5 must show up as lost > 0, so the lost count can fail.
 //   gp known: three GP8413 boards hold six known values; every write must be the bytes DFRobot_GP8XXX would send.
 //   gp stream: send.mjs into two GP8413 boards: 0 lost, the range set once a board, codes moving, about one write per update.
+//   fb value: send.mjs stops; per channel fallbacks (a value after --stale, a value after its own 500 ms, hold, rest with
+//     no rest) land at their times, and SIGTERM writes them once more. fb rest: GP8413 boards go to the map's rest after
+//     --stale, SIGINT writes it once. fb hold: no fallback set, nothing written after the sender stops, status says stale.
 // Exits 1 on any failed check. Runs on Linux only (a container or the Pi), never on the managed Mac.
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
@@ -92,7 +95,7 @@ async function knownRun() {
   const last = w.at(-1) ?? [];
   check(d.lost === 0 && d.late === 0, `known: lost ${d.lost}, late ${d.late}`);
   check(JSON.stringify(last) === JSON.stringify(want), `known: codes ${codes(last).join(' ')}, want ${codes(want).join(' ')} (${values.join(', ')})`);
-  check(w.length === 1, `known: ${w.length} write for a value that never changes`);
+  check(w.length === 1 && d.exitwrites === 0, `known: ${w.length} write for a value that never changes, ${d.exitwrites} at exit (no fallback set)`);
 }
 
 async function lossRun() {
@@ -175,7 +178,98 @@ async function gpStreamRun() {
   check(d.writes === data.length, `gp stream: vgrx counted ${d.writes} updates, the log has ${data.length}`);
 }
 
-try { await streamRun(); await knownRun(); await lossRun(); await gpKnownRun(); await gpStreamRun(); }
+// Fallbacks (PROTOCOL.md 6.3). vgrx runs until a signal here, so the exit write is seen; its log lines carry the time.
+function vgrxUntil(log, extra) {
+  const p = spawn(BIN, ['--port', String(port), '--i2c-dry', '--i2c-log', log, ...extra], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.stderr.on('data', (d) => { out += d; });
+  const closed = new Promise((ok) => p.on('close', (code) => ok({ code, out })));
+  return { stop: (sig) => { p.kill(sig); return closed; } };
+}
+const timed = (log) => (existsSync(log) ? readFileSync(log, 'utf8') : '').trim().split('\n').filter(Boolean).map((l) => { const [t, ...h] = l.split(' '); return { t: Number(t) / 1000, h }; });
+// The live writes end where the log first pauses for over 250 ms: the ramp writes about every ms while it plays.
+const liveEnd = (w) => { const i = w.findIndex((x, k) => k + 1 < w.length && w[k + 1].t - x.t > 250); return i < 0 ? w.length - 1 : i; };
+
+// MCP4728, send.mjs for 3 s: ch0 to 0.25 after --stale 1000, ch1 hold, ch2 to 0.75 after 500 ms, ch3 rest with no rest
+// in send.mjs's map (so hold). Then SIGTERM: the fallback codes once more. The codes are dacCode's on 0 to 1.
+async function fbValueRun() {
+  port++;
+  const log = join(dir, 'fb-value.log');
+  const rx = vgrxUntil(log, ['--quiet', '--stale', '1000', '--fallback', 'rest', '--fallback-ch', '0=0.25', '--fallback-ch', '1=hold', '--fallback-ch', '2=0.75@500']);
+  await pause(300);
+  await run(process.execPath, [join(REPO, 'tools/send.mjs'), '--to', `127.0.0.1:${port}`, '--seconds', '3', '--signals', 'ramp,sine,square,off', '--quiet']);
+  await pause(1600);
+  const r = await rx.stop('SIGTERM'), d = done(r.out), w = timed(log).map((x) => ({ ...x, c: codes(x.h.map((h) => parseInt(h, 16))) }));
+  const L = liveEnd(w), last = w[L], after = w.slice(L + 1), v25 = dacCode(0.25, 0, 1), v75 = dacCode(0.75, 0, 1);
+  console.log(`fb value: ${r.out.trim()}`);
+  console.log(`fb value: last live ${last?.c.join(' ')}, then ${after.map((x) => `+${(x.t - last.t).toFixed(0)} ms ${x.c.join(' ')}`).join(', ')}`);
+  check(r.code === 0 && d.lost === 0 && L > 1000, `fb value: vgrx exit ${r.code}, lost ${d.lost}, ${L + 1} live writes`);
+  check(after.length === 3, `fb value: ${after.length} writes after the sender stopped (want 3: ch2 at 500 ms, ch0 at 1000 ms, the exit)`);
+  const [f1, f2, ex] = after;
+  check(f1 && f1.t - last.t >= 400 && f1.t - last.t <= 600 && f1.c.join() === [last.c[0], last.c[1], v75, last.c[3]].join(),
+    `fb value: ch2 to ${v75} (0.75) ${f1 ? (f1.t - last.t).toFixed(0) : '?'} ms after the last live write, the rest unchanged`);
+  check(f2 && f2.t - last.t >= 900 && f2.t - last.t <= 1100 && f2.c.join() === [v25, last.c[1], v75, last.c[3]].join(),
+    `fb value: ch0 to ${v25} (0.25) ${f2 ? (f2.t - last.t).toFixed(0) : '?'} ms after, ch1 held at ${last?.c[1]}, ch3 held (no rest)`);
+  check(ex && ex.c.join() === [v25, last.c[1], v75, last.c[3]].join() && d.exitwrites === 1 && d.writes === w.length,
+    `fb value: SIGTERM wrote the fallbacks once (exitwrites ${d.exitwrites}, ${ex?.c.join(' ')})`);
+}
+
+// Two GP8413 boards, a sender with rest in its map, --fallback rest --stale 600, then SIGINT. VOUT1 of 0x59 has no
+// rest and holds. Channel 3 moves in the last 100 ms, so the last live write marks when the sender stopped.
+async function fbRestRun() {
+  port++;
+  const log = join(dir, 'fb-rest.log');
+  const chans = [{ name: 'a', unit: 'V', min: 0, max: 10, rest: 1.5 }, { name: 'b', unit: 'V', min: 0, max: 10, rest: 0 },
+    { name: 'c', unit: 'mV', min: -5, max: 5, rest: 2.5 }, { name: 'd', unit: 'V', min: 0, max: 10 }];
+  const map = samplesMap({ name: 'rest', rate: 1000, channels: chans });
+  const rx = vgrxUntil(log, ['--quiet', '--stale', '600', '--fallback', 'rest', '--gp8413', 'addr=0x58', '--gp8413', 'addr=0x59']);
+  await pause(300);
+  const sock = dgram.createSocket('udp4'), send = (b) => sock.send(b, port, '127.0.0.1');
+  const b = sampleBatcher({ stream: 79, mapId: 1, map, k: 10, send });
+  send(encode({ type: MAP, stream: 79, seq: 0, clock: nowUs(), map: 1, json: map }));
+  const t0 = nowUs();
+  for (let i = 0; i < 1000; i++) {
+    while (nowUs() < t0 + i * 1000) await pause(1);
+    b.push([5, 7, -2.5, i < 900 ? 3 : 4], t0 + i * 1000);
+  }
+  b.flush();
+  sock.close();
+  await pause(1200);
+  const r = await rx.stop('SIGINT'), d = done(r.out), w = timed(log), lines = w.map((x) => x.h.join(' '));
+  // The data bytes: a 15 bit code shifted left one, low byte first (DFRobot_GP8XXX, see the gp runs above).
+  const le = (...cs) => cs.map((c) => { const v = c << 1; return `${(v & 0xff).toString(16).padStart(2, '0')} ${(v >> 8).toString(16).padStart(2, '0')}`; }).join(' ');
+  const fb58 = `@58 02 ${le(gpCode(1.5, 0, 10), 0)}`, fb59 = `@59 02 ${le(gpCode(2.5, -5, 5), gpCode(4, 0, 10))}`;
+  // The step from 3 to 4 V may pass through one interpolated code, so the live part is checked at its start and end.
+  const start = ['@58 01 11', `@58 02 ${le(gpCode(5, 0, 10), gpCode(7, 0, 10))}`, '@59 01 11', `@59 02 ${le(gpCode(-2.5, -5, 5), gpCode(3, 0, 10))}`];
+  const live = `@59 02 ${le(gpCode(-2.5, -5, 5), gpCode(4, 0, 10))}`, k = lines.indexOf(fb58), tail = [fb58, fb59, fb58, fb59];
+  console.log(`fb rest: ${r.out.trim()}`);
+  check(r.code === 0 && d.lost === 0, `fb rest: vgrx exit ${r.code}, lost ${d.lost}`);
+  check(JSON.stringify(lines.slice(0, 4)) === JSON.stringify(start) && k > 4 && lines[k - 1] === live && JSON.stringify(lines.slice(k)) === JSON.stringify(tail),
+    `fb rest: writes ${lines.join(' | ')}; want ${start.join(' | ')} ... ${live} | ${tail.join(' | ')}`);
+  const gap = k > 0 ? w[k].t - w[k - 1].t : NaN;
+  check(gap >= 450 && gap <= 700, `fb rest: the rest values ${gap.toFixed(0)} ms after the last live write (--stale 600, less the 20 ms delay)`);
+  check(d.exitwrites === 2, `fb rest: SIGINT wrote each board's fallback once (exitwrites ${d.exitwrites})`);
+}
+
+// No fallback flags: hold. send.mjs for 2 s, --stale 300 --forget 2000, past both, then SIGTERM. Nothing is written after
+// the sender stops, not at exit either, and the status line says the stream is stale and held.
+async function fbHoldRun() {
+  port++;
+  const log = join(dir, 'fb-hold.log');
+  const rx = vgrxUntil(log, ['--stale', '300', '--forget', '2000']);
+  await pause(300);
+  await run(process.execPath, [join(REPO, 'tools/send.mjs'), '--to', `127.0.0.1:${port}`, '--seconds', '2', '--signals', 'ramp', '--quiet']);
+  await pause(2600);
+  const r = await rx.stop('SIGTERM'), d = done(r.out), w = timed(log), L = liveEnd(w);
+  const stale = r.out.split('\n').find((l) => / stale [\d.]+ s: ch0 hold/.test(l));
+  console.log(`fb hold: ${stale ?? '(no stale status line)'}`);
+  check(r.code === 0 && L === w.length - 1 && w.length > 1000 && d.exitwrites === 0,
+    `fb hold: ${w.length} writes, ${w.length - 1 - L} after the sender stopped, exitwrites ${d.exitwrites}`);
+  check(!!stale, 'fb hold: the status line says the stream is stale and ch0 holds');
+}
+
+try { await streamRun(); await knownRun(); await lossRun(); await gpKnownRun(); await gpStreamRun(); await fbValueRun(); await fbRestRun(); await fbHoldRun(); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(failed ? `${failed} checks failed` : 'all checks passed');
 process.exit(failed ? 1 : 0);

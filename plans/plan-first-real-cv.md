@@ -143,6 +143,10 @@ addition, not made here). Step 2 covers the static volts.
 | stop `vgrx` itself | the chip keeps its last code: nothing writes it | meter unchanged (INFERRED from the datasheet: the register holds until written) |
 | power the Pi off and on | the chip loads its EEPROM at power up | MEASURE; the factory EEPROM is believed to be code 0 (INFERRED) |
 
+**Closed 2026-12-07**: `vgrx` now takes `--fallback hold|rest|<value>`, `--fallback-ch <ch>=...[@<ms>]`, `--stale` and
+`--forget`, and writes the fallbacks once on exit (`skills/voltergeist-develop/hardware.md`, "Fallbacks in vgrx").
+The steps above use the default, hold. The gap as it was written:
+
 **A gap this shows**: `vgrx` has no flag for a per-channel fallback value or `rest`, although `c/trace-rx.h` supports
 both (`TR_FB_REST`, `TR_FB_VALUE`). On a synth, "hold the last voltage for ever" can mean a filter left wide open or a
 drone. For the first tests it is harmless (every value is within 0 to 3.3 V); before anything is left running, a

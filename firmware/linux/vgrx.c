@@ -16,6 +16,7 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,12 +33,19 @@ static const char *USAGE =
   "vgrx [--port 9100] [--host 0.0.0.0] [--delay 20] [--rate 1000] [--mode hold|interpolate] [--event-late 10]\n"
   "     [--mcp4728 bus=1,addr=0x60,ref=vdd|2.048|4.096,channels=0-3,min=,max=,stream=]\n"
   "     [--gp8413 bus=1,addr=0x58,range=10|5,channels=0-1,write=pair|each,min=,max=,stream=] (once per board)\n"
-  "     [--i2c-dry] [--i2c-log file] [--seconds 0] [--quiet]\n"
+  "     [--fallback hold|rest|<value>] [--fallback-ch <ch>=hold|rest|<value>[@<ms>]] (once per channel)\n"
+  "     [--stale 3000] [--forget 60000] [--i2c-dry] [--i2c-log file] [--seconds 0] [--quiet]\n"
   "A UDP receiver that writes a samples stream to an MCP4728 with one Multi-Write per update, or to GP8413 boards\n"
   "(DFRobot DFR1073, 2 channels, 15 bit, 0 to 10 V) with one write per board per update.\n"
   "--gp8413 again adds a board: addr defaults to the next address and channels to the next two source channels.\n"
   "A GP8413 channel whose map unit is V gets volts as they are (clamped to the range); others map min..max to it.\n"
   "--delay ms of playout delay, --rate the most DAC updates a second, --event-late ms an event may be late and fire.\n"
+  "--fallback: what every source channel does once its stream is silent for --stale ms (PROTOCOL.md 6.3): hold the\n"
+  "last value (the default), go to the map's rest (hold when the map has none), or go to a value in the channel's unit\n"
+  "(volts for unit V). --fallback-ch sets one source channel, after <ms> of silence (default --stale). A fallback goes\n"
+  "through the same mapping, clamp and slew as a live sample. --forget ms drops a silent stream; the DAC keeps its code.\n"
+  "On exit (SIGINT, SIGTERM or --seconds) a DAC written in this run gets its fallback codes once, unless every fallback\n"
+  "is hold: then nothing is written and each output keeps its last code.\n"
   "--i2c-dry opens no device and counts each write as done; --i2c-log appends each write as '<us> <hex>'\n"
   "(a GP8413 write as '<us> @<addr> <hex>').\n"
   "Prints a status line once a second, and a 'vgrx done' line with the totals at the end.\n";
@@ -52,6 +60,51 @@ static struct {
 } opt = { 9100, 1000, 0, 0, 1, 0, 4, { 0, 1, 2, 3 }, 0, 0, 0, 20, 10, 0, 0, 0, 0x60, 0, 0, 0, "0.0.0.0", NULL };
 
 static void die(const char *m) { fprintf(stderr, "vgrx: %s\n", m); exit(2); }
+
+/* PROTOCOL.md 6.3, as createReceiver's fallback, fallbacks, stale and forget in src/receiver.mjs. Channels by index. */
+static struct { int kind; double value; } fb_all = { TR_FB_HOLD, 0 };
+static tr_fallback fbs[TR_CH];
+static int nfb, fb_has_after[TR_CH];
+static double stale_ms = 3000, forget_ms = 60000;
+
+static void parse_fb_to(const char *s, int *kind, double *value, const char *flag) { /* hold, rest or a finite number */
+  char *end;
+  if (!strcmp(s, "hold")) { *kind = TR_FB_HOLD; return; }
+  if (!strcmp(s, "rest")) { *kind = TR_FB_REST; return; }
+  *value = strtod(s, &end);
+  if (end == s || *end || !(*value > -1e9 && *value < 1e9)) { fprintf(stderr, "vgrx: %s is hold, rest or a number\n", flag); exit(2); }
+  *kind = TR_FB_VALUE;
+#ifdef VGRX_SABOTAGE_FB_VALUE
+  *value += 0.1; /* the fallback value test must catch it */
+#endif
+}
+static void parse_fb_ch(const char *s) { /* '<ch>=hold|rest|<value>[@<ms>]' */
+  char buf[64], *eq, *at, *end;
+  long ch;
+  int i;
+  if (strlen(s) >= sizeof buf) die("--fallback-ch too long");
+  strcpy(buf, s);
+  if (!(eq = strchr(buf, '='))) die("--fallback-ch is <ch>=hold|rest|<value>[@<ms>]");
+  *eq = 0;
+  ch = strtol(buf, &end, 10);
+  if (end == buf || *end || ch < 0 || ch >= TR_CH) die("--fallback-ch: a source channel 0 to 7");
+  for (i = 0; i < nfb && fbs[i].ch != (int)ch; i++) {}
+  if (i == nfb) nfb++;
+  memset(&fbs[i], 0, sizeof fbs[i]); fbs[i].ch = (int)ch; fb_has_after[i] = 0;
+  if ((at = strchr(eq + 1, '@'))) {
+    *at = 0;
+    fbs[i].after = strtod(at + 1, &end) * 1000;
+    if (end == at + 1 || *end || !(fbs[i].after > 0)) die("--fallback-ch: @<ms> is a time over 0");
+    fb_has_after[i] = 1;
+  }
+  parse_fb_to(eq + 1, &fbs[i].kind, &fbs[i].value, "--fallback-ch");
+}
+/* The fallback a source channel gets, as tr_read picks it. */
+static void fb_of(int ch, int *kind, double *value) {
+  int i;
+  *kind = fb_all.kind; *value = fb_all.value;
+  for (i = 0; i < nfb; i++) if (fbs[i].ch == ch) { *kind = fbs[i].kind; *value = fbs[i].value; return; }
+}
 
 /* One GP8413 board (DFRobot DFR1073): two outputs, VOUT0 and VOUT1, each fed by one source channel. */
 typedef struct {
@@ -157,6 +210,10 @@ static void parse_args(int argc, char **argv) {
     else if (!strcmp(a, "--mode")) { const char *m = TAKE; if (strcmp(m, "hold") && strcmp(m, "interpolate")) die("--mode is hold or interpolate"); opt.interpolate = !strcmp(m, "interpolate"); }
     else if (!strcmp(a, "--mcp4728")) { has_mcp = 1; if (v && v[0] != '-') parse_mcp(TAKE); }
     else if (!strcmp(a, "--gp8413")) parse_gp(v && v[0] != '-' ? TAKE : "");
+    else if (!strcmp(a, "--fallback")) parse_fb_to(TAKE, &fb_all.kind, &fb_all.value, "--fallback");
+    else if (!strcmp(a, "--fallback-ch")) parse_fb_ch(TAKE);
+    else if (!strcmp(a, "--stale")) stale_ms = atof(TAKE);
+    else if (!strcmp(a, "--forget")) forget_ms = atof(TAKE);
     else if (!strcmp(a, "--i2c-dry")) opt.dry = 1;
     else if (!strcmp(a, "--i2c-log")) opt.log = TAKE;
     else if (!strcmp(a, "--seconds")) opt.seconds = atof(TAKE);
@@ -168,6 +225,15 @@ static void parse_args(int argc, char **argv) {
   if (opt.port < 1 || opt.port > 65535) die("--port is 1 to 65535");
   if (opt.rate < 1 || opt.rate > 20000) die("--rate is 1 to 20000 updates a second");
   if (!(opt.delay_ms >= 0 && opt.delay_ms <= 10000)) die("--delay is 0 to 10000 ms");
+  if (!(stale_ms >= 10 && stale_ms <= 3600e3)) die("--stale is 10 to 3600000 ms");
+  if (!(forget_ms > stale_ms && forget_ms <= 86400e3)) die("--forget is over --stale and at most 86400000 ms");
+  for (i = 0; i < nfb; i++) {
+#ifdef VGRX_SABOTAGE_FB_AFTER
+    fb_has_after[i] = 0; /* @<ms> ignored: the fallback timeout test must catch it */
+#endif
+    if (!fb_has_after[i]) fbs[i].after = stale_ms * 1000;
+    if (fbs[i].after >= forget_ms * 1000) die("--fallback-ch: @<ms> must be under --forget, which drops the stream");
+  }
 }
 
 /* ---- time ---- */
@@ -428,6 +494,46 @@ static tr_stream *stream_for(int has_stream, unsigned stream) {
 }
 static tr_stream *dac_stream(void) { return ngp ? stream_for(gp[0].has_stream, gp[0].stream) : stream_for(opt.has_stream, opt.stream); }
 
+/* What an output last mapped with, so the exit write needs no stream (a forgotten one is gone). */
+typedef struct { int ok, src, has_rest, clamp; double lo, hi, rest, clo, chi; } out_map;
+static out_map mcp_map[DACS], gp_map[GPS][2];
+static void remember(out_map *m, const tr_stream *t, int src, int n, double lo, double hi) {
+  m->ok = 1; m->src = src; m->lo = lo; m->hi = hi;
+  m->has_rest = src < n && t->has_rest[src]; m->rest = m->has_rest ? t->rest[src] : 0;
+  m->clamp = src < n && t->map_clamp[src]; m->clo = t->map_lo[src]; m->chi = t->map_hi[src];
+}
+/* The value an output goes to on exit, in the channel's unit; 0 for hold (keep the code). Clamped, not slewed: one write. */
+static int exit_value(const out_map *m, double *x) {
+  int kind;
+  fb_of(m->src, &kind, x);
+  if (kind == TR_FB_HOLD || (kind == TR_FB_REST && !m->has_rest)) return 0;
+  if (kind == TR_FB_REST) *x = m->rest;
+  if (m->clamp) *x = *x < m->clo ? m->clo : *x > m->chi ? m->chi : *x;
+  return 1;
+}
+static int fb_any(void) {
+  int i;
+  if (fb_all.kind != TR_FB_HOLD) return 1;
+  for (i = 0; i < nfb; i++) if (fbs[i].kind != TR_FB_HOLD) return 1;
+  return 0;
+}
+
+/* The range once, then one data write (or two, write=each). */
+static int gp_write(gp_board *b, const uint16_t *codes, double now) {
+  uint8_t buf[5];
+  int c, ok = 1;
+  if (!b->range_ok) {
+    buf[0] = 0x01; buf[1] = b->range == 10 ? 0x11 : 0x00;
+    if (!i2c_write_to(b->fd, b->addr, 1, buf, 2, now)) { dac.errors++; return 0; }
+    b->range_ok = 1; dac.ranges++;
+  }
+  if (b->nch == 2 && !b->each) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(0x02, codes, 2, buf), now);
+  else for (c = 0; c < b->nch && ok; c++) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(c ? 0x04 : 0x02, &codes[c], 1, buf), now);
+  if (ok) { memcpy(b->sent, codes, sizeof b->sent); b->sent_valid = 1; dac.writes++; }
+  else { dac.errors++; b->range_ok = 0; } /* a board that went away may come back at its power-on range */
+  return ok;
+}
+
 /* Each board: its codes from its stream, then, when any changed, the range once and one data write (or two). */
 static void tick_gp(double now) {
   tr_stream *seen[GPS];
@@ -438,8 +544,7 @@ static void tick_gp(double now) {
     tr_stream *t = stream_for(b->has_stream, b->stream);
     stats *su;
     uint16_t codes[2] = { 0, 0 };
-    uint8_t buf[5];
-    int changed = !b->sent_valid, ok = 1;
+    int changed = !b->sent_valid;
     if (!t) continue;
     for (k = 0; k < ns && seen[k] != t; k++) {}
     if (k == ns) { seen[ns] = t; tr_read(t->id, now, vals[ns], &nv[ns]); ns++; } /* one read per stream a tick */
@@ -454,32 +559,24 @@ static void tick_gp(double now) {
       } else if (su && src < nv[k] && su->unit_v[src]) { lo = 0; hi = b->range; } /* volts as they are */
       else { lo = src < nv[k] && t->has_range[src] ? t->min[src] : -1; hi = src < nv[k] && t->has_range[src] ? t->max[src] : 1; }
       codes[c] = (uint16_t)gp_code(src < nv[k] ? vals[k][src] : lo, lo, hi);
+      remember(&gp_map[i][c], t, src, nv[k], lo, hi);
       if (codes[c] != b->sent[c]) changed = 1;
     }
 #ifdef VGRX_SABOTAGE_GP_SWAP
     if (b->nch == 2) { uint16_t x = codes[0]; codes[0] = codes[1]; codes[1] = x; } /* the known-values test must catch it */
 #endif
     memcpy(b->want, codes, sizeof codes);
-    if (!changed) continue;
-    if (!b->range_ok) {
-      buf[0] = 0x01; buf[1] = b->range == 10 ? 0x11 : 0x00;
-      if (!i2c_write_to(b->fd, b->addr, 1, buf, 2, now)) { dac.errors++; continue; }
-      b->range_ok = 1; dac.ranges++;
-    }
-    if (b->nch == 2 && !b->each) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(0x02, codes, 2, buf), now);
-    else for (c = 0; c < b->nch && ok; c++) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(c ? 0x04 : 0x02, &codes[c], 1, buf), now);
-    if (ok) { memcpy(b->sent, codes, sizeof codes); b->sent_valid = 1; dac.writes++; }
-    else { dac.errors++; b->range_ok = 0; } /* a board that went away may come back at its power-on range */
+    if (changed) gp_write(b, codes, now);
   }
 }
 
+static int mcp_write(const uint16_t *codes, double now);
 static void tick(double now) {
   double v[TR_CH];
   tr_out due[TR_OUT];
   int n = 0;
   unsigned i, c, changed;
   uint16_t codes[DACS] = { 0, 0, 0, 0 };
-  uint8_t b[3 * DACS];
   tr_stream *t;
   dac.ticks++;
   for (i = 0; i < TR_STREAMS; i++) /* events drain, so their buffers never fill; gates have no pin on this receiver */
@@ -493,18 +590,49 @@ static void tick(double now) {
     double lo = opt.has_min ? opt.min : src < n && t->has_range[src] ? t->min[src] : -1;
     double hi = opt.has_max ? opt.max : src < n && t->has_range[src] ? t->max[src] : 1;
     codes[c] = (uint16_t)dac_code(src < n ? v[src] : lo, lo, hi);
+    remember(&mcp_map[c], t, src, n, lo, hi);
     if (codes[c] != sent[c]) changed = 1;
   }
   memcpy(want, codes, sizeof codes);
-  if (!changed) return;
+  if (changed) mcp_write(codes, now);
+}
+
+/* On exit: each output written in this run goes to its fallback once (a hold output keeps its code). */
+static int exit_fallbacks(double now) {
+  int i, c, n = 0;
+  double x;
+  if (!fb_any()) return 0;
+  if (!ngp && sent_valid) {
+    uint16_t codes[DACS];
+    memcpy(codes, sent, sizeof codes);
+    for (c = 0; c < opt.nch; c++) if (mcp_map[c].ok && exit_value(&mcp_map[c], &x)) codes[c] = (uint16_t)dac_code(x, mcp_map[c].lo, mcp_map[c].hi);
+    memcpy(want, codes, sizeof codes);
+    n += mcp_write(codes, now);
+  }
+  for (i = 0; i < ngp; i++) {
+    gp_board *b = &gp[i];
+    uint16_t codes[2];
+    if (!b->sent_valid) continue;
+    memcpy(codes, b->sent, sizeof codes);
+    for (c = 0; c < b->nch; c++) if (gp_map[i][c].ok && exit_value(&gp_map[i][c], &x)) codes[c] = (uint16_t)gp_code(x, gp_map[i][c].lo, gp_map[i][c].hi);
+    memcpy(b->want, codes, sizeof codes);
+    n += gp_write(b, codes, now);
+  }
+  return n;
+}
+
+static int mcp_write(const uint16_t *codes, double now) {
+  uint8_t b[3 * DACS];
+  unsigned c;
   /* Multi-Write (DS22187E 5.6.2): 0b01000 DAC1 DAC0 UDAC, VREF PD1 PD0 GX D11..D8, D7..D0; UDAC 0 needs no LDAC. */
   for (c = 0; c < (unsigned)opt.nch; c++) {
     b[3 * c] = (uint8_t)(0x40 | (c << 1));
     b[3 * c + 1] = (uint8_t)((opt.vref << 7) | (opt.gain << 4) | (codes[c] >> 8));
     b[3 * c + 2] = (uint8_t)(codes[c] & 0xff);
   }
-  if (i2c_write(b, 3 * (size_t)opt.nch, now)) { memcpy(sent, codes, sizeof codes); sent_valid = 1; dac.writes++; }
-  else dac.errors++; /* sent stays stale, so the next update tries again */
+  if (i2c_write(b, 3 * (size_t)opt.nch, now)) { memcpy(sent, codes, sizeof sent); sent_valid = 1; dac.writes++; return 1; }
+  dac.errors++; /* sent stays stale, so the next update tries again */
+  return 0;
 }
 
 /* ---- network ---- */
@@ -566,6 +694,40 @@ static void totals(int64_t *lost, uint64_t *late, unsigned *nstreams) {
   for (i = 0; i < TR_STREAMS; i++) if (st[i].used && st[i].frames) { *lost += st_lost(&st[i]); *late += st[i].late; ++*nstreams; }
 }
 
+/* For the status line: each stale samples stream and what each of its channels falls back to now. */
+static char stale_buf[TR_STREAMS * (48 + TR_CH * 40)];
+static void app(size_t *at, const char *fmt, ...) { /* appends, and stops at the end of stale_buf */
+  va_list ap;
+  int n;
+  if (*at >= sizeof stale_buf - 1) return;
+  va_start(ap, fmt);
+  n = vsnprintf(stale_buf + *at, sizeof stale_buf - *at, fmt, ap);
+  va_end(ap);
+  if (n > 0) *at = *at + (size_t)n < sizeof stale_buf ? *at + (size_t)n : sizeof stale_buf - 1;
+}
+static void stale_line(double now) {
+  size_t at = 0;
+  unsigned i, c;
+  stale_buf[0] = 0;
+  for (i = 0; i < TR_STREAMS; i++) {
+    tr_stream *t = &rx.s[i];
+    double silent = now - t->last;
+    if (!t->used || !t->play_live || !t->has_last || silent < rx.cfg->stale) continue;
+    app(&at, ", stream %u stale %.1f s:", t->id, silent / 1e6);
+    for (c = 0; c < t->n && c < TR_CH; c++) {
+      int kind, k;
+      double value, after = rx.cfg->stale;
+      fb_of((int)c, &kind, &value);
+      for (k = 0; k < nfb; k++) if (fbs[k].ch == (int)c) after = fbs[k].after;
+      if (silent < after) app(&at, " ch%u waits %.1f s", c, (after - silent) / 1e6);
+      else if (kind == TR_FB_VALUE) app(&at, " ch%u to %g", c, value);
+      else if (kind == TR_FB_REST && t->has_rest[c]) app(&at, " ch%u rest %g", c, t->rest[c]);
+      else app(&at, kind == TR_FB_REST ? " ch%u hold (no rest)" : " ch%u hold", c);
+      if (c + 1 < t->n && c + 1 < TR_CH) app(&at, ",");
+    }
+  }
+}
+
 int main(int argc, char **argv) {
   static tr_config cfg;
   struct sockaddr_in a;
@@ -578,8 +740,8 @@ int main(int argc, char **argv) {
   memset(&cfg, 0, sizeof cfg); /* createReceiver's defaults in src/receiver.mjs, with this build's buffer sizes */
   cfg.delay = opt.delay_ms * 1000; cfg.event_late = opt.event_late_ms * 1000; cfg.interpolate = opt.interpolate;
   cfg.max_pending = 64; cfg.cap = TR_SLOTS; cfg.event_cap = TR_EVSLOTS; cfg.close_on_loss = 1;
-  cfg.stale = 3e6; cfg.forget = 60e6; cfg.restart_back = 1e6; cfg.offset_slew = 1000; cfg.offset_step = 1e5;
-  cfg.fallback_kind = TR_FB_HOLD;
+  cfg.stale = stale_ms * 1000; cfg.forget = forget_ms * 1000; cfg.restart_back = 1e6; cfg.offset_slew = 1000; cfg.offset_step = 1e5;
+  cfg.fallback_kind = fb_all.kind; cfg.fallback_value = fb_all.value; cfg.nfallbacks = (size_t)nfb; cfg.fallbacks = fbs;
   tr_reset(&cfg);
 
   if (opt.log && !(i2c_log = fopen(opt.log, "a"))) { perror("vgrx: --i2c-log"); return 2; }
@@ -654,12 +816,13 @@ int main(int argc, char **argv) {
         if (!ngp) snprintf(cs, sizeof cs, "%u %u %u %u", want[0], want[1], want[2], want[3]);
         else for (i = 0, cs[0] = 0; i < ngp; i++)
           at += (size_t)snprintf(cs + at, sizeof cs - at, gp[i].nch > 1 ? "%s%02x:%u,%u" : "%s%02x:%u", i ? " " : "", gp[i].addr, gp[i].want[0], gp[i].want[1]);
+        stale_line(now);
         printf("vgrx %.0f s: %u streams, %llu frames/s, lost %lld, late %llu, writes %llu/s, i2c errors %llu/s (%llu total%s%s), "
-               "rejected %llu, events %llu, codes %s\n",
+               "rejected %llu, events %llu, codes %s%s\n",
                (now - start) / 1e6, ns, (unsigned long long)(net.frames - f0), (long long)lost, (unsigned long long)late,
                (unsigned long long)(dac.writes - w0), (unsigned long long)(dac.errors - e0), (unsigned long long)dac.errors,
                dac.last_errno ? ", " : "", dac.last_errno ? strerror(dac.last_errno) : "", (unsigned long long)net.rejected,
-               (unsigned long long)dac.events, cs);
+               (unsigned long long)dac.events, cs, stale_buf);
         fflush(stdout);
       }
       w0 = dac.writes; e0 = dac.errors; f0 = net.frames;
@@ -669,16 +832,22 @@ int main(int argc, char **argv) {
   }
   {
     int64_t lost; uint64_t late; unsigned ns;
-    int held[4] = { 0, 0, 0, 0 };
+    int held[4] = { 0, 0, 0, 0 }, exits = exit_fallbacks(now_us());
     tr_stream *t = dac_stream();
+    if (exits && !opt.quiet) {
+      printf("vgrx exit: fallback written, codes");
+      if (!ngp) printf(" %u %u %u %u", want[0], want[1], want[2], want[3]);
+      for (i = 0; i < ngp; i++) printf(gp[i].nch > 1 ? " %02x:%u,%u" : " %02x:%u", gp[i].addr, gp[i].want[0], gp[i].want[1]);
+      putchar('\n');
+    }
     if (t) tr_probe(t->id, held);
     totals(&lost, &late, &ns);
     printf("vgrx done seconds=%.1f streams=%u frames=%llu rejected=%llu pings=%llu clocks=%llu lost=%lld late=%llu "
-           "writes=%llu i2cerr=%llu events=%llu ticks=%llu overruns=%llu held=%d",
+           "writes=%llu i2cerr=%llu events=%llu ticks=%llu overruns=%llu held=%d exitwrites=%d",
            (now_us() - start) / 1e6, ns, (unsigned long long)net.frames, (unsigned long long)net.rejected,
            (unsigned long long)net.pings, (unsigned long long)net.clocks, (long long)lost, (unsigned long long)late,
            (unsigned long long)dac.writes, (unsigned long long)dac.errors, (unsigned long long)dac.events,
-           (unsigned long long)dac.ticks, (unsigned long long)dac.overruns, held[2]);
+           (unsigned long long)dac.ticks, (unsigned long long)dac.overruns, held[2], exits);
     if (ngp) printf(" ranges=%llu", (unsigned long long)dac.ranges);
     putchar('\n');
   }

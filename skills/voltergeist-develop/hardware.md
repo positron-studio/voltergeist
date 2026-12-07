@@ -76,7 +76,8 @@ cd firmware/linux && make
 - One Multi-Write per update through the `I2C_RDWR` ioctl on `/dev/i2c-N`, at most `--rate` a second (default 1000),
   only when a code changed. A failed write is retried on the next update.
 - Codes as `dacCode` in `src/mcp4728.mjs`. Events are drained and counted; the Pi has no gate pins here.
-- A status line once a second: lost, late, writes a second, I2C errors.
+- A status line once a second: lost, late, writes a second, I2C errors, and a stale stream with its fallbacks.
+- Per channel fallbacks when the sender stops, and once on exit: "Fallbacks in vgrx" below.
 - `--i2c-dry` opens no device; `--i2c-log` writes each Multi-Write as hex, for the test.
 - Everything is static; nothing is allocated after start.
 
@@ -185,6 +186,59 @@ with nothing at either address (`i2cdetect -y 1` showed only the OLED at 0x3c):
 Not tested: a board answering, the 0 to 10 V range taking effect, and `write=pair` with two different codes. Check
 those first with a meter when the boards arrive. Two boards at 1,000 updates a second come close to the bus time at
 100 kHz. The Pi here runs at 400 kHz.
+
+## Fallbacks in vgrx
+
+Added 2026-12-07 (PROTOCOL.md 6.3). Before, vgrx was built with fallback hold, and every output held for ever.
+
+The flags, as `createReceiver` in `src/receiver.mjs`:
+
+- `--fallback hold|rest|<value>`: every source channel. Default hold.
+- `--fallback-ch <ch>=hold|rest|<value>[@<ms>]`: one source channel by index, 0 to 7, once per channel. `@<ms>`
+  defaults to `--stale` and must be under `--forget`.
+- `--stale <ms>`: default 3000.
+- `--forget <ms>`: default 60000, must be over `--stale`.
+
+Behaviour:
+
+- A value is in the channel's unit: volts for unit V on a GP8413, else mapped from the map's min and max.
+- `rest` is the map's `rest`. A channel whose map has none holds.
+- The fallback goes through `tr_read` in `c/trace-rx.h` (`tr_config`: `fallback_kind`, `fallbacks`). So it takes the
+  same clamp, slew and code mapping as a live sample. `c/trace-rx.h` was not changed.
+- After `--forget` the stream is dropped and nothing writes. The DAC keeps the fallback code.
+- On exit (SIGINT, SIGTERM or `--seconds`), each DAC written in this run gets its fallback codes in one write,
+  clamped but not slewed. A hold channel keeps its code.
+- With every fallback hold, nothing is written on exit and each output keeps its last code.
+- A DAC never written in this run (no board answering) is not written on exit.
+- The status line gains `stream <id> stale <s> s:` and, per channel, `ch0 to 0.25`, `ch1 hold`, `ch2 rest 1.5`,
+  `ch3 hold (no rest)` or `ch4 waits 0.5 s`.
+- The `vgrx done` line gains `exitwrites=`.
+
+Tests (`test.mjs`, RUN 2026-12-07 in `vgr-build` plain and under ASan plus UBSan, and on the Pi plain and under UBSan):
+
+- fb value: `send.mjs --seconds 3` into the MCP4728, with `--stale 1000 --fallback rest --fallback-ch 0=0.25
+  --fallback-ch 1=hold --fallback-ch 2=0.75@500`. ch2 goes to 3071 about 482 ms after the last live write. ch0 goes
+  to 1024 about 982 ms after. ch1 holds, and ch3 holds because `send.mjs`'s map has no rest. SIGTERM writes the same
+  codes once more.
+- fb rest: two GP8413 boards, a map with rest 1.5 V, 0 V, 2.5 (an mV channel on -5 to 5) and one channel without.
+  With `--fallback rest --stale 600` the rest codes arrive about 580 ms after the last live write, then once more on
+  SIGINT.
+- fb hold: no fallback flags, `--stale 300 --forget 2000`. Nothing is written after the sender stops or at exit, and
+  the status line reads `stale ... ch0 hold`.
+
+Sabotage (`make sabotage-fb`), both caught:
+
+- `vgrx-sabotage-fb-after` (`@<ms>` ignored): ch2 moves at 982 ms with ch0, so 2 writes after the stop, not 3.
+- `vgrx-sabotage-fb-value` (value plus 0.1): codes 3481 and 1433 against 3071 and 1024.
+
+On the Pi 4 with nothing at 0x58 or 0x59 (`--fallback 0 --fallback-ch 1=hold`, `send.mjs` on loopback for 3 s, then
+SIGTERM):
+
+- The status line read `stale 1.4 s: ch0 to 0, ch1 hold, ch2 to 0, ch3 to 0`.
+- Every write NACKed, so no board was ever written and the exit wrote nothing (`exitwrites=0`).
+- Only 0x58 and 0x59 were written.
+
+Not tested: the exit write against a board that answers.
 
 ## Research
 
