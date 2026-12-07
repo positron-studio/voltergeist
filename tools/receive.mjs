@@ -154,6 +154,7 @@ function finish() {
       delayMs: percentiles(s.delays), wireMs: percentiles(s.wire) }));
     writeFileSync(o.json, JSON.stringify({ delayMs: o.delay, mode: o.mode, streams, rejected: bad, eventsFired: events.fired }, null, 1));
   }
+  midi?.release();
   sock.close(); oscSock?.close(); midiSink?.close();
 }
 process.on('SIGINT', finish); process.on('SIGTERM', finish);

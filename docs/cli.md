@@ -139,9 +139,24 @@ Run 2026-12-07 on a Pi 4 into a virtual ALSA port (`snd-virmidi`, `/dev/snd/midi
 - the gate as note 60 on and off, 2 a second
 - a swapped `--midi-map` is caught
 
-In 3 of 9 runs a ramp stepped back once, by 500 to 1,500 of 16,383. Not explained yet. Not run into a hardware device or a DAW.
+In 3 of 9 runs a ramp seemed to step back once, by 500 to 1,500 of 16,383. It was the check, not the output: at a wrap
+the receiver passes through one value in between, and when that value lands under 10 % the check read the next value as
+a step back. The check is fixed. Not run into a hardware device.
 
-macOS has no MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path
+Run 2026-12-07 into Ableton Live 11.3 Standard on an M1 Mac, Drift on one MIDI track listening to the IAC bus:
+`receive --midi-cmd "midisend IAC" --midi-format text` (positron's `rig/m1/midisend.c`), `send --gate` for 7.9 s, the
+sound read through a Core Audio tap of Live with silence before as the control:
+
+- with `--midi-rate 100`: 16 notes in, 16 played, 2 runs of 2
+- with no CC stream (`--midi-stream` the gate only): 16 in, 16 played, 3 runs of 3
+- with the default 500 a second cap (about 350 pairs a second on each of 3 moving channels, 2,100 CC messages a second):
+  16 in each time, but a note was left sounding in 5 of 6 runs, so a note off was lost between IAC and Live
+- with the track's monitoring off, 16 in and 0 played, so the sound check can fail
+- 14 bit CC into Live was not measured: a 14 bit mapping in the set needs Remote on for the IAC input in Live's
+  MIDI preferences, which was off
+
+So into Live over IAC, keep `--midi-rate` at 100 or lower. macOS has no MIDI device file, so on a Mac use `--midi-cmd` with
+a program that writes to CoreMIDI, or the browser receive page with Web MIDI
 ([JS](js.md#out-to-ableton-live-over-midi)).
 
 **Limits:** `--limit 0:0..5@20=0,cutoff:-1..1` acts on a channel, by index or name, before every output:

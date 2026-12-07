@@ -70,14 +70,14 @@ for (let i = 0; i < ccs.length; i++) {
 check(broken === 0, `every coarse CC 1 to 4 followed by its fine CC 33 to 36 (${broken} out of pair)`);
 const span = (a) => (a.length ? [Math.min(...a), Math.max(...a)] : [NaN, NaN]);
 // A ramp wraps from near the top to near 0. The receiver interpolates between consecutive samples (PROTOCOL.md 6; only
-// interp "hold" channels step), so a wrap may pass through one value in between. Any other step down is a fault.
+// interp "hold" channels step), so a wrap may pass through one value in between. That value can itself land under 10 %
+// (16340, 802, 49), and the drop after it is still the wrap. Any other step down is a fault.
 function steps(a) {
   const top = 16383 * 0.9, bottom = 16383 * 0.1, backs = [];
   let wraps = 0;
   for (let i = 1; i < a.length; i++) {
     if (a[i] >= a[i - 1]) continue;
-    if (a[i - 1] > top && a[i] < bottom) wraps++;
-    else if (a[i - 1] > top && a[i + 1] < bottom) { wraps++; i++; }
+    if (a[i - 1] > top && (a[i] < bottom || a[i + 1] < bottom)) { wraps++; if (a[i + 1] < a[i]) i++; }
     else backs.push(a[i - 1] - a[i]);
   }
   return { wraps, backs };

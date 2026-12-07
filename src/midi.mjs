@@ -90,6 +90,14 @@ export function midiOut({ outputs = [], send, rate = 500, events = { ch: 1, note
       slots.push(...list.map((o) => ({ o, next: null, sent: null, at: -Infinity })));
       return true;
     },
+    // Note off for every gate still held: on exit, so nothing keeps sounding (PROTOCOL.md 6.4).
+    release() {
+      const ch = (events.ch ?? 1) - 1, bytes = [];
+      for (const n of held.values()) bytes.push(...noteOff(ch, n));
+      held.clear();
+      out(bytes);
+      return bytes.length ? Uint8Array.from(bytes) : null;
+    },
     get messages() { return messages; },
   };
 }

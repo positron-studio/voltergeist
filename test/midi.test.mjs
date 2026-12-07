@@ -71,3 +71,12 @@ test('a sink an events stream made first still gets the samples outputs', () => 
   out.set([0.5, -0.5], () => ({ min: -1, max: 1 })); out.tick(0);
   assert.ok(s.log.some((b) => b[0] === 0xb0), 'a CC went out');
 });
+
+test('release turns off every gate still held, once', () => {
+  const s = sink(), out = midiOut({ outputs: [], send: s.send, events: { ch: 1, note: 60 } });
+  out.event({ kind: 1, value: 1, channel: 0 });
+  out.event({ kind: 1, value: 1, channel: 2 });
+  const off = out.release();
+  assert.deepEqual([...off], [0x80, 60, 0, 0x80, 62, 0]);
+  assert.equal(out.release(), null);
+});

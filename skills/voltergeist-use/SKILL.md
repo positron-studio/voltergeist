@@ -23,7 +23,7 @@ Commands below marked RUN were run on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9)
 | play frames out on a machine (Pi, laptop) | `node tools/receive.mjs --port 9100 --delay 40` |
 | out to OSC | `receive --osc 127.0.0.1:9000` (`/<stream>/<channel> ,f`, changes only unless `--osc-steady Hz`) |
 | out to MIDI on Linux | `receive --midi /dev/snd/midiC1D0`, or `--midi-cmd "<command>"` reading MIDI on stdin (any OS) |
-| out to MIDI on a Mac (Live) | the browser Receive page with Web MIDI and the IAC bus (`docs/js.md`, "Out to Ableton Live over MIDI") |
+| out to MIDI on a Mac (Live) | `receive --midi-cmd "midisend IAC" --midi-format text --midi-rate 100`, or the browser Receive page with Web MIDI and the IAC bus (`docs/js.md`, "Out to Ableton Live over MIDI") |
 | out to an MCP4728 DAC on a Pi | `receive --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3` (never wired: experimental) |
 | a browser page into one local UDP receiver, no internet | `node tools/bridge.mjs --to 127.0.0.1:9100`, open `http://127.0.0.1:8090/` (RUN: answers 302 to the page) |
 | UDP (VCV, send, a Pi) to or from a browser or across the internet | `node tools/relay.mjs --room <room> --port 9100 [--to host:port]` (RUN against a local room server) |
@@ -127,16 +127,20 @@ means nothing is sending to its `--port`. `udp out 0` with `from room` climbing 
 
 ## Not tested: say so when you rely on it
 
-- **Ableton Live**: the MIDI bytes are checked by `node web/check.mjs` with no MIDI port; never run into Live.
+- **Ableton Live**: `receive --midi-cmd` into Live 11 over IAC was run on 2026-12-07 (see below). The browser Receive
+  page's Web MIDI bytes are checked by `node web/check.mjs` with no MIDI port and were not run into Live.
 - **VCV Rack on Windows**: the plugin builds for it and has never been loaded in Rack there. Linux and macOS were run
   (macOS: Rack Free 2.6.6, Apple silicon, 2026-12-07).
 - **Rack through a relay end to end**: the relay was measured between UDP tools, not with Rack.
 - **OSC on macOS in Pd**: not run. Pure Data 0.53.1 and liblo `oscdump` 0.31 were run on Linux in a container
   (`node test/e2e/osc.mjs`), and Max 9.2.1 (`test/e2e/osc-receive.maxpat`) and TouchDesigner 2025.33500 on macOS,
   all on 2026-12-07. TouchDesigner delivers OSC once a frame (60 fps), so values arrive in batches 16.7 ms apart.
-- **MIDI out into a hardware device or a DAW**: never run. `receive --midi` into a virtual ALSA port on the Pi 4
+- **MIDI out into a hardware device**: never run. `receive --midi` into a virtual ALSA port on the Pi 4
   (`snd-virmidi`, read back with `aseqdump`) was run with `node test/e2e/midi.mjs` on 2026-12-07. CC pairs, rates and
-  the gate notes were right; 3 of 9 runs saw one ramp step back, not explained.
+  the gate notes were right. The ramp step back seen in 3 of 9 runs was the check misreading a wrap, fixed.
+- **MIDI out into Ableton Live** (Live 11.3, M1, IAC, 2026-12-07): the gate notes play, 16 of 16, with
+  `--midi-rate 100` or with no CC stream. At the default 500 a second, a note off was lost and a note stuck in 5 of 6
+  runs. 14 bit CC into a Live knob was not measured: it needs Remote on for the IAC input in Live's MIDI preferences.
 - **MCP4728 DAC, Pico firmware**: experimental; no DAC has been wired, no voltage measured.
 - A phone as the sender: not tried.
 
