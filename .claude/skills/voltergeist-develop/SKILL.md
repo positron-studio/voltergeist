@@ -1,6 +1,8 @@
 ---
 name: voltergeist-develop
 description: 'Load before changing anything in the voltergeist repository (src/, tools/, web/, c/, plugins/vcv/, firmware/, the website, any README or doc), before building or testing native code, before a site build, check or deploy, and before a commit or push.'
+metadata:
+  internal: true
 ---
 
 # Developing voltergeist
@@ -177,8 +179,8 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 | plans and research | `plans/`, `research/` (not on the site) |
 | outside reviews | `reviews/` |
 | status of every part | `README.md` table, and each page says its own status (hardware, VCV, the home integrations table) |
-| using it in a studio | `.claude/skills/voltergeist-use/SKILL.md` |
-| writing an implementation | `.claude/skills/voltergeist-implement/SKILL.md` |
+| using it in a studio | `skills/voltergeist-use/SKILL.md` |
+| writing an implementation | `skills/voltergeist-implement/SKILL.md` |
 
 ## Off the website on purpose
 

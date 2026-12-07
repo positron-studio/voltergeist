@@ -1,18 +1,20 @@
 <article class="doc">
 <h1>Skills for coding agents</h1>
-<p>Give a coding agent one of these prompts and it reads the right skill from the repository first. Pick the one that fits you, and replace the part in angle brackets.</p>
+<p>Give a coding agent one of these prompts. It installs the skills with <a href="https://github.com/vercel-labs/skills">skills</a>, which supports Claude Code, Codex, Cursor and many more, and reads the right one first. Pick the prompt that fits you, and replace the part in angle brackets.</p>
 
 <h2 id="gear">I want to connect gear I already have</h2>
-<pre><code>Clone https://github.com/positron-studio/voltergeist and read
-.claude/skills/voltergeist-use/SKILL.md first.
+<pre><code>Install the voltergeist skills with
+npx skills add positron-studio/voltergeist
+and read voltergeist-use first.
 I have &lt;your gear, for example VCV Rack on a laptop and a synth with CV inputs&gt;.
 I want &lt;what should control what&gt;.
 Tell me what to plug in and what to run, one step at a time,
 and say each command before you run it.</code></pre>
 
 <h2 id="hardware">I make hardware</h2>
-<pre><code>Clone https://github.com/positron-studio/voltergeist and read
-.claude/skills/voltergeist-implement/SKILL.md first.
+<pre><code>Install the voltergeist skills with
+npx skills add positron-studio/voltergeist
+and read voltergeist-implement first.
 I am building &lt;your device&gt; on &lt;your microcontroller&gt;.
 It should &lt;send its knobs or CV inputs / receive and output CV and gates&gt;.
 Use the C core in c/voltergeist.h.
@@ -21,8 +23,9 @@ when a receiver also passes the behavioural traces,
 and when breaking one rule on purpose makes a check fail.</code></pre>
 
 <h2 id="software">I write software</h2>
-<pre><code>Clone https://github.com/positron-studio/voltergeist and read
-.claude/skills/voltergeist-implement/SKILL.md first.
+<pre><code>Install the voltergeist skills with
+npx skills add positron-studio/voltergeist
+and read voltergeist-implement first.
 Add voltergeist &lt;sending / receiving&gt; to &lt;your program, and its language&gt;.
 It is done when its frames match the files in vectors/,
 when a receiver also passes the behavioural traces,
@@ -30,19 +33,19 @@ and when breaking one rule on purpose makes a check fail.</code></pre>
 
 <h2 id="develop">I want to change voltergeist itself</h2>
 <pre><code>Clone https://github.com/positron-studio/voltergeist and read
-.claude/skills/voltergeist-develop/SKILL.md first.
+skills/voltergeist-develop/SKILL.md first.
 Then: &lt;the change you want&gt;.
 Run npm test and the site check before you finish.</code></pre>
 
 <p class="note">An agent runs commands on your machine. Read what it proposes before you let it run, as you would a stranger's script.</p>
 
 <h2 id="skills">The three skills</h2>
-<p>Each is a Markdown file of commands, rules and known failures, checked against the code. Claude Code loads them by itself in a clone of the repository. Any other agent can be told to read the file.</p>
+<p>Each is a Markdown file of commands, rules and known failures, checked against the code. In a clone, Claude Code loads them by itself, and <code>AGENTS.md</code> points any other agent to them. The develop skill is for the repository, so <code>npx skills add</code> leaves it out.</p>
 <div class="table"><table>
 <thead><tr><th>skill</th><th>for</th></tr></thead>
 <tbody>
-<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-use/SKILL.md">voltergeist-use</a></td><td>connecting gear: a laptop, a Raspberry Pi, VCV Rack, a browser or a MIDI host, and what to do when nothing arrives</td></tr>
-<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-implement/SKILL.md">voltergeist-implement</a></td><td>adding a sender or a receiver to hardware or software, in any language, and checking it against the test files</td></tr>
-<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-develop/SKILL.md">voltergeist-develop</a></td><td>changing the repository: builds, tests, the site and the writing rules</td></tr>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/skills/voltergeist-use/SKILL.md">voltergeist-use</a></td><td>connecting gear: a laptop, a Raspberry Pi, VCV Rack, a browser or a MIDI host, and what to do when nothing arrives</td></tr>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/skills/voltergeist-implement/SKILL.md">voltergeist-implement</a></td><td>adding a sender or a receiver to hardware or software, in any language, and checking it against the test files</td></tr>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/skills/voltergeist-develop/SKILL.md">voltergeist-develop</a></td><td>changing the repository: builds, tests, the site and the writing rules</td></tr>
 </tbody></table></div>
 </article>

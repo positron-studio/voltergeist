@@ -1,5 +1,5 @@
 # Publishes voltergeist to npm when a tag v* is pushed, with provenance, through npm's trusted publishing (no token
-# stored). The pack check installs the tarball and uses it as a stranger would before anything is published.
+# stored). The release check installs the tarball and uses it as a stranger would before anything is published.
 name: publish
 on:
   push:
@@ -20,5 +20,5 @@ jobs:
       - name: the tag matches package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm test
-      - run: node scripts/pack-check.mjs
+      # npm runs scripts/release-check.mjs first (prepublishOnly): pack, install, run, import, browser-safe.
       - run: npm publish --provenance --access public

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const dir = new URL('../.claude/skills/', import.meta.url);
+const dir = new URL('../skills/', import.meta.url);
 for (const name of readdirSync(dir)) {
   test(`${name}: front matter has a name and a quoted description`, () => {
     const fm = readFileSync(new URL(`${name}/SKILL.md`, dir), 'utf8').split('---')[1];

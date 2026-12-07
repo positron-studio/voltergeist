@@ -1,5 +1,5 @@
 // The check before a publish: pack, install the tarball in an empty folder, and use it as a stranger would.
-// node scripts/pack-check.mjs. Exits 1 on the first failure. Leaves nothing behind.
+// node scripts/release-check.mjs, and npm runs it before every publish (prepublishOnly). Exits 1 on the first failure. Leaves nothing behind.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,8 @@ try {
   for (const want of ['src/index.mjs', 'src/midi.mjs', 'tools/cli.mjs', 'c/voltergeist.h', 'PROTOCOL.md', 'LICENSE', 'CHANGELOG.md', 'vectors/valid.json'])
     if (!files.includes(want)) fail(`${want} is not in the package`);
   for (const f of files) if (/^(test|site|site-src|plans|reviews|research|notebook|firmware|plugins|\.claude)\//.test(f) || f === 'src/wasm.mjs') fail(`${f} should not be in the package`);
+  for (const s of ['use', 'implement']) if (!files.includes(`skills/voltergeist-${s}/SKILL.md`)) fail(`the ${s} skill is not in the package`);
+  if (files.some((f) => f.startsWith('skills/voltergeist-develop/'))) fail('the develop skill is for the repository, not the package');
   ok(`packed ${files.length} files, ${(info.size / 1024).toFixed(0)} KB`);
 
   // 2. Install the tarball into an empty project.
@@ -77,4 +79,4 @@ try {
   fail(e.stderr?.toString().slice(0, 400) || e.message);
 }
 cleanup();
-console.log('pack check passed');
+console.log('release check passed');

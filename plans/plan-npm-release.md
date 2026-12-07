@@ -36,7 +36,7 @@ Written 2026-12-07. Asked: *"plan npm release"*. Nothing is published yet. Every
 
 - **package.json:** description, keywords, homepage, bugs; exports `.`, `./midi`, `./mcp4728`; `src/wasm.mjs` left out of `files`; CHANGELOG.md in.
 - **CHANGELOG.md** with 0.1.0.
-- **`scripts/pack-check.mjs`** (`npm run pack-check`): the check below, run on this Mac: 39 files, 109 KB; installed from the tarball; `--help` lists the tools; send into receive 5,003 received, 0 lost; 91 exports, `voltergeist/midi` and `voltergeist/mcp4728` load; 13 modules from `src/index.mjs` with no `node:` or package import. The browser check is an import walk, not a bundler (a native bundler may not run on every machine), and it is pointed once at `src/midi.mjs` to prove it can fail.
+- **`scripts/release-check.mjs`** (`npm run release-check`, and npm runs it before every publish): the check below, run on this Mac: 39 files, 109 KB; installed from the tarball; `--help` lists the tools; send into receive 5,003 received, 0 lost; 91 exports, `voltergeist/midi` and `voltergeist/mcp4728` load; 13 modules from `src/index.mjs` with no `node:` or package import. The browser check is an import walk, not a bundler (a native bundler may not run on every machine), and it is pointed once at `src/midi.mjs` to prove it can fail.
 - **`.github/workflows/publish.yml`**: on a tag `v*`, the tag must match the version, then `npm test`, the pack check, `npm publish --provenance --access public`.
 - **LICENSE and the site footer:** "Copyright (c) 2026 voltergeist authors".
 

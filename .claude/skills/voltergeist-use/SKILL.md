@@ -3,10 +3,11 @@ name: voltergeist-use
 description: 'Load before connecting gear with voltergeist (laptop, Raspberry Pi, VCV Rack, a browser, a MIDI host such as Ableton Live): picking the tool or page for a job, running send, receive, measure, bridge or relay, choosing a relay room, reading the output lines, or debugging "nothing arrives".'
 ---
 
-# Using voltergeist in a studio
+# Connecting gear with voltergeist
 
-Everything runs from a clone with Node 22 or newer; nothing is on npm. `node tools/cli.mjs <tool>` is the same as
-`node tools/<tool>.mjs`. **`--help` on any tool is the one reference for flags and defaults**; an unknown flag prints
+Node 22 or newer. In a clone, run a tool as `node tools/cli.mjs <tool>` (the same as `node tools/<tool>.mjs`). In a
+project with the voltergeist package installed, it is `npx voltergeist <tool>`, and the paths below are under
+`node_modules/voltergeist/`. **`--help` on any tool is the one reference for flags and defaults**; an unknown flag prints
 `unknown flag --x, ignored`. Default UDP port everywhere is **9100**. Stop every tool you start (Ctrl+C, or
 `--seconds N`).
 

@@ -5,6 +5,10 @@ description: 'Load before writing a voltergeist sender or receiver in another la
 
 # Implementing the protocol
 
+Where the files are: in a clone, at the paths below. In an installed package, `PROTOCOL.md`, `c/voltergeist.h` and
+`vectors/` are under `node_modules/voltergeist/`. The minimal sender and receiver, `c/example.c` and the trace runners
+are in the repository only: https://github.com/positron-studio/voltergeist.
+
 `PROTOCOL.md` is normative and the only source of truth; the JS in `src/` is the reference implementation and
 `c/voltergeist.h` the second one. Read the protocol section for the task, not a library. When the two disagree with the
 protocol, the protocol wins and the disagreement is a bug to report.
@@ -114,7 +118,7 @@ A harness that cannot fail proves nothing. Break one rule on purpose and see the
   `clock-step-backwards`; equal-clock events fired newest first fail `equal-timestamps-events`.
 - C: `-DTR_SABOTAGE` fails `sequence-wrap-reordered-first`; `-DTR_SABOTAGE_LOSS` fails `lost-note-off`,
   `lost-gap-next-event` and `gate-closed-on-silence` (both RUN 2026-12-07, exit 1). Detail:
-  `.claude/skills/voltergeist-develop/c-tests.md`.
+  `skills/voltergeist-develop/c-tests.md`.
 - For yours: switch off one behaviour (closing state on loss, the stale timeout, the offset slew) behind a flag, run
   the traces, and record which ones failed. Report the pass count **and** the sabotage result together.
 

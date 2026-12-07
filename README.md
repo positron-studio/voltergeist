@@ -10,7 +10,7 @@ hardware are in the repository as experiments. Draft v1, MIT licensed, not produ
 
 Website: https://voltergeist.positron.studio/
 
-Coding agents: load the skills in `.claude/skills/` first. Prompts to start from: https://voltergeist.positron.studio/skills/.
+Coding agents: the skills are in `skills/` (and `.claude/skills/` for Claude Code). Install them into any agent with `npx skills add positron-studio/voltergeist`. Prompts: https://voltergeist.positron.studio/skills/.
 
 ## Quickstart: two terminals, one machine
 
@@ -64,6 +64,6 @@ Measurements, studio notes and research: [notebook/README.md](notebook/README.md
 | `firmware/pico/`, `hardware/` | experimental: the Pico 2 W receiver and DAC wiring |
 | `docs/` | CLI, JS, the minimal sender and receiver |
 | `notebook/` | measurements, studio setup, research |
-| `.claude/skills/` | how agents use, implement and develop voltergeist, with the test and build detail |
+| `skills/` | how agents use, implement and develop voltergeist, with the test and build detail (`.claude/skills/` links here) |
 
 The website is built from these files: `node build.mjs && node site-src/check.mjs`. Licence: MIT, see `LICENSE`.

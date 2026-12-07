@@ -6,5 +6,5 @@ out on its own clock and writes four channels to an MCP4728 DAC, with four gate 
 website.
 
 Build it in a container, never on the host: `sh firmware/pico/build.sh`. What the firmware does, the files, the page,
-flashing, wiring, the tests and the measurements: `.claude/skills/voltergeist-develop/pico.md`, and the step by step
-recipe in `.claude/skills/voltergeist-develop/pico-recipe.md`.
+flashing, wiring, the tests and the measurements: `skills/voltergeist-develop/pico.md`, and the step by step
+recipe in `skills/voltergeist-develop/pico-recipe.md`.
