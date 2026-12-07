@@ -14,16 +14,23 @@ export function draw({ wave, jitter: j, delay: d }) {
   for (let t = 0; t <= 800; t += 100) h += `<path class="grid-line" d="M${X(t)} 24V315"/><text x="${X(t)}" y="335" text-anchor="middle" class="muted">${t} ms</text>`;
   for (const [y, label] of ROWS) h += `<text x="14" y="${y + 4}">${label}</text>`;
   const packets = SHARE.map((s, i) => ({ start: i * 50, send: i * 50 + 45, arrival: i * 50 + 55 + j * s }));
+  // Received blocks that would overlap stack into up to three lanes, so every packet number stays readable.
+  const laneEnd = [-Infinity, -Infinity, -Infinity], laneY = [196, 218, 240], lane = [];
+  for (const k of packets.map((p, i) => i).sort((a, b) => packets[a].arrival - packets[b].arrival)) {
+    const x = X(packets[k].arrival), free = laneEnd.findIndex((e) => e + 2 <= x);
+    lane[k] = free >= 0 ? free : laneEnd.indexOf(Math.min(...laneEnd));
+    laneEnd[lane[k]] = x + 25;
+  }
   let late = 0, top = '';
   packets.forEach((p, i) => {
-    const deadline = p.start + d, isLate = p.arrival > deadline;
+    const deadline = p.start + d, isLate = p.arrival > deadline, ry = laneY[lane[i]];
     if (isLate) {
       late++;
-      top += `<path class="lateness" d="M${X(deadline)} 200H${X(p.arrival)}"/><path class="deadline" d="M${X(deadline)} 184V216"/>`;
+      top += `<path class="lateness" d="M${X(deadline)} ${ry}H${X(p.arrival)}"/><path class="deadline" d="M${X(deadline)} ${ry - 11}V${ry + 11}"/>`;
     }
-    for (const [t, y, cls] of [[p.send, 130, ''], [p.arrival, 200, isLate ? ' late' : ' ok']]) {
-      const b = `<rect class="pkt${cls}" x="${X(t)}" y="${y - 12}" width="25" height="24" rx="2"/><text class="pkt-n${cls}" x="${X(t) + 12.5}" y="${y + 4}">${i + 1}</text>`;
-      if (isLate && y === 200) top += b; else h += b;
+    for (const [t, y, cls, hh] of [[p.send, 130, '', 24], [p.arrival, ry, isLate ? ' late' : ' ok', 20]]) {
+      const b = `<rect class="pkt${cls}" x="${X(t)}" y="${y - hh / 2}" width="25" height="${hh}" rx="2"/><text class="pkt-n${cls}" x="${X(t) + 12.5}" y="${y + 4}">${i + 1}</text>`;
+      if (isLate && y === ry) top += b; else h += b;
     }
   });
   h += top; // late packets and their deadlines on top of the ones that arrived in time

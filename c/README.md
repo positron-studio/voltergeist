@@ -23,8 +23,22 @@ In exactly one `.c` (or `.cpp`) file:
 Everywhere else, `#include "voltergeist.h"` for the declarations. Define `VG_API` as `static` before the include to
 keep every function private to one file.
 
-`example.c` is the smallest whole program: it encodes one SAMPLES frame of 2 samples on 2 channels into a stack buffer,
-decodes it and prints `encoded 40 bytes` and the values (`make example`).
+[`example.c`](example.c) is the smallest whole program: it encodes one SAMPLES frame of 2 samples on 2 channels into a
+stack buffer, then decodes it (`make example`).
+
+<!-- example.c -->
+
+Built with `-std=c99 -Wall -Wextra -Wpedantic -Werror` in an Alpine container (gcc 13.2) and run:
+
+```text
+encoded 40 bytes
+stream 7, clock 1000000 us, 2 samples of 2 channels
+seq 100: 0.5 -1
+seq 101: 0.25 1
+```
+
+The core encodes and decodes frames and plays them out on time. Moving the bytes, the clock source, the DAC and
+electrical safety are the caller's.
 
 Three sizes can be set before the implementation include: `VG_CLOCK_KEEP` (pongs the clock estimator keeps, default
 120, as the reference), `VG_EVENT_SEEN` (event seqs remembered to drop repeats, default 256; the reference keeps 4096)

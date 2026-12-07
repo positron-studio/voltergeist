@@ -176,8 +176,14 @@ const protocolIntro = readFileSync(join(SRC, 'protocol.html'), 'utf8');
 
 for (const d of DOCS) {
   const r = resolver(d.src);
-  const md = markdown(read(d.src), r);
+  // The C page shows c/example.c as it is in the repository, so the page cannot drift from the file.
+  const src = d.path === 'c' ? read(d.src).replace('<!-- example.c -->', '```c\n' + read('c/example.c').replace(/^\/\*[^]*?\*\/\n/, '').trimEnd() + '\n```') : read(d.src);
+  const md = markdown(src, r);
   let extra = '';
+  if (d.path === 'js') {
+    extra = readFileSync(join(SRC, 'live.html'), 'utf8');
+    md.headings.push({ level: 2, id: 'live', html: 'Live loopback test' });
+  }
   if (d.path === 'protocol') {
     const what = { 'valid.json': 'frames that must decode to exactly the frame given', 'skip.json': 'frames of an unknown type that a reader skips', 'reject.json': 'frames a reader must refuse', 'traces.json': 'frame sequences and the output a receiver must produce' };
     const rows = DOWNLOADS.filter((v) => v.page === 'vectors').map((v) => { const n = v.to.split('/').pop(); let c = null; try { const j = JSON.parse(read(v.from)); c = Array.isArray(j) ? j.length : (j.vectors?.length ?? j.traces?.length ?? null); } catch {} return `<tr><td><a href="/${v.to}" download>${esc(n)}</a></td><td>${esc(what[n] ?? '')}</td><td class="num" style="text-align:right">${c ?? '-'}</td><td class="num" style="text-align:right">${kb(statSync(join(ROOT, v.from)).size)}</td></tr>`; }).join('');
@@ -202,10 +208,8 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
 {
   const { draw, DEFAULTS } = await import('./site-src/timing-model.mjs');
   const timing = draw(DEFAULTS);
-  // The C example on the home page is c/example.c as it is in the repository, so the page cannot drift from the file.
-  const example = highlight('c', read('c/example.c').replace(/^\/\*[^]*?\*\/\n/, '').trimEnd());
-  const home = readFileSync(join(SRC, 'home.html'), 'utf8').replace('{{live}}', readFileSync(join(SRC, 'live.html'), 'utf8'))
-    .replace('{{c-example}}', example).replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
+  const home = readFileSync(join(SRC, 'home.html'), 'utf8')
+    .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
   const status = readFileSync(join(SRC, 'status.html'), 'utf8');
   page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
