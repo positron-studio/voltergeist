@@ -1,6 +1,6 @@
 ---
 name: voltergeist-develop
-description: Load before changing anything in the voltergeist repository (src/, tools/, web/, c/, plugins/vcv/, firmware/, the website, any README or doc), before building or testing native code, before a site build, check or deploy, and before a commit or push.
+description: 'Load before changing anything in the voltergeist repository (src/, tools/, web/, c/, plugins/vcv/, firmware/, the website, any README or doc), before building or testing native code, before a site build, check or deploy, and before a commit or push.'
 ---
 
 # Developing voltergeist

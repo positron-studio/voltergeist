@@ -1,6 +1,6 @@
 ---
 name: voltergeist-implement
-description: Load before writing a voltergeist sender or receiver in another language or on a board (Python, Rust, C++, a microcontroller, a plugin host), before checking an implementation against the vectors and the 38 behavioural traces, or before claiming one conforms.
+description: 'Load before writing a voltergeist sender or receiver in another language or on a board (Python, Rust, C++, a microcontroller, a plugin host), before checking an implementation against the vectors and the 38 behavioural traces, or before claiming one conforms.'
 ---
 
 # Implementing the protocol
