@@ -94,7 +94,7 @@ for (const [from, to] of want) {
 for (const f of ['index.html', '404.html', 'style.css']) if (!fileSet.has(f)) fail(`${f} is missing`);
 
 // The words written for the site, not the repository's own Markdown.
-for (const n of [...readdirSync(join(ROOT, 'site-src')), '../build.mjs']) {
+for (const n of [...readdirSync(join(ROOT, 'site-src')).filter((n) => /\.(html|mjs|css)$/.test(n)), '../build.mjs']) {
   const text = readFileSync(join(ROOT, 'site-src', n), 'utf8');
   if (/[\u2014\u00b7]/.test(text)) fail(`site-src/${n} has an em dash or a middot`);
 }
