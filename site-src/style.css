@@ -35,8 +35,9 @@ strong, b { color: var(--fg); font-weight: 600; }
 /* Frame: header, main and footer share one width. */
 .top, main, .foot { max-width: var(--wide); margin: 0 auto; padding-left: 24px; padding-right: 24px; }
 .top { padding-top: 18px; padding-bottom: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; border-bottom: 1px solid var(--line); }
-.top .name { font: 700 20px/1.2 var(--mono); color: var(--fg); letter-spacing: -0.04em; }
-.top .name span { color: var(--accent); }
+.top .name { font: 600 20px/1.2 var(--mono); color: var(--fg); letter-spacing: -0.02em; }
+/* Four squares, each a stem thick, on the x-height line where the t's crossbar sits (0.55 em in JetBrains Mono). */
+.top .name .sq { display: inline-block; width: 0.64em; height: 0.1em; margin-left: 0.12em; vertical-align: 0.45em; background: repeating-linear-gradient(90deg, var(--accent) 0 0.1em, transparent 0.1em 0.18em); }
 .top .name:hover { text-decoration: none; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 14px/1.4 var(--mono); }
 .top nav a { color: var(--dim); }
