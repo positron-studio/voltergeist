@@ -23,10 +23,10 @@ const GITHUB = 'https://github.com/positron-studio/voltergeist';
 
 // The header: seven sections and GitHub; the name goes home. Every page belongs to one section, which the header marks as current.
 const SECTIONS = [
-  { id: 'c', nav: 'C', href: '/c/' },
-  { id: 'js', nav: 'JS', href: '/js/' },
-  { id: 'cli', nav: 'CLI', href: '/cli/' },
   { id: 'vcv', nav: 'VCV', href: '/vcv/' },
+  { id: 'cli', nav: 'CLI', href: '/cli/' },
+  { id: 'js', nav: 'JS', href: '/js/' },
+  { id: 'c', nav: 'C', href: '/c/' },
   { id: 'hardware', nav: 'Hardware', href: '/hardware/' },
   { id: 'protocol', nav: 'Protocol', href: '/protocol/' },
   { id: 'skills', nav: 'Skills', href: '/skills/' },
