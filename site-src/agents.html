@@ -1,0 +1,37 @@
+<article class="doc">
+<h1>Coding agents</h1>
+<p>The repository carries three skills for coding agents. Each is a Markdown file of commands, rules and known failures, checked against the code.</p>
+<div class="table"><table>
+<thead><tr><th>skill</th><th>load it before</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-use/SKILL.md">voltergeist-use</a></td><td>wiring a studio: a laptop, a Raspberry Pi, VCV Rack, a browser or a MIDI host, and debugging "nothing arrives"</td></tr>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-implement/SKILL.md">voltergeist-implement</a></td><td>writing a sender or receiver in another language or on a board, and checking it against the test files</td></tr>
+<tr><td><a href="https://github.com/positron-studio/voltergeist/blob/main/.claude/skills/voltergeist-develop/SKILL.md">voltergeist-develop</a></td><td>changing the repository: builds, tests, the site and the writing rules</td></tr>
+</tbody></table></div>
+<p>Claude Code loads them by itself in a clone of the repository. Any other agent can be told to read the file.</p>
+
+<h2 id="prompts">Prompts to start from</h2>
+<p>Paste one into your agent and replace the part in angle brackets.</p>
+
+<h3 id="wire">Wire a studio</h3>
+<pre><code>Clone https://github.com/positron-studio/voltergeist and read
+.claude/skills/voltergeist-use/SKILL.md before doing anything else.
+Then: &lt;send the LFO from VCV Rack on this Mac to the Raspberry Pi at 192.168.1.20&gt;.
+Tell me each command before you run it, and stop if something
+in the skill's failure table matches what you see.</code></pre>
+
+<h3 id="implement">Write your own receiver</h3>
+<pre><code>Clone https://github.com/positron-studio/voltergeist and read
+.claude/skills/voltergeist-implement/SKILL.md first.
+Write a voltergeist receiver in &lt;Rust / Python / C++ on an ESP32&gt;.
+It is done when it decodes every file in vectors/ as expected
+and passes the behavioural traces, and when breaking one rule
+on purpose makes a check fail.</code></pre>
+
+<h3 id="develop">Change voltergeist itself</h3>
+<pre><code>Clone https://github.com/positron-studio/voltergeist and read
+.claude/skills/voltergeist-develop/SKILL.md first.
+Then: &lt;the change&gt;. Run npm test and the site check before you finish.</code></pre>
+
+<p class="note">An agent runs commands on your machine. Read what it proposes before you let it run, as you would a stranger's script.</p>
+</article>

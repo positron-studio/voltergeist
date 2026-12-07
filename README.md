@@ -10,7 +10,7 @@ hardware are in the repository as experiments. Draft v1, MIT licensed, not produ
 
 Website: https://voltergeist.positron.studio/
 
-Agents: load the skills in `.claude/skills/` first (using it in a studio, implementing the protocol, changing this repository).
+Coding agents: load the skills in `.claude/skills/` first. Prompts to start from: https://voltergeist.positron.studio/agents/.
 
 ## Quickstart: two terminals, one machine
 
