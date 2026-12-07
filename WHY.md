@@ -163,7 +163,11 @@ stream can sit beside it.
   modular played from browsers, with a voltage range per output. The closest precedent, with no clock, sequence numbers
   or playout buffer.
 - **Play-a-Synth** and **Stompenberg FX**: real hardware played remotely, its sound streamed back.
-- **Network CV modules**: OSC or MIDI over Wi-Fi, none with timestamps.
+- **Network CV modules** ([20N02](https://nime.org/proceedings/2019/nime2019_paper079.pdf), Rebel Technology's Open Sound
+  Module, Instruō Aithēr, Instruments of Things 2.4SINK): OSC or MIDI over Wi-Fi, none with timestamps. The list is on
+  the [hardware page](https://voltergeist.positron.studio/hardware/#others).
+- **[midiMESH](https://github.com/nanassound/midimesh_esp32)** (Nanas Sound, FOSDEM 2026): ESP32 controllers sending 7 bit MIDI
+  CC in UDP broadcasts, about 7 times a second, with no clock.
 - **Play My Synth** (ECCM): where voltergeist started. Its relay test measured UDP against WebSocket on emulated bad
   lines.
 

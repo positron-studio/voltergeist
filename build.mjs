@@ -213,7 +213,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
     .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
   const status = readFileSync(join(SRC, 'status.html'), 'utf8');
-  page({ path: 'hardware', title: 'Hardware', description: 'The experimental hardware receiver: a Pico 2 W and an MCP4728 DAC.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
+  page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
   page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: '' });
   page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
 }
