@@ -31,11 +31,11 @@ Commands below marked RUN were run on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9)
 
 ## Recipes
 
-**VCV Rack to a Pi.** On the Pi: `node tools/receive.mjs --port 9100 --delay 40`. In Rack: add VOLTERGEIST TX,
+**VCV Rack to a Pi.** On the Pi: `node tools/receive.mjs --port 9100 --delay 40`. In Rack: add voltergeist TX,
 right-click, destination `<pi address>:9100`, press ON. TX's display shows `clk ... rtt ...` and `lost 0  late 0`
 once the Pi's PONGs and REPORTs come back.
 
-**A Pi (or laptop) into VCV Rack.** In Rack: add VOLTERGEIST RX (listens on UDP 9100; right-click to change).
+**A Pi (or laptop) into VCV Rack.** In Rack: add voltergeist RX (listens on UDP 9100; right-click to change).
 Elsewhere: `node tools/send.mjs --to <rack machine>:9100 --gate`. Within a second RX's CLOCK lights, LINK goes green,
 CV 1 to 4 move and GATES toggles every 250 ms.
 

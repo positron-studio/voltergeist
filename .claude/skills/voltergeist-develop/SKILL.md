@@ -140,6 +140,9 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 ## Writing rules (site, READMEs, skills, comments)
 
 - No em dashes and no middots, anywhere. Use a full stop, or a colon when the second half names the first.
+- **Casing:** the name is always lowercase, `voltergeist`, even at the start of a sentence. The modules are
+  voltergeist RX and voltergeist TX. Capitals belong only on the Rack panels and in C identifiers
+  (`VOLTERGEIST_IMPLEMENTATION`).
 - **Short paragraphs** (asked 2026-12-07: *"really long paragaphs. avoid. review all text"*):
   - A paragraph is at most about 3 sentences and about 60 words. A sentence carries one fact.
   - A run of parallel facts (parameters, return values, refusal cases, flags, steps, conditions) is a bullet list or

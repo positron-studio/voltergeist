@@ -1,20 +1,20 @@
-# VOLTERGEIST for VCV Rack
+# voltergeist for VCV Rack
 
 **Status:** tested on Linux, in containers and in VCV Rack Free 2.6.6 headless. **Not yet run in Rack on macOS or
 Windows**: the mac and win builds are offered for download but have not been loaded in Rack.
 
 Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
-- **VOLTERGEIST RX** receives voltergeist frames over UDP and plays them out as control voltages and gates, on the
+- **voltergeist RX** receives voltergeist frames over UDP and plays them out as control voltages and gates, on the
   shared clock, inside Rack's engine. No MIDI in between: float resolution, gates on the exact sample.
-- **VOLTERGEIST TX** samples control voltages and gates in Rack and sends them as voltergeist frames over UDP, to a
-  VOLTERGEIST RX in another Rack, to `tools/receive.mjs` on a Raspberry Pi, or to anything else that reads the format.
+- **voltergeist TX** samples control voltages and gates in Rack and sends them as voltergeist frames over UDP, to a
+  voltergeist RX in another Rack, to `tools/receive.mjs` on a Raspberry Pi, or to anything else that reads the format.
 
 | RX | TX |
 | --- | --- |
-| ![The VOLTERGEIST RX panel](panel.png) | ![The VOLTERGEIST TX panel](panel-tx.png) |
+| ![The voltergeist RX panel](panel.png) | ![The voltergeist TX panel](panel-tx.png) |
 
-## VOLTERGEIST RX (10 HP)
+## voltergeist RX (10 HP)
 
 - **Display:** the UDP port, the stream's name from its map (and "n/m" when several streams are heard), clock drift in ms
   (or "clock not set"), and lost and late counts.
@@ -36,7 +36,7 @@ Right-click menu, all saved in the patch:
 
 The module answers PING with PONG, so a sender sets the clock. It sends a REPORT once a second.
 
-## VOLTERGEIST TX (10 HP)
+## voltergeist TX (10 HP)
 
 - **Display**, three things:
   - the destination `host:port` and the stream name
@@ -70,7 +70,7 @@ same volts.
 1. Take the `.vcvplugin` for your machine: mac-arm64 for Apple silicon, lin-x64 or win-x64. There is no Intel Mac build.
 2. Put it in Rack's user plugins folder, for example `~/Library/Application Support/Rack2/plugins-mac-arm64/` on an
    Apple silicon Mac. If it came by AirDrop or a browser: `xattr -d com.apple.quarantine <file>`.
-3. Restart Rack, right-click the rack, search "Voltergeist", add VOLTERGEIST RX or TX. RX reads "9100  no stream". On a
+3. Restart Rack, right-click the rack, search "voltergeist", add voltergeist RX or TX. RX reads "9100  no stream". On a
    Mac, allow Rack to accept incoming connections when asked.
 
 If it does not load, Rack's `log.txt` (in the same Rack2 folder) says why. Both modules write their counts there when

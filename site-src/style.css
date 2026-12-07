@@ -41,7 +41,6 @@ strong, b { color: var(--fg); font-weight: 600; }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 14px/1.4 var(--mono); }
 .top nav a { color: var(--dim); }
 .top nav a:hover, .top nav a[aria-current="page"] { color: var(--accent); text-decoration: none; }
-.top nav a.ext::after { content: " \2197"; font-size: 0.85em; }
 main { padding-top: 8px; padding-bottom: 48px; }
 .foot { padding-top: 18px; padding-bottom: 28px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; font-family: var(--mono); }
