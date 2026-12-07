@@ -96,11 +96,14 @@ microseconds), then run `steps` in order on one virtual clock (`at`, microsecond
 | `due: <stream>` | take the events due at `at` | list of `{ t, channel, kind, note, value }`, in order |
 | `probe: <stream>` | inspect its buffers | `{ samples, events, held, stale }` |
 
-`test/trace-run.mjs` is the reference harness (`runTrace`, `compareStep`): copy its comparison rules exactly. JS:
-`npm test` runs every trace through `src/receiver.mjs` (`test/traces.test.mjs`); C: `cd c && make trace` through
-`c/trace.c` and `c/trace-rx.h` (RUN in a container 2026-12-07: `38 of 38 defined and limitation traces pass (28 of 28
-core) ... 363 steps, 0 failed`). For a new language, port `trace-run.mjs` and run it over `traces.json` in your own
-test suite. Matching the limitation traces says you behave as the reference does today; it is not required.
+`test/trace-run.mjs` is the reference harness (`runTrace`, `compareStep`): copy its comparison rules exactly.
+
+- JS: `npm test` runs every trace through `src/receiver.mjs` (`test/traces.test.mjs`).
+- C: `cd c && make trace` through `c/trace.c` and `c/trace-rx.h` (RUN in a container 2026-12-07: `38 of 38 defined
+  and limitation traces pass (28 of 28 core) ... 363 steps, 0 failed`).
+- A new language: port `trace-run.mjs` and run it over `traces.json` in your own test suite.
+
+Matching the limitation traces says you behave as the reference does today. It is not required.
 
 ## Prove the check can fail (do this before claiming a pass)
 

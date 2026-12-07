@@ -2,7 +2,7 @@
 
 `src/index.mjs` is the library for Node 22 or newer and the browser, with no dependencies. There is no published npm
 package: import it by path from a clone. Each example below was saved in the clone's root and run with `node` on
-2026-12-07 (macOS, Node 25.9); the output under it is what it printed.
+2026-12-07 (macOS, Node 25.9). The output under it is what it printed.
 
 ## Decode a frame
 
@@ -118,7 +118,7 @@ With `node docs/minimal-send.mjs` running beside it:
 7 cutoff ok 4.462
 ```
 
-The options, with their defaults (times in microseconds; the rules are in protocol section 6):
+The options, with their defaults. Times are in microseconds, and the rules are in protocol section 6.
 
 ```js
 createReceiver({ delay: 20000, mode: 'hold' /* or 'interpolate' */, eventLate: 10000, sysex: false,
@@ -217,13 +217,23 @@ Two pages built on this library, served by the website at `/send` and `/receive`
 - [Send](../web/send.html): a test signal (four channels at 1 kHz) or a MIDI input, into a relay room.
 - [Receive](../web/receive.html): plays a room's frames out, shows each channel, and sends them to a MIDI output.
 
-On the website the two links on this page share one random relay room, so they find each other; copy a page's address
-to another device, the room is in it. Tested 2026-12-06: `node web/check.mjs` runs both pages in headless Chrome
-through the public relay and checks every frame (52 of 52). Press **Start** on Send: the Receive page shows a stream
-named `browser`, four moving channels, *received* climbing by about 1,000 a second and *lost* at 0. Over the relay it
-plays each sample 80 ms after it was made; if *late* climbs, add `&delay=150` to its address. One Receive page per
-room: a second one corrupts the first one's clock. The relay has no authentication, so do not drive physical outputs
-from a public room.
+On the website the two links on this page share one random relay room, so they find each other. To use another
+device, copy a page's address to it: the room is in it.
+
+Tested 2026-12-06: `node web/check.mjs` runs both pages in headless Chrome through the public relay and checks every
+frame (52 of 52).
+
+Press **Start** on Send. The Receive page shows:
+
+- a stream named `browser`
+- four moving channels
+- *received* climbing by about 1,000 a second
+- *lost* at 0
+
+Over the relay it plays each sample 80 ms after it was made. If *late* climbs, add `&delay=150` to its address.
+
+- One Receive page per room: a second one corrupts the first one's clock.
+- The relay has no authentication, so do not drive physical outputs from a public room.
 
 | parameter | page | meaning |
 | --- | --- | --- |
@@ -248,19 +258,19 @@ known stream, with no MIDI port and no Live.
 4. In Live: Settings, Link Tempo MIDI, turn **Remote** on for *IAC Driver (Bus 1)*. Map a knob with Cmd+M while
    **learn** is on for one channel on the receive page.
 
-Channel 1 goes out as 14 bit CC 1 and 33, channel 2 on CC 2 and 34, MIDI channel 1. If the knob moves in coarse steps,
+Channel 1 goes out as 14 bit CC 1 and 33, channel 2 on CC 2 and 34, on MIDI channel 1. If the knob moves in coarse steps,
 set that row to *CC 7-bit*. MIDI needs a secure page (https or 127.0.0.1).
 
 ## Exports
 
-- **Frames:** `encode`, `decode`; types `SAMPLES`, `EVENTS`, `MAP`, `MIDI`, `HELLO`, `PING`, `PONG`, `CLOCK`,
-  `REPORT`; formats `F32`, `I16`, `I24`; event kinds `GATE`, `TRIGGER`, `NOTE_ON`, `NOTE_OFF`.
+- **Frames:** `encode`, `decode`. Types `SAMPLES`, `EVENTS`, `MAP`, `MIDI`, `HELLO`, `PING`, `PONG`, `CLOCK`,
+  `REPORT`. Formats `F32`, `I16`, `I24`. Event kinds `GATE`, `TRIGGER`, `NOTE_ON`, `NOTE_OFF`.
 - **Maps:** `samplesMap`, `eventsMap`, `validateMap`, `toUnit`, `fromUnit`.
 - **Sending:** `sampleBatcher` (`push(values, clock)`, a frame every k samples), `eventSender`, `SIGNALS`, `prng`.
 - **Clock:** `nowUs`, `clockEstimator`.
 - **Receiving:** `createReceiver`, `samplePlayout`, `eventPlayout`, `streamStats` (the counts a REPORT carries).
 - **Limits:** `channelLimit`, `parseLimits`, `limitsFor`.
-- **Byte streams:** `encodeStream`, `streamReader` (length prefixed, for TCP or USB serial); `encodeCobs`,
+- **Byte streams:** `encodeStream`, `streamReader` (length prefixed, for TCP or USB serial). `encodeCobs`,
   `cobsReader`, `crc16` (for a raw UART).
 - **OSC:** `oscMessage`, `oscOut`, `oscName`.
 - **MIDI:** `noteOn`, `noteOff`, `cc14`, `cc7`, `pitchBend`, `nrpn`, `midi14`, the `...Unit` forms that take 0..1,

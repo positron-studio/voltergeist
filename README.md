@@ -1,8 +1,8 @@
 # voltergeist
 
 **Control voltage over the network.** voltergeist streams timestamped control signals and events between software,
-instruments and electronics: a knob, an LFO or a gate on one machine arrives on another as a steady signal, played out a
-fixed delay after it was made, so the network's jitter does not reach the output.
+instruments and electronics. A knob, an LFO or a gate on one machine arrives on another as a steady signal. It is played
+out a fixed delay after it was made, so the network's jitter does not reach the output.
 
 It is an open protocol (`PROTOCOL.md`), a JavaScript library for Node and the browser with no dependencies (`src/`),
 command line tools (`tools/`), browser pages (`web/`), a C header (`c/`) and a VCV Rack plugin. Pico firmware and DAC
@@ -14,7 +14,7 @@ Agents: load the skills in `.claude/skills/` first (using it in a studio, implem
 
 ## Quickstart: two terminals, one machine
 
-Needs Node 22 or newer. Nothing is published on npm; the tools run from the clone.
+Needs Node 22 or newer. Nothing is published on npm. The tools run from the clone.
 
 ```sh
 git clone https://github.com/positron-studio/voltergeist && cd voltergeist
@@ -23,10 +23,15 @@ node tools/send.mjs --to 127.0.0.1:9100 --gate         # terminal 2
 ```
 
 Within a second the receiver prints a line per stream with `0 lost` and `0 late`, and the sender prints the receiver's
-reports. What the output means, every tool and its `--help`: [CLI](docs/cli.md). The library by example:
-[JS](docs/js.md). Recipes, each saying what was tested: a Raspberry Pi in [CLI](docs/cli.md#a-raspberry-pi-as-the-receiver),
-browser to browser and Ableton Live in [JS](docs/js.md#browser-pages), VCV Rack in
-[plugins/vcv/README.md](plugins/vcv/README.md#patches-to-try). A live demo through a relay is on the website's home page.
+reports.
+
+- What the output means, every tool and its `--help`: [CLI](docs/cli.md).
+- The library by example: [JS](docs/js.md).
+- Recipes, each saying what was tested:
+  - a Raspberry Pi in [CLI](docs/cli.md#a-raspberry-pi-as-the-receiver)
+  - browser to browser and Ableton Live in [JS](docs/js.md#browser-pages)
+  - VCV Rack in [plugins/vcv/README.md](plugins/vcv/README.md#patches-to-try)
+- A live demo through a relay is on the website's home page.
 
 ## Status
 

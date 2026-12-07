@@ -21,11 +21,16 @@ with no internet. With no `relay` parameter the pages meet there in the room `lo
 
 ## Check them
 
-`node web/check.mjs` drives both pages in headless Chrome (muted, a temporary profile it deletes) and checks the bytes
-they produce, with no MIDI port: both pages through `serve.mjs`, the send page through `tools/bridge.mjs` to a UDP
-socket, and both pages through the relay in a random room for a few seconds. `--only local`, `--only bridge` or
-`--only relay` runs one of them; `--delay <ms>` sets the relay run's delay. `node firmware/pico/check-page.mjs` does the
-same for `serial.html` with a fake serial port.
+`node web/check.mjs` drives both pages in headless Chrome and checks the bytes they produce, with no MIDI port. Chrome
+runs muted, with a temporary profile it deletes. It makes three runs:
 
-The pages import `../src/`, the same library as the tools; `src/midi.mjs` imports Node modules, so they use
+- `local`: both pages through `serve.mjs`.
+- `bridge`: the send page through `tools/bridge.mjs` to a UDP socket.
+- `relay`: both pages through the relay in a random room for a few seconds.
+
+`--only local`, `--only bridge` or `--only relay` runs one of them. `--delay <ms>` sets the relay run's delay.
+
+`node firmware/pico/check-page.mjs` does the same for `serial.html` with a fake serial port.
+
+The pages import `../src/`, the same library as the tools. `src/midi.mjs` imports Node modules, so the pages use
 `src/midi-encode.mjs` for MIDI.

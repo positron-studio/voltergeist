@@ -1,9 +1,13 @@
 # CLI
 
-Five tools in `tools/`, run from a clone with Node 22 or newer; nothing to install. `node tools/cli.mjs <tool>` runs
-any of them, and `package.json` names that command `voltergeist`, so a package installed from the clone answers to
-`voltergeist <tool>`. Every tool prints its flags and defaults with `--help` (the one reference for flags) and warns about a flag it does not know.
-The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9); stop any tool with Ctrl+C.
+Five tools in `tools/`, run from a clone with Node 22 or newer. There is nothing to install.
+
+- `node tools/cli.mjs <tool>` runs any of them.
+- `package.json` names that command `voltergeist`, so a package installed from the clone answers to `voltergeist <tool>`.
+- Every tool prints its flags and defaults with `--help`, the one reference for flags.
+- Every tool warns about a flag it does not know.
+
+The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9). Stop any tool with Ctrl+C.
 
 ## Smoke test: one machine, two terminals
 
@@ -17,9 +21,10 @@ $ node tools/send.mjs --to 127.0.0.1:9100 --gate  # terminal 2
 ```
 
 Within a second the receiver prints two lines a second, one per stream: the test signal (`samples`) and its gate
-(`events`), each ending in counts that should read `0 lost` and `0 late` and a clock offset marked `(clock)`.
-The sender prints the receiver's report back, `report lost 0`. Both outputs, field by field: [receive](#receive)
-and [send](#send). `no report yet` on the sender means nothing comes back: check the port.
+(`events`). Each ends in counts that should read `0 lost` and `0 late`, and a clock offset marked `(clock)`.
+
+The sender prints the receiver's report back, `report lost 0`. `no report yet` on the sender means nothing comes back:
+check the port. Both outputs, field by field: [receive](#receive) and [send](#send).
 
 ## voltergeist
 
@@ -52,7 +57,7 @@ send: 109 frames (0 dropped by --loss), 1000 samples, clock 0.007 ms rtt 0.900, 
 send: 218 frames (0 dropped by --loss), 2000 samples, clock 0.017 ms rtt 0.900, report lost 0 (0.0 % now), recovered 0, late 0, jitter 0.46 ms
 ```
 
-`clock` is the offset to the receiver's clock and `rtt` the round trip, both from its answers to the pings; the rest
+`clock` is the offset to the receiver's clock and `rtt` the round trip, both from its answers to the pings. The rest
 is the receiver's last report. Each event frame goes twice, 5 ms apart, and the receiver drops the copy.
 
 ## receive
@@ -72,27 +77,54 @@ receive: udp 0.0.0.0:39301, delay 20 ms, hold
 127.0.0.1:54354 stream 47466 test (events): 14 frames, 7 received, 0 lost, 0 recovered, 0 late, 0 fired late, jitter 3.78 ms, offset 0.007 ms (clock), kind 1 1.000
 ```
 
-A line is the sender's address, the stream id (random each run) and name, the counts, the clock offset and how it was
-learned (`clock` from the sender's CLOCK frames, `transit` guessed from the fastest frame), then the playout state
-and each channel's current value. `late` counts samples that arrived after their play time and were not played: raise
-`--delay`. `lost` counts samples that never came: add `--redundant` on the sender. An event up to 10 ms late still
-fires and counts as `fired late`.
+A line holds, in order:
 
-**OSC:** `--osc 127.0.0.1:9000` sends every channel as `/<stream name>/<channel name> ,f` when it changes, at up to
-200 Hz; `--osc-steady 100` sends every channel every period. Gates arrive as `,f`, notes as `,if`. Run 2026-12-07 into
-liblo's `oscdump` 0.31 and headless Pure Data 0.53.1 (`netreceive -u -b` into `oscparse`) in a Linux container, from
-`send --gate`: `oscdump` printed `/test/ramp1 f 0.000904` and `/test/gate f 1.000000`, about 170 messages a second per
-changing channel with changes only and 100.0 a second with `--osc-steady 100`, a gate edge every 250 ms.
+- the sender's address
+- the stream id (random each run) and name
+- the counts
+- the clock offset and how it was learned: `clock` from the sender's CLOCK frames, `transit` guessed from the fastest frame
+- the playout state and each channel's current value
+
+What the counts mean:
+
+- `late` counts samples that arrived after their play time and were not played. Raise `--delay`.
+- `lost` counts samples that never came. Add `--redundant` on the sender.
+- `fired late` counts events up to 10 ms late. Such an event still fires.
+
+**OSC:**
+
+- `--osc 127.0.0.1:9000` sends every channel as `/<stream name>/<channel name> ,f` when it changes, at up to 200 Hz.
+- `--osc-steady 100` sends every channel every period.
+- Gates arrive as `,f`, notes as `,if`.
+
+Run 2026-12-07 from `send --gate` in a Linux container, into liblo's `oscdump` 0.31 and into headless Pure Data 0.53.1
+(`netreceive -u -b` into `oscparse`). `oscdump` printed:
+
+- `/test/ramp1 f 0.000904` and `/test/gate f 1.000000`
+- about 170 messages a second per changing channel with changes only
+- 100.0 a second with `--osc-steady 100`
+- a gate edge every 250 ms
+
 `node test/e2e/osc.mjs` repeats it in Docker, after `docker build -t vg-e2e test/e2e`. Not run into Max or
 TouchDesigner.
 
-**MIDI:** `--midi /dev/snd/midiC1D0` writes raw MIDI to a Linux ALSA device; `--midi-cmd "<command>"` hands the bytes
-to any program that reads MIDI on stdin. By default channel i goes to 14 bit CC i + 1 and i + 33 on MIDI channel 1;
-`--midi-map 0:cc1@1,1:pb@2` chooses per channel. SysEx in MIDI frames is dropped unless `--midi-sysex`. macOS has no
-MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path ([JS](js.md#out-to-ableton-live-over-midi)).
+**MIDI:**
 
-**Limits:** `--limit 0:0..5@20=0,cutoff:-1..1` clamps a channel, by index or name, to `lo..hi`, slews it at most
-`@` units a second and starts it at `=`, before every output. It replaces the sender's map limits for that channel.
+- `--midi /dev/snd/midiC1D0` writes raw MIDI to a Linux ALSA device.
+- `--midi-cmd "<command>"` hands the bytes to any program that reads MIDI on stdin.
+- By default channel i goes to 14 bit CC i + 1 and i + 33 on MIDI channel 1. `--midi-map 0:cc1@1,1:pb@2` chooses per channel.
+- SysEx in MIDI frames is dropped unless `--midi-sysex`.
+
+macOS has no MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path
+([JS](js.md#out-to-ableton-live-over-midi)).
+
+**Limits:** `--limit 0:0..5@20=0,cutoff:-1..1` acts on a channel, by index or name, before every output:
+
+- it clamps it to `lo..hi`
+- it slews it at most `@` units a second
+- it starts it at `=`
+
+ It replaces the sender's map limits for that channel.
 A clamp in software is not an electrical protection.
 
 **DAC:** `--mcp4728` writes a samples stream's channels to an MCP4728 DAC on a Raspberry Pi through `i2ctransfer`.
@@ -165,7 +197,7 @@ no authentication: anybody who knows a room's name can join it.
 ## A Raspberry Pi as the receiver
 
 `receive` on a Pi, `send` on a laptop. Measured 2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 30 s
-runs: 30,006 samples, **0 lost**; late 0.56 % at a 20 ms delay and 0.02 % at 40 ms.
+runs: 30,006 samples, **0 lost**. Late was 0.56 % at a 20 ms delay and 0.02 % at 40 ms.
 
 ```sh
 $ node tools/receive.mjs --port 9100 --delay 40                          # on the Pi
@@ -173,6 +205,9 @@ $ node tools/send.mjs --to <pi address>:9100 --rate 1000 --channels 8   # on the
 ```
 
 After a second the sender's report from the Pi reads `report lost 0`. `no report yet` means nothing comes back: check
-the address and that UDP 9100 is open on the Pi. If *late* climbs, raise `--delay`; if *lost* climbs, add
-`--redundant` on the laptop. From the Pi on: `--osc 127.0.0.1:9000` for an OSC host, `--midi` for a MIDI device
-([receive](#receive)).
+the address and that UDP 9100 is open on the Pi.
+
+- If *late* climbs, raise `--delay`.
+- If *lost* climbs, add `--redundant` on the laptop.
+
+From the Pi on: `--osc 127.0.0.1:9000` for an OSC host, `--midi` for a MIDI device ([receive](#receive)).

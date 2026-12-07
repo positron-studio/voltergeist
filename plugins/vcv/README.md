@@ -16,38 +16,54 @@ Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
 ## VOLTERGEIST RX (10 HP)
 
-- **Display:** the UDP port, the stream's name from its map (and "n/m" when several streams are heard); clock drift in ms
-  (or "clock not set"); lost and late counts.
+- **Display:** the UDP port, the stream's name from its map (and "n/m" when several streams are heard), clock drift in ms
+  (or "clock not set"), and lost and late counts.
 - **LINK** light: green ok, yellow late, red lost in the last 2 s. **CLOCK** light: lit when the clock is set.
 - **DELAY:** the playout delay, 10 to 200 ms, default 40.
 - **STREAM:** steps through the samples streams heard in the last 5 s.
-- **CV OUT 1 to 8**, each with an activity light; **POLY** carries up to 16 channels on one cable; **GATES** carries the
-  events stream (a trigger is a 1 ms 10 V pulse, a gate or note on is 10 V while on).
+- **CV OUT 1 to 8**, each with an activity light.
+- **POLY** carries up to 16 channels on one cable.
+- **GATES** carries the events stream. A trigger is a 1 ms 10 V pulse. A gate or note on is 10 V while on.
 - Port names and tooltips take the channel names from the map ("CV 1: pitch").
 
-Right-click menu: UDP port (default 9100), volts when a channel's unit is not V (0 to 10, ±5 or 0 to 5 V, through the map's
-min and max; unit V passes as volts), hold or interpolate on loss, receiver limits per channel (`lo..hi`, `lo..hi@slew`,
-`@slew`; they win over the sender's map, PROTOCOL.md 6.1), and which channel goes to each of the outputs 1 to 8. All saved in
-the patch. The module answers PING with PONG, so a sender sets the clock, and sends a REPORT once a second.
+Right-click menu, all saved in the patch:
+
+- **UDP port**, default 9100.
+- **Volts** when a channel's unit is not V: 0 to 10, ±5 or 0 to 5 V, through the map's min and max. Unit V passes as volts.
+- **Hold or interpolate** on loss.
+- **Receiver limits** per channel: `lo..hi`, `lo..hi@slew` or `@slew`. They win over the sender's map (PROTOCOL.md 6.1).
+- **Which channel** goes to each of the outputs 1 to 8.
+
+The module answers PING with PONG, so a sender sets the clock. It sends a REPORT once a second.
 
 ## VOLTERGEIST TX (10 HP)
 
-- **Display:** the destination `host:port` and the stream name; the clock offset to the receiver and the round trip,
-  from its PONGs (`clk +0.01 rtt 0.21ms`), or "no answer", "off", "host not found"; lost and late from the receiver's
-  REPORT (or "no report").
+- **Display**, three things:
+  - the destination `host:port` and the stream name
+  - the clock offset to the receiver and the round trip, from its PONGs (`clk +0.01 rtt 0.21ms`), or "no answer",
+    "off", "host not found"
+  - lost and late from the receiver's REPORT, or "no report"
 - **LINK** light: green when REPORTs arrive with no new loss, yellow when something arrived late in the last 2 s, red
   when something was lost in the last 2 s or no REPORT came for 2 s. **SEND** light: lit while sending.
-- **RATE:** samples a second, 250, 500, 1000, 2000 or 4000; default 1000. **ON** starts and stops sending.
-- **CV IN 1 to 8:** the channels are CV 1 up to the highest connected input; unconnected inputs below it send 0 V.
+- **RATE:** samples a second, 250, 500, 1000, 2000 or 4000. Default 1000. **ON** starts and stops sending.
+- **CV IN 1 to 8:** the channels are CV 1 up to the highest connected input. Unconnected inputs below it send 0 V.
 - **POLY:** when connected it is the channel source (1 to 16 channels) and CV 1 to 8 are ignored.
-- **GATES:** polyphonic; each channel going to 1 V or above is a gate on, falling below 1 V a gate off, timed to the
+- **GATES:** polyphonic. Each channel going to 1 V or above is a gate on, falling below 1 V a gate off, timed to the
   engine sample. They go out as EVENTS on a stream of their own, each frame sent twice 5 ms apart (PROTOCOL.md 4.2).
 
-Right-click menu, all saved in the patch: destination `host:port` (default `127.0.0.1:9100`; a name is resolved on the
-module's network thread), stream name (default `rack`), per channel a name, a unit and `min..max` (defaults `cv1`, `V`,
-`-10..10`), batch (1, 2, 5, 10 or 20 samples a frame, default 10), redundancy (each frame repeats the previous frame's
-samples, the R flag; default off), sample format (f32, default, or i16 scaled by min and max). Unit V sends volts; any
-other unit maps 0..10 V onto min..max, so an RX on its default "0..10 V" setting gives back the same volts.
+Right-click menu, all saved in the patch:
+
+| setting | values | default |
+| --- | --- | --- |
+| destination `host:port` | a name is resolved on the module's network thread | `127.0.0.1:9100` |
+| stream name | | `rack` |
+| per channel: name, unit, `min..max` | | `cv1`, `V`, `-10..10` |
+| batch | 1, 2, 5, 10 or 20 samples a frame | 10 |
+| redundancy | each frame repeats the previous frame's samples, the R flag | off |
+| sample format | f32, or i16 scaled by min and max | f32 |
+
+Unit V sends volts. Any other unit maps 0..10 V onto min..max, so an RX on its default "0..10 V" setting gives back the
+same volts.
 
 ## Install
 
@@ -62,33 +78,54 @@ they are removed or Rack quits ("voltergeist rx: ..." and "voltergeist tx: ...")
 
 ## Patches to try
 
-Each needs the plugin installed (above) and, for the terminal ones, Node 22 and a clone of the repository.
+Each needs the plugin installed (above). The terminal ones also need Node 22 and a clone of the repository.
 
-**A terminal into RX.** From the Rack machine or any other:
+### A terminal into RX
+
+From the Rack machine or any other:
 
 ```sh
 $ node tools/send.mjs --to <address>:9100 --gate
 ```
 
-Within a second the clock lights, LINK goes green, CV 1 to 4 carry the test signal (0 to 1 V) and GATES toggles every
-250 ms.
+Within a second the clock lights and LINK goes green. CV 1 to 4 carry the test signal (0 to 1 V), and GATES toggles
+every 250 ms.
 
-**TX into RX in the same Rack.** Add both, leave TX at `127.0.0.1:9100`, patch an LFO into TX's CV 1. Within a second
-TX shows `clk` and `lost 0  late 0`, RX's LINK and CLOCK go green and its CV 1 follows the LFO 40 ms later. No relay.
+### TX into RX in the same Rack
 
-**TX into a browser, or a browser into RX**, through a relay room. Pick a room name nobody else knows, then on the Rack
-machine:
+Add both modules and leave TX at `127.0.0.1:9100`. Patch an LFO into TX's CV 1.
+
+Within a second TX shows `clk` and `lost 0  late 0`, and RX's LINK and CLOCK go green. RX's CV 1 follows the LFO 40 ms
+later. No relay is involved.
+
+### TX into a browser
+
+Pick a relay room name nobody else knows. Leave TX at `127.0.0.1:9100`, and on the Rack machine run:
 
 ```sh
-# TX into a browser: leave TX at 127.0.0.1:9100, then open the Receive page in the same room.
 $ node tools/relay.mjs --room <room> --port 9100
+```
 
-# A browser into RX: open the Send page in the same room and press Start.
+Then open the Receive page in the same room:
+`https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>`.
+
+### A browser into RX
+
+On the Rack machine run:
+
+```sh
 $ node tools/relay.mjs --room <room> --port 9101 --to 127.0.0.1:9100
 ```
 
-The pages for a room are `https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>` and
-the same with `/send` ([browser pages](../../docs/js.md#browser-pages)). The relay prints its counts every 5 seconds:
-`udp in 0` means TX is not pointed at its `--port`; RX reading `no stream` means `--to` is not RX's port.
+Then open the Send page in the same room (the same address with `/send`) and press Start. More on the pages:
+[browser pages](../../docs/js.md#browser-pages).
+
+### If nothing arrives
+
+The relay prints its counts every 5 seconds.
+
+- `udp in 0`: TX is not pointed at the relay's `--port`.
+- RX reads `no stream`: `--to` is not RX's port.
+
 `tools/relay.mjs` was measured 2026-12-06 between two UDP tools through the relay: 11,896 samples, 0 lost, 24 late at
-120 ms, round trip 59 ms. Not yet run end to end with Rack.
+120 ms, round trip 59 ms. It has not yet been run end to end with Rack.

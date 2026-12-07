@@ -1,13 +1,19 @@
 # Why voltergeist, and not an existing standard
 
-voltergeist is small on purpose: a 16-byte head shaped like RTP's, samples and events on one clock, a map sent once,
-loss counted and optionally repaired, and **bridges out to the standards people already run**: OSC for Max and Pure
-Data, 14-bit MIDI for VCV and DAWs, DC-coupled audio interfaces and DAC chips for real voltages. A studio that speaks
-OSC or MIDI joins without writing a line of voltergeist; a studio that wants the whole chain gets a C header and a
-JavaScript module that agree byte for byte.
+voltergeist is small on purpose:
 
-Read on 2026-12-06 unless marked: RFC 3550, RFC 2198 and OSC 1.0 in full; the Network MIDI 2.0 (UDP) specification's
-overview and release date. The AES67, Dante and AVB / Milan rows are from their public descriptions, not read from
+- a 16-byte head shaped like RTP's
+- samples and events on one clock
+- a map sent once
+- loss counted and optionally repaired
+- **bridges out to the standards people already run**: OSC for Max and Pure Data, 14-bit MIDI for VCV and DAWs,
+  DC-coupled audio interfaces and DAC chips for real voltages
+
+A studio that speaks OSC or MIDI joins without writing a line of voltergeist. A studio that wants the whole chain gets a
+C header and a JavaScript module that agree byte for byte.
+
+Read on 2026-12-06 unless marked: RFC 3550, RFC 2198 and OSC 1.0 in full, and the Network MIDI 2.0 (UDP)
+specification's overview and release date. The AES67, Dante and AVB / Milan rows are from their public descriptions, not read from
 their specifications. The prior art at the end is from the projects' own pages on the dates given.
 
 ## The comparison
@@ -31,9 +37,13 @@ does well, and what is missing or costly when the job is CV.
 | SLIP or COBS | Framing for a byte stream such as a UART: where one packet ends and the next begins. | Framing only: no timing, numbering or channel meaning. voltergeist uses COBS with a CRC-16 on a raw UART (PROTOCOL.md 1.1). |
 
 If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need
-voltergeist. MIDI can also travel inside voltergeist: MIDI frames carry the messages on the same clock as the CV, so
-notes and modulation stay aligned at the receiver. RTP is a close relative; voltergeist uses its own framing so that
-small embedded receivers and links that are not IP work too.
+voltergeist.
+
+MIDI can also travel inside voltergeist. MIDI frames carry the messages on the same clock as the CV, so notes and
+modulation stay aligned at the receiver.
+
+RTP is a close relative. voltergeist uses its own framing so that small embedded receivers and links that are not IP
+work too.
 
 ## What it has to do
 
@@ -49,66 +59,102 @@ small embedded receivers and links that are not IP work too.
 
 ### RTP (RFC 3550) and its companions
 
-What it gets right: almost exactly our head. A version, a payload type, a sequence number, a timestamp in the payload's
-own sample units, a source id per stream (SSRC), and an extension mechanism. RTCP, its companion, maps the timestamp to
-wall clock and sends back loss and jitter reports. RFC 2198 adds redundancy, RFC 6295 (RTP-MIDI, Apple's network MIDI)
-adds a recovery journal for MIDI.
+What it gets right: almost exactly our head.
 
-Why not as it is: it wants one session per medium (*"Separate audio and video streams SHOULD NOT be carried in a single
-RTP session"*), so a studio's CV and its gates would be two sessions on two ports; RTCP is a second protocol to run;
-it is big endian where every machine in play is little endian; and no RTP payload format describes many channels of
-sampled control values with their meaning.
+- a version and a payload type
+- a sequence number
+- a timestamp in the payload's own sample units
+- a source id per stream (SSRC)
+- an extension mechanism
 
-What we took: the head's shape, the source id per stream, the extension flag with a length in 32-bit words, the
-receiver report (fraction lost, cumulative lost, highest sequence, jitter), and redundancy as repeating earlier
-samples (simpler than RFC 2198, because our samples are numbered one by one).
+RTCP, its companion, maps the timestamp to wall clock and sends back loss and jitter reports. RFC 2198 adds redundancy.
+RFC 6295 (RTP-MIDI, Apple's network MIDI) adds a recovery journal for MIDI.
+
+Why not as it is:
+
+- It wants one session per medium (*"Separate audio and video streams SHOULD NOT be carried in a single RTP session"*).
+  A studio's CV and its gates would be two sessions on two ports.
+- RTCP is a second protocol to run.
+- It is big endian where every machine in play is little endian.
+- No RTP payload format describes many channels of sampled control values with their meaning.
+
+What we took:
+
+- the head's shape
+- the source id per stream
+- the extension flag with a length in 32-bit words
+- the receiver report: fraction lost, cumulative lost, highest sequence, jitter
+- redundancy as repeating earlier samples. This is simpler than RFC 2198, because our samples are numbered one by one.
 
 ### OSC 1.0
 
-What it gets right: every music tool speaks it (Max, Pure Data, TouchDesigner, vvvv, VCV through plugins), it has typed
+What it gets right: every music tool speaks it (Max, Pure Data, TouchDesigner, vvvv, VCV through plugins). It has typed
 values, bundles and NTP timetags, and a blob can carry any bytes.
 
-Why not as it is: the spec says it outright, *"OSC does not provide any mechanism for clock synchronization"*; there is
-no sequence number, no versioning, no discovery in 1.0 (OSCQuery is a separate document), and its transport section is
-two sentences. Every message repeats its address as a padded text string, which is heavy at 1 kHz on many channels.
+Why not as it is:
+
+- The OSC 1.0 document says it outright: *"OSC does not provide any mechanism for clock synchronization"*.
+- There is no sequence number and no versioning.
+- There is no discovery in 1.0. OSCQuery is a separate document.
+- Its transport section is two sentences.
+- Every message repeats its address as a padded text string, which is heavy at 1 kHz on many channels.
 
 What we took: OSC is the **bridge**, not the wire. A voltergeist receiver plays values out on the shared clock and sends
 plain OSC to tools on the same machine, at a capped rate per channel (`receive --osc`, `--osc-steady`).
 
-A note from experience: our first OSC test into VCV Rack crashed Rack four times. The protocol was not at fault; the
-receiving plugin (trowaSoft cvOSCcv) reads its message queue from the audio thread without a lock and walks its module
-list from the network thread without one (read from its source, positron `research/trowasoft-cvoscv-crash-2026-12-06.md`).
-That is why a voltergeist receiver caps its OSC rate and why VCV gets MIDI instead.
+A note from experience: our first OSC test into VCV Rack crashed Rack four times. The protocol was not at fault. The
+receiving plugin, trowaSoft cvOSCcv, has two unlocked paths:
+
+- it reads its message queue from the audio thread without a lock
+- it walks its module list from the network thread without one
+
+This was read from its source (positron `research/trowasoft-cvoscv-crash-2026-12-06.md`). That is why a voltergeist
+receiver caps its OSC rate and why VCV gets MIDI instead.
 
 ### MIDI 1.0, 14-bit MIDI, MIDI 2.0 and Network MIDI 2.0
 
-What it gets right: everything has MIDI in. 14-bit controllers (a coarse CC and a fine CC 32 higher), NRPN and pitch bend
-give 16,384 steps, about 0.6 mV over 10 V. MIDI 2.0's Universal MIDI Packet has 32-bit controllers, per-note controllers
-and jitter reduction timestamps, and Network MIDI 2.0 (UDP), released 2024-11-06, adds sessions and discovery.
+What it gets right: everything has MIDI in.
 
-Why not as it is: MIDI is events, not a sampled signal. A CV is sent only when it changes, with no rate, so a receiver
-cannot tell a held value from a lost one. MIDI 1.0 has no timestamps, so network jitter lands on the voltage. MIDI 2.0
-over the network is new, little supported, and still event shaped; no vintage synth speaks it.
+- 14-bit controllers, NRPN and pitch bend give 16,384 steps, about 0.6 mV over 10 V. A 14-bit controller is a coarse CC
+  and a fine CC 32 higher.
+- MIDI 2.0's Universal MIDI Packet has 32-bit controllers, per-note controllers and jitter reduction timestamps.
+- Network MIDI 2.0 (UDP), released 2024-11-06, adds sessions and discovery.
 
-What we took: MIDI is an **output** (`receive --midi`): each channel as a 14-bit CC pair, pitch bend or NRPN, events as
-notes, so VCV Rack, a DAW or an Expert Sleepers FH-2 gets it. And the idea of exact event timestamps. voltergeist can
-now carry any MIDI message timed on the shared clock (a MIDI frame, PROTOCOL.md 4.4); MIDI stays at the edges.
+Why not as it is: MIDI is events, not a sampled signal.
+
+- A CV is sent only when it changes, with no rate, so a receiver cannot tell a held value from a lost one.
+- MIDI 1.0 has no timestamps, so network jitter lands on the voltage.
+- MIDI 2.0 over the network is new, little supported, and still event shaped. No vintage synth speaks it.
+
+What we took:
+
+- MIDI as an **output** (`receive --midi`), so VCV Rack, a DAW or an Expert Sleepers FH-2 gets it. Each channel goes out
+  as a 14-bit CC pair, pitch bend or NRPN, and events as notes.
+- The idea of exact event timestamps.
+
+voltergeist can now carry any MIDI message timed on the shared clock (a MIDI frame, PROTOCOL.md 4.4). MIDI stays at the
+edges.
 
 ### AES67, Dante, JackTrip: CV as audio
 
 What it gets right: a DC-coupled audio interface (an Expert Sleepers ES-8, ES-9 or NTX-8CV) turns audio channels into
-voltages, 24 bit at 48 kHz, so audio-rate modulation works, and JackTrip or SonoBus carries it.
+voltages, 24 bit at 48 kHz. So audio-rate modulation works, and JackTrip or SonoBus carries it.
 
-Why not as it is: 1.15 Mbit/s per channel uncompressed, two audio interfaces' buffers in the path, and a dropout is a
-step in a pitch CV. Opus or WebRTC's voice processing would mangle DC. It is the right tool for the few channels that
-must be audio rate, and the wrong one for twenty knobs.
+Why not as it is:
+
+- 1.15 Mbit/s per channel uncompressed.
+- Two audio interfaces' buffers in the path.
+- A dropout is a step in a pitch CV.
+- Opus or WebRTC's voice processing would mangle DC.
+
+It is the right tool for the few channels that must be audio rate, and the wrong one for twenty knobs.
 
 What we took: nothing in the wire. voltergeist can drive an NTX-8CV as an output, and the two can run side by side on
 one clock.
 
 ### Ableton Link
 
-Tempo, beat and phase between apps on a network. It keeps a band in time; it carries no control values. A voltergeist
+Tempo, beat and phase between apps on a network. It keeps a band in time. It carries no control values. A voltergeist
 stream can sit beside it.
 
 ## Prior art

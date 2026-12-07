@@ -2,12 +2,12 @@
 
 `voltergeist.h` is the protocol of `PROTOCOL.md` in plain C, one header, for plugin hosts (VCV Rack, Max, Pure Data,
 CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Daisy Seed, Teensy). The JavaScript in
-`src/` stays the reference; both pass the same vectors in `vectors/`.
+`src/` stays the reference. Both pass the same vectors in `vectors/`.
 
 - No allocation: the caller passes every buffer. No global state. No dependencies beyond `<stdint.h>`, `<stddef.h>`
-  and `<string.h>`; no `<math.h>`.
+  and `<string.h>`. No `<math.h>`.
 - Numbers are read and written byte by byte, so it is correct on any CPU. It needs `float` as IEEE binary32 and
-  `double` as binary64 (every ARM, x86 and RISC-V target; not AVR, where `double` is 32 bits).
+  `double` as binary64. That holds on every ARM, x86 and RISC-V target, but not AVR, where `double` is 32 bits.
 - Decoding is zero copy: a decoded frame points into the buffer it was read from, and accessors read the values.
 - Compiles as C++ too.
 
@@ -40,9 +40,13 @@ seq 101: 0.25 1
 The core encodes and decodes frames and plays them out on time. Moving the bytes, the clock source, the DAC and
 electrical safety are the caller's.
 
-Three sizes can be set before the implementation include: `VG_CLOCK_KEEP` (pongs the clock estimator keeps, default
-120, as the reference), `VG_EVENT_SEEN` (event seqs remembered to drop repeats, default 256; the reference keeps 4096)
-and `VG_JSON_DEPTH` (how deep a MAP's JSON may nest, default 32).
+Three sizes can be set before the implementation include:
+
+| define | what it sizes | default |
+| --- | --- | --- |
+| `VG_CLOCK_KEEP` | pongs the clock estimator keeps | 120, as the reference |
+| `VG_EVENT_SEEN` | event seqs remembered to drop repeats | 256. The reference keeps 4096. |
+| `VG_JSON_DEPTH` | how deep a MAP's JSON may nest | 32 |
 
 ## Decode a frame
 
@@ -90,15 +94,29 @@ s.map = 1; s.channels = 2; s.format = VG_F32; s.count = 3; s.f32 = values;
 size_t n = vg_encode_samples(out, sizeof out, &h, &s);       /* 48 bytes, or 0 when refused */
 ```
 
-For `VG_I16` and `VG_I24` pass raw integers in `s.ints` (`vg_from_unit` scales a value in the channel's unit to one).
-`s.offsets` (k offsets, the first 0, never decreasing) sets the I flag, `s.redundant` the R flag. Every encoder returns
-the length or 0, and with `out` NULL returns the length it needs. An encoder refuses anything a reader would reject:
-a NaN or infinite clock or value, kind 0, more repeats than new samples, a MAP whose JSON breaks the key table, a
-frame over `VG_FRAME_MAX` (65535 bytes, PROTOCOL.md 1.2; `vg_decode` rejects a longer one as `length`).
+The other fields of `vg_samples_in`:
 
-The others: `vg_encode_events`, `vg_encode_midi` (an array of `vg_midi_msg`; each message is checked with
-`vg_midi_check`, which a receiver can call too), `vg_encode_map` (id plus JSON bytes), `vg_encode_hello`, `vg_encode_ping`,
-`vg_encode_pong`, `vg_encode_clock`, `vg_encode_report`, and `vg_encode_raw` for a type this library does not know.
+- `s.ints` holds raw integers for `VG_I16` and `VG_I24`. `vg_from_unit` scales a value in the channel's unit to one.
+- `s.offsets` sets the I flag. It holds k offsets, the first 0, never decreasing.
+- `s.redundant` sets the R flag.
+
+Every encoder returns the length, or 0 when it refuses. With `out` NULL it returns the length it needs.
+
+An encoder refuses anything a reader would reject:
+
+- a NaN or infinite clock or value
+- kind 0
+- more repeats than new samples
+- a MAP whose JSON breaks the key table
+- a frame over `VG_FRAME_MAX`, which is 65535 bytes (PROTOCOL.md 1.2). `vg_decode` rejects a longer one as `length`.
+
+The other encoders:
+
+- `vg_encode_events`
+- `vg_encode_midi` takes an array of `vg_midi_msg`. Each message is checked with `vg_midi_check`, which a receiver can call too.
+- `vg_encode_map` takes an id plus JSON bytes.
+- `vg_encode_hello`, `vg_encode_ping`, `vg_encode_pong`, `vg_encode_clock`, `vg_encode_report`
+- `vg_encode_raw` writes a type this library does not know.
 
 ## Byte streams (TCP, serial)
 
@@ -118,22 +136,30 @@ while (len) {
 
 `vg_stream_wrap(out, cap, frame, len)` puts the u16 length in front of a frame for sending.
 
-For a raw UART, where bytes can be corrupted, PROTOCOL.md 1.1 gives COBS and CRC-16 framing instead, chosen per link:
-`vg_cobs_wrap(out, cap, frame, len)` writes at most `VG_COBS_MAX(len)` bytes ending in one zero, and a `vg_cobs_reader`
-(`vg_cobs_init`, then `vg_cobs_feed` as `vg_reader_feed`) counts and skips bad packets (`bad_cobs`, `bad_crc`,
-`oversize`) and resynchronises at the next zero. `vg_crc16` is CRC-16/CCITT-FALSE.
+For a raw UART, where bytes can be corrupted, PROTOCOL.md 1.1 gives COBS and CRC-16 framing instead, chosen per link.
+
+- `vg_cobs_wrap(out, cap, frame, len)` writes at most `VG_COBS_MAX(len)` bytes ending in one zero.
+- A `vg_cobs_reader` is set up with `vg_cobs_init`, then fed with `vg_cobs_feed` as `vg_reader_feed` is.
+  It counts and skips bad packets (`bad_cobs`, `bad_crc`, `oversize`) and resynchronises at the next zero.
+- `vg_crc16` is CRC-16/CCITT-FALSE.
 
 ## Clock and playout
 
-`vg_clock_est` keeps the last 120 pongs and gives the median offset of the fastest third (PROTOCOL.md 5.3):
-`vg_clock_pong(&e, &pong_frame, t3)`, then `vg_clock_get(&e, &best)`. `vg_playout` plays samples out of a fixed buffer
-the caller gives it (`vg_slot` per sample plus `channels` floats per sample), holding or interpolating over gaps;
-`vg_event_playout` hands back due events in clock order. Both take the time on the sender's clock, as the reference
-does: `T = receiver_now - offset - delay`. A read behind the playhead (a clock corrected backwards) reads at the
-playhead, so it holds rather than reading empty. Set `play.hold` to one flag per channel, non zero where the map's
-channel says `interp` `"hold"` (`vg_map_channel` gives `interp_hold`), and that channel steps at each sample's time
-instead of ramping. When a sample buffer is full the oldest sample is dropped and counted in
-`overflow`; a full event buffer refuses the newcomer and counts it.
+`vg_clock_est` keeps the last 120 pongs and gives the median offset of the fastest third (PROTOCOL.md 5.3). Call
+`vg_clock_pong(&e, &pong_frame, t3)`, then `vg_clock_get(&e, &best)`.
+
+- `vg_playout` plays samples out of a fixed buffer the caller gives it, holding or interpolating over gaps. The buffer
+  is a `vg_slot` per sample plus `channels` floats per sample.
+- `vg_event_playout` hands back due events in clock order.
+
+Both take the time on the sender's clock, as the reference does: `T = receiver_now - offset - delay`. A read behind the
+playhead reads at the playhead, so it holds rather than reading empty. That happens when a clock is corrected backwards.
+
+Set `play.hold` to one flag per channel, non zero where the map's channel says `interp` `"hold"`. `vg_map_channel`
+gives `interp_hold`. That channel then steps at each sample's time instead of ramping.
+
+When a sample buffer is full the oldest sample is dropped and counted in `overflow`. A full event buffer refuses the
+newcomer and counts it.
 
 ## Safety limits
 
@@ -159,16 +185,18 @@ make example          # example.c, the smallest encode and decode
 ```
 
 8,892 checks and all 38 traces pass in an arm64 container (2026-12-06). The same C also builds as WebAssembly, a third
-check on a 32 bit target with no libc; that build is experimental and the pages use the JS library.
+check on a 32 bit target with no libc. That build is experimental and the pages use the JS library.
 
 ## Where it differs from the JS reference
 
-- A MAP's JSON may nest at most `VG_JSON_DEPTH` (32) deep here; JS accepts any depth.
+- A MAP's JSON may nest at most `VG_JSON_DEPTH` (32) deep here. JS accepts any depth.
 - Numbers in a MAP are read without `strtod`, so a value within a rounding step of the largest double may be judged
   finite where JS says infinite.
-- The event playout remembers the last 256 event seqs for repeats (JS 4096), and both playouts have the capacity the caller gives them (JS: 16,384 samples and 4,096 events per stream; the
-  full-buffer rules are the same).
+- The event playout remembers the last 256 event seqs for repeats (JS 4096).
+- Both playouts have the capacity the caller gives them. JS has 16,384 samples and 4,096 events per stream. The
+  full-buffer rules are the same.
 - The encoder refuses NaN and infinite numbers and out of order offsets, which the JS encoder writes without checking.
 - There is no receiver object here, so the SysEx policy is the caller's: drop a message whose first byte is F0 unless
-  the owner allowed SysEx. `vg_midi_at` walks the records from the first, so reading every message of a frame is
+  the owner allowed SysEx.
+- `vg_midi_at` walks the records from the first, so reading every message of a frame is
   quadratic in the count (at most 255).

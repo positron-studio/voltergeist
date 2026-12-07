@@ -11,10 +11,16 @@ https://voltergeist.positron.studio/. Marked RUN: run on 2026-12-07. Everything 
 ## Native C compiles only in containers
 
 The author's Mac is managed (endpoint security kills locally compiled binaries). **Never run `cc`, `make`, `clang` or
-a built binary on the host.** Node, and `.wasm` under Node, are fine. Docker is up and these images exist locally
-(built 2026-12-06): `vgr-build` (clang 19, gcc, mingw, make; no node), `vgr-lin` (old glibc gcc), `vgr-rack` (VCV Rack
-Free 2.6.6 for Linux), `vgr-tools` (node 24, panel tools). Mount the repository read-only and work in a copy unless
-the job is to write build output.
+a built binary on the host.** Node, and `.wasm` under Node, are fine.
+
+Docker is up and these images exist locally (built 2026-12-06):
+
+- `vgr-build`: clang 19, gcc, mingw, make. No node.
+- `vgr-lin`: old glibc gcc
+- `vgr-rack`: VCV Rack Free 2.6.6 for Linux
+- `vgr-tools`: node 24, panel tools
+
+Mount the repository read-only and work in a copy unless the job is to write build output.
 
 **C core** (RUN: `8892 passed, 0 failed`, then `38 of 38 ... 363 steps, 0 failed`):
 
@@ -25,8 +31,11 @@ docker run --rm -v "$PWD":/repo:ro vgr-build sh -c 'cp -rp /repo/c /tmp/c && cp 
 
 `touch` is needed because make otherwise regenerates `vectors.h` and `traces.h` with node, which `vgr-build` lacks
 (`make: node: No such file or directory`). After changing `vectors/` or `PROTOCOL.md`'s traces, regenerate on the
-host first: `node c/gen-vectors.mjs && node c/gen-traces.mjs` (idempotent). Sabotage builds (RUN, both exit 1):
-`clang -std=c99 -O2 -DTR_SABOTAGE -o ts trace.c && ./ts`, and the same with `-DTR_SABOTAGE_LOSS`.
+host first: `node c/gen-vectors.mjs && node c/gen-traces.mjs` (idempotent).
+
+Sabotage builds (RUN, both exit 1): `clang -std=c99 -O2 -DTR_SABOTAGE -o ts trace.c && ./ts`, and the same with
+`-DTR_SABOTAGE_LOSS`.
+
 Makefile targets: `test`, `example`, `trace`, `asan`, `ubsan` (where ASan cannot run, e.g. a Pi 4 kernel), `cpp`,
 `wasm`, `wasm-test`, `clean`. Test matrix, trace internals and the wasm numbers: `c-tests.md` in this folder.
 
@@ -45,8 +54,10 @@ docker run --rm -v "$PWD":/repo -v /Library/Developer/CommandLineTools/SDKs/MacO
 ```
 
 The Rack SDKs are unpacked in `plugins/vcv/.sdk/<target>/Rack-SDK` (git-ignored, present). `docker/lin.Dockerfile`
-says lin-x64 should build against glibc 2.31 (`vgr-lin`) so it loads wherever Rack does; which image built the
-current lin-x64 file is not recorded. Rebuilding an image: `docker build -t vgr-build -f plugins/vcv/docker/build.Dockerfile
+says lin-x64 should build against glibc 2.31 (`vgr-lin`) so it loads wherever Rack does. Which image built the
+current lin-x64 file is not recorded.
+
+Rebuilding an image: `docker build -t vgr-build -f plugins/vcv/docker/build.Dockerfile
 plugins/vcv/docker` (inferred from the file names; not run). `node plugins/vcv/test/decode-frames.mjs` checks TX's frames
 with the JS library. Panels: `tools/panel.mjs` in `vgr-tools`. Internals, the full test record and why the threading
 rules exist: `vcv.md` in this folder.
@@ -88,10 +99,20 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
 node build.mjs && node site-src/check.mjs; echo $?    # must print ok and 0; never pipe it, the pipe hides the exit code
 ```
 
-`check.mjs` fails on a broken internal link or anchor, an unbalanced tag, a page or script over 100 KB, a missing
-download, or an em dash or middot in `site-src/` or `build.mjs`. A link in rendered Markdown to a repository file with
-no page (the notebook, plans, research, firmware, hardware, `.claude/`) is rewritten to its GitHub `blob` or `tree`
-URL by `resolver()` in `build.mjs`; a path in `SITE` maps to its site page instead; paths under `IGNORED` stay as written.
+`check.mjs` fails on any of:
+
+- a broken internal link or anchor
+- an unbalanced tag
+- a page or script over 100 KB
+- a missing download
+- an em dash or middot in `site-src/` or `build.mjs`
+
+Links in rendered Markdown, resolved by `resolver()` in `build.mjs`:
+
+- A link to a repository file with no page (the notebook, plans, research, firmware, hardware, `.claude/`) is
+  rewritten to its GitHub `blob` or `tree` URL.
+- A path in `SITE` maps to its site page instead.
+- Paths under `IGNORED` stay as written.
 
 **Deploy** (only when the owner asks; build and check first, from the repository root, no `.env` there):
 
@@ -119,6 +140,17 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 ## Writing rules (site, READMEs, skills, comments)
 
 - No em dashes and no middots, anywhere. Use a full stop, or a colon when the second half names the first.
+- **Short paragraphs** (asked 2026-12-07: *"really long paragaphs. avoid. review all text"*):
+  - A paragraph is at most about 3 sentences and about 60 words. A sentence carries one fact.
+  - A run of parallel facts (parameters, return values, refusal cases, flags, steps, conditions) is a bullet list or
+    a small table, one item per line, under a short lead sentence. Model: the `vg_samples_in` fields and the encoder
+    refusals in `c/README.md` ("Encode SAMPLES").
+  - A parenthetical that holds a fact becomes its own sentence or list item.
+  - No semicolon gluing two facts: split them.
+  - When splitting, keep every fact, number, reference and link, add no claim and do not change the meaning.
+  - `PROTOCOL.md` may be split and listed freely, but every MUST, SHOULD and MAY, every number, the section numbers
+    and headings (cited elsewhere as "PROTOCOL.md 6.1") and the existing tables stay as they are.
+  - Measure: split on blank lines, skip headings, tables, lists, code and HTML, count words. Nothing over 70.
 - **"protocol"** is the one word for the format (not "spec", not "wire format"); the file is `PROTOCOL.md`.
 - **"C"**, not "C99", in prose (the compiler flag `-std=c99` stays).
 - The headline is **"Control voltage over the network."**
