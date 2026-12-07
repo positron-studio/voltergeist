@@ -186,20 +186,16 @@
 <p>The same people make <a href="https://github.com/nanassound/midimesh_esp32">midiMESH</a>: ESP32 controllers that send 7 bit MIDI CC in UDP broadcasts, about 7 times a second, with no clock. Its announced CV module, network MIDI to CV, is not published.</p>
 
 <h2 id="others">Other network CV hardware</h2>
-<p>These exist and work. All are 12 bit over Wi-Fi, fed by OSC, MIDI or a WebSocket, and none stamps samples or plays them on a shared clock.</p>
-<ul>
-<li><a href="https://nime.org/proceedings/2019/nime2019_paper079.pdf">20N02</a> (MIT Media Lab, NIME 2019): an ESP8266 and a 12 bit I2C DAC, over WebSocket.</li>
-<li><a href="https://modulargrid.net/e/rebel-technology-open-sound-module">Rebel Technology Open Sound Module</a>: 2 CV in and 2 out, 12 bit, OSC.</li>
-<li><a href="https://modulargrid.net/e/instruo-aither">Instruō Aithēr</a>: 4 channels at ±10 V from OSC or MIDI.</li>
-<li><a href="https://instrumentsofthings.com/products/2-4sink">Instruments of Things 2.4SINK</a>: 16 outputs, 12 bit, OSC, Bluetooth MIDI and Ableton Link.</li>
-</ul>
+<p>These exist and work. None stamps samples or plays them on a shared clock.</p>
+<div class="table"><table>
+<thead><tr><th>module</th><th>outputs</th><th>fed by</th></tr></thead>
+<tbody>
+<tr><td><a href="https://nime.org/proceedings/2019/nime2019_paper079.pdf">20N02</a> (MIT Media Lab, NIME 2019)</td><td>3, from one 12 bit I2C DAC</td><td>WebSocket over Wi-Fi, a whole signal cached before it plays</td></tr>
+<tr><td><a href="https://modulargrid.net/e/rebel-technology-open-sound-module">Rebel Technology Open Sound Module</a></td><td>2 CV and 2 triggers, 12 bit</td><td>OSC over Wi-Fi</td></tr>
+<tr><td><a href="https://modulargrid.net/e/instruo-aither">Instruō Aithēr</a></td><td>4, ±10 V</td><td>OSC or MIDI over Wi-Fi</td></tr>
+<tr><td><a href="https://instrumentsofthings.com/products/2-4sink">Instruments of Things 2.4SINK</a></td><td>16, 12 bit</td><td>OSC over Wi-Fi, Bluetooth MIDI, Ableton Link</td></tr>
+</tbody></table></div>
 <p>The full survey, with dates and sources: <a href="https://github.com/positron-studio/voltergeist/blob/main/research/prior-art-2026-12-06.md">prior art</a>.</p>
 
-<h2 id="next">What comes next</h2>
-<ol>
-<li>Wire the MCP4728 board to the Pi, and then to the Pico.</li>
-<li>Measure the voltage accuracy, the timing and what the outputs do when the sender stops.</li>
-<li>Build an op-amp stage for Eurorack levels.</li>
-</ol>
 <p>The full notes, prices and the other parts considered are in the repository: <a href="https://github.com/positron-studio/voltergeist/blob/main/notebook/hardware-research.md">hardware research</a>, <a href="https://github.com/positron-studio/voltergeist/tree/main/firmware/pico">firmware/pico</a> and <a href="https://github.com/positron-studio/voltergeist/tree/main/hardware">hardware</a>.</p>
 </article>
