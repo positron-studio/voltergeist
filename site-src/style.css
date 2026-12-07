@@ -218,3 +218,8 @@ svg .warn { fill: var(--warn); font-size: 10px; }
 .path svg { min-width: 520px; }
 .path .path-v { display: none; max-width: 300px; margin: 0 auto; }
 @media (max-width: 640px) { .path .path-h { display: none; } .path .path-v { display: block; min-width: 0; } }
+
+/* Copy buttons on code blocks (copy.mjs): plain text, top right, outside the block's own scroll. */
+.codebox { position: relative; }
+.codebox .copy { position: absolute; top: 6px; right: 6px; font: 11px var(--mono); color: var(--dim); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 2px 8px; cursor: pointer; }
+.codebox .copy:hover, .codebox .copy:focus-visible { color: var(--accent); border-color: var(--accent); }

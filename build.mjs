@@ -224,7 +224,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
 page({ path: '', file: '404.html', title: 'Not found', description: 'Not found.', here: '', body: '<article class="doc"><h1>Not found</h1><p>Nothing lives at this address. The pages are listed at the top, and the home page is <a href="/">here</a>.</p></article>' });
 
 // Static files: the stylesheet, the icon, the demo, the browser pages and the library they import.
-for (const f of ['style.css', 'favicon.ico', 'apple-touch-icon.png', 'og.png', 'demo.mjs', 'timing-model.mjs', 'toc.mjs', 'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2']) copy(`site-src/${f}`, f);
+for (const f of ['style.css', 'favicon.ico', 'apple-touch-icon.png', 'og.png', 'demo.mjs', 'timing-model.mjs', 'toc.mjs', 'copy.mjs', 'fonts/jetbrains-mono-latin-400-normal.woff2', 'fonts/jetbrains-mono-latin-600-normal.woff2']) copy(`site-src/${f}`, f);
 copy('LICENSE', 'licence.txt');
 for (const d of DOWNLOADS) copy(d.from, d.to);
 for (const p of PICTURES) copy(p, p);
