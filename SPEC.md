@@ -4,11 +4,10 @@ A binary wire format for control voltage (continuous sampled signals) and events
 machines, over UDP datagrams or WebSocket binary messages. One frame is one datagram or one message. On a byte stream
 (TCP, serial) each frame carries a length prefix (section 1.1).
 
-Status: draft v1, 2026-12-06; the owner's answers to the open questions are in section 10, six rules the C core
-asked to have stated are in section 11, two v1.x additions (MIDI frames, safety limits) in section 12, and what the
-protocol review of 2026-12-06 made explicit, with the receiver behaviours the owner then decided for the freeze, in
-section 13. Nothing is frozen until the owner says so. There is no
-negotiation: a reader accepts version 1 and rejects anything else (section 2.3).
+Status: draft v1, 2026-12-06, with the v1 freeze decisions of 2026-12-06 and the clarifications of 2026-12-07 in it.
+Nothing is frozen until the owner says so. There is no negotiation: a reader accepts version 1 and rejects anything
+else (section 2.3). This document states the rules; how each one was decided, and why, is in
+`notebook/spec-history.md` (section 10). Appendix A walks a minimal sender and receiver, and is not normative.
 
 The words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -328,7 +327,8 @@ degrades to a ramp in this reader.
   starts with one is a reject (`json`); RFC 8259 section 8.1 says a writer MUST NOT add one. Nothing has to strip it.
 **Map ids are immutable.** Within a stream, a sender MUST NOT send different JSON under a map id it has used: a
 changed map gets a new map id, and re-sending the same map keeps its id. A MAP's `clock` is its send time and MUST NOT
-go backwards within a stream (section 6.5).
+go backwards within a stream (section 6.5). A receiver orders maps by `clock`, never by id (the lifecycle below), so
+ids need not increase and nothing wraps; a sender that has used all 65,535 ids in one stream starts a new stream id.
 
 **Lifecycle.** What a receiver does with each MAP frame, in this order:
 
@@ -639,6 +639,11 @@ The reference marks them `lost: true`, with no seq. A closing gate off or note o
 open is not sent. With the setting off, a receiver closes nothing, and a lost gate off or note off leaves the gate open
 or the note sounding until the next event on that channel or note.
 
+**Panic.** v1 has no panic or reset on the wire: a frame that closes everything would be a remote control of the
+outputs, which section 6.1 leaves with the instrument's owner. A receiver that drives hardware SHOULD give its owner a
+local way to do the same at once: close every gate and note it holds open as above, send all notes off on its MIDI
+outputs, and move every samples output to its fallback (section 6.3). The reference receivers do not have one yet.
+
 Closing on loss covers gates and notes of EVENTS streams. MIDI streams (section 4.4) are not tracked in v1; a receiver
 that plays MIDI MAY send its own all notes off on the same three conditions. Proposed for v1.x, not part of v1: a
 periodic state snapshot per events stream, so that state converges after loss without closing anything that was meant
@@ -675,7 +680,10 @@ to stay on (plans/plan-v1-freeze.md has its intended shape; RTP-MIDI's recovery 
 - **Several receivers.** Each receiver plays a stream at its own D on its own estimate of the offset. v1 promises
   timing that is faithful at each receiver, not that two receivers play an event at the same moment. Receivers that are
   given the same D and whose offsets are good agree to within the sum of their offset errors; v1 has no shared
-  presentation clock and does not try to.
+  presentation clock and does not try to. The clock exchange is between two peers: CLOCK carries one offset, so a
+  sender that pings several receivers directly sends each its own CLOCK, and where every receiver in a relay room
+  answers one sender's PING, the answers mix in one estimator and the offset is wrong. The reference tools have this
+  limitation, so they run one receiver per room.
 
 ### 6.6 Bounds
 
@@ -763,7 +771,7 @@ defaults unless the trace is about one of them; a receiver under test is configu
 
 Each trace has a status. **defined**: this document states the behaviour and means it. **limitation**: this document
 states the behaviour and states it as a limitation (sections 6.3, 6.6), open to change. **pending**: this document does
-not decide; the trace runs, with nothing expected (none is pending since the freeze decisions of section 13). A
+not decide; the trace runs, with nothing expected (none is pending since the v1 freeze decisions, `notebook/spec-history.md`). A
 receiver conforms when it matches every defined trace of its profiles (section 8.2); matching the limitation traces
 says it behaves as the reference does today. `test/traces.test.mjs` runs them through the JavaScript receiver and
 `c/trace.c` through a receiver built on the C core; both pass every trace, and each fails a trace when the behaviour
@@ -789,6 +797,11 @@ MAP lifecycle (section 4.3); applies the stale and forget timeouts, fallbacks, r
 it passes every defined trace whose profile is `core` (28 of the 38 in `vectors/traces.json`) and decodes every
 SAMPLES, MAP and CLOCK vector as section 8 says.
 
+Appendix A walks a core sender and the parts every receiver has, from this document alone. `docs/minimal-receive.mjs`
+is those parts in about 100 lines with no library, checked against the SAMPLES and MAP vectors by
+`test/minimal.test.mjs`. It holds rather than interpolates, guesses the offset from transit and has no lifecycle,
+timeouts or limits, so it is not a conforming core receiver.
+
 **Optional profiles**, each of which adds to the core:
 
 | profile | adds | traces |
@@ -812,148 +825,52 @@ SAMPLES, MAP and CLOCK vector as section 8 says.
   default a value only when it changed (at most 200 Hz per address), with `--osc-steady <Hz>` every channel's current
   value every period; events at once.
 
-## 10. Decided (2026-12-06)
+## 10. Change classes and history
 
-The thirteen questions this draft left open, as the owner answered them, each with its reason.
+Every change to this draft has a class. **doc** changes no byte and no reader's verdict; **receiver** changes what
+receivers do with frames they already accept (no byte changes, observable, so it is in the traces); **v1.x** is an
+addition an old reader skips or ignores (section 2.3); **sender** is a new MUST on senders that changes no reader;
+**v2** changes the meaning of bytes v1 already defines. No change so far is v2.
 
-1. **Stream id stays u16**, picked at random by the sender at start and picked again on a clash (section 2). The head
-   stays 16 bytes, and a clash only matters where sources merge, which a relay can see and report.
-2. **n and format stay in every SAMPLES frame.** Two bytes buy a frame that parses with no map and a stale map caught
-   even when a map id was reused.
-3. **Map id 0 means no map, raw values** (section 4.1), no longer a reject; EVENTS too, the channel being an index. A
-   quick sender or a sensor can stream without writing a map; a MAP still cannot use id 0.
-4. **Integer scaling is by the map's min and max, and to -1..1 without them or without a map.** Symmetric and
-   already implemented; an explicit scale and offset would be a second way to say the same thing.
-5. **Exact length stays strict for datagrams and WebSocket messages; byte streams get a u16 length prefix** (section
-   1.1). Padding hides bugs, and TCP or serial needs framing that the datagram does not.
-6. **Event redundancy is sending each EVENTS frame twice**, now the recommended practice (section 4.2); r for events is
-   unchanged. A copy costs one small frame and needs no new rule.
-7. **No fifth event kind, note stays u16.** A value step at an exact time is an irregular SAMPLES frame of one sample.
-8. **Late events fire if at most 10 ms late and are dropped if later**, both counted in REPORT (`late fired` in the
-   reserved bytes, `late` for drops; section 6), the threshold a receiver setting. A slightly late gate off must
-   still close the gate; a trigger far too late is a wrong beat.
-9. **Clock through a relay is two legs, and the relay never rewrites frames** (section 5.4). Frames stay the same
-   bytes end to end, which a MAC will need.
-10. **Versions** (section 2.3): what an old reader can skip is v1.x, any change to the meaning of existing bytes is v2,
-    and a reader rejects an unknown version.
-11. **Seq wraps at 2^32**, extended by the receiver. 49.7 days at 1 kHz is longer than a session, and REPORT's highest
-    seq mod 2^32 is RTCP's choice too.
-12. **Extension type 1 is reserved for authentication** (a key id and a MAC, layout not defined; section 2.1). Until
-    it is defined, run on trusted networks or behind a relay with keys; a reader that does not implement it skips it.
-13. **Steady OSC is an option**: `receive --osc host:port --osc-steady <Hz>` sends every channel's current value every
-    period; changes only stays the default. Some hosts want a steady stream, most want less traffic.
+How each rule was decided, with its reasons, is in `notebook/spec-history.md`, moved there verbatim on 2026-12-07 so
+that this document holds rules: the thirteen questions decided on 2026-12-06 (formerly section 10), the six rules
+stated for the C core (11), the v1.x additions of MIDI frames and safety limits (12), what the protocol review of
+2026-12-06 made explicit (13) and the v1 freeze decisions with their traces (13.1). The clarifications of 2026-12-07,
+all doc, are listed in `reviews/consolidated-review-response-2026-12-07.md`.
 
-## 11. Stated for the C core (2026-12-06)
+## Appendix A. A minimal sender and receiver (not normative)
 
-Writing `c/voltergeist.h` from this document found six places where only the JavaScript said what happens. Each is now
-a rule; where the JavaScript was not clearly wrong, its behaviour became the rule.
+What the smallest useful pair does, from the sections above alone.
 
-1. **An unknown type's flags** (section 2): the head is checked (size, version, reserved bit 3, finite clock, the
-   extension's length with X); `I`, `R` and the body are not. This is what the JavaScript did.
-2. **A byte order mark** (sections 4.3 and 5.1) has no special meaning: a MAP starting with one is not JSON, a HELLO
-   name keeps it. The JavaScript used to drop it (`TextDecoder`'s default) and now does not; this is the choice that
-   needs no code in C.
-3. **A JSON key given twice** keeps its last value (section 4.3), as `JSON.parse` and the C scanner already did;
-   forbidding duplicates would make a C reader remember every key.
-4. **rate** is a finite number above 0 (section 4.3), as both implementations already checked.
-5. **A frame is at most 65535 bytes** (section 1.2), so every frame fits the byte stream prefix; new in both. UDP's
-   1,200 bytes stays advice.
-6. **The order of reject checks is not normative** (section 8); a frame with several faults may report any of them.
+**Sender** (the core sender of section 8.2). Pick a stream id at random, 1 to 65535. For each batch of k samples of n
+channels write one SAMPLES frame: byte 0 `0x12` (version 1 and I) when k is above 1, `0x10` when k is 1; type 1; the
+stream id; seq the number of the batch's first sample (from 0, counting every sample); clock that sample's time in
+microseconds from a monotonic clock, as an f64; then n, format 1 (`f32`), map id 0, k, r 0 and two reserved zero
+bytes; with I, k `i32` offsets from the first sample (the first 0); then the values, sample by sample. No MAP, no JSON,
+no PING. Send each frame as one UDP datagram under about 1,200 bytes (section 1.2).
 
-## 12. Added in v1.x (2026-12-06)
+Two samples of one channel, 0.5 at 1 s and 1.0 ten milliseconds later, on stream 7 from seq 0, 40 bytes:
 
-Both are additions an old v1 reader skips or ignores (section 2.3).
+```text
+12 01 07 00 00 00 00 00   version 1 and I, type 1 SAMPLES, stream 7, seq 0
+00 00 00 00 80 84 2e 41   clock 1,000,000 us, f64
+01 01 00 00 02 00 00 00   n 1, format f32, map id 0, k 2, r 0, reserved
+00 00 00 00 10 27 00 00   offsets 0 and 10,000 us
+00 00 00 3f 00 00 80 3f   values 0.5 and 1.0, f32
+```
 
-1. **MIDI frames** (type 4, section 4.4). voltergeist can carry any MIDI 1.0 message timed on the shared clock, so a
-   remote player's controller or sequencer reaches an instrument with its timing intact. Every message carries its
-   status byte, SysEx is off by default in every receiver and at most 1024 bytes, and real-time bytes are allowed.
-2. **Safety limits** (`clamp` and `slew` in a MAP channel, section 6.1), enforced by the receiver before every output,
-   with the receiver's own limits winning. Historic instruments need a bound on what a remote sender can do to a
-   voltage. Patchwerk (MIT, 2012) set each patch's voltage ranges in a configuration file on the instrument's side, and
-   the 20N02 (NIME 2019) named a security layer as future work (`research/prior-art-2026-12-06.md`).
+**Receiver**, the parts every receiver has:
 
-## 13. Made explicit after the protocol review (2026-12-06)
+1. Check the head (section 2): 16 to 65,535 bytes, version 1, flag bit 3 clear, a finite clock; with X, skip the
+   extension. A version 1 frame of a type it does not read is skipped, not rejected (section 2.2).
+2. Check the body (section 4.1): the exact length, the offsets, finite values. A fault rejects that frame and never
+   the connection.
+3. Key the stream by source and stream id. Sample i is at `clock + offset[i]` with I, at `clock` when k is 1, and at
+   `clock + i x 1e6 / rate` with a MAP's rate otherwise.
+4. Sample i is number `seq + i`; extend it (section 6.2) and keep only the first copy of each.
+5. Without CLOCK, take the offset as the smallest `arrival - clock` seen on the stream (section 6).
+6. Play each sample at `clock + offset + D` on the receiver's clock, holding the last value between samples, over
+   loss and over underrun (section 6).
 
-An outside review (`reviews/spec-review-2026-12-06.md`; the answer, finding by finding, is
-`reviews/spec-review-response-2026-12-06.md`) asked what happens under loss, reordering, clock changes, restart and
-disconnection. Nothing here changes a byte on the wire. Where the reference already behaved one way, that is now
-written down; where the behaviour can leave an instrument in a wrong state, it is written down as a limitation, with
-the decision listed in `plans/plan-v1-freeze.md`.
-
-1. **R on MIDI frames** (section 2): the flag table said R was allowed on SAMPLES and EVENTS only while section 4.4 used
-   it on MIDI and both implementations accepted it. The flag text now says SAMPLES, EVENTS and MIDI.
-2. **EVENTS clock** (sections 2, 4.2): the head said the clock is the first event's while the event table allowed a
-   first offset above 0. The clock is what the offsets count from; writers put the first event's clock there.
-3. **Steps** (section 4.2): one irregular sample does not step under linear interpolation; two samples at one clock do.
-4. **SysEx** (section 4.4): "any MIDI 1.0 message" now says except SysEx over 1024 bytes.
-5. **Frame size against UDP** (section 1.2), **min and max** (4.1), **HELLO roles 4 to 255** (5.1), **PONG and CLOCK
-   values finite** (5.3, 5.4), **REPORT counting** (5.5).
-6. **Map lifecycle** (section 4.3), with two limitations: a delayed old MAP rolls back, a map change drops buffered
-   samples. Both were removed by 13.1, items 4 and 9.
-7. **Limits are not a safety guarantee** (section 6.1): sender metadata, receiver-local limits and hardware protection
-   are separate, and the first output is not slewed (a start value since 13.1, item 3).
-8. **Order, repeats, seq extension** (6.2), **stream lifecycle** (6.3), **state lost with an event** (6.4), **clocks**
-   (6.5), **bounds** (6.6), **transports** (7.1), **behavioural traces** (8.1).
-
-Two reference fixes came with them, neither on the wire: the JavaScript receiver placed a stream's first seq in cycle
-0, so a frame from before a wrap that arrived second sorted 2^32 after it and the stream stalled (trace
-`sequence-wrap-reordered-first`); and its playouts were unbounded, now 16,384 samples and 4,096 events per stream,
-with the C core's full-buffer rules.
-
-### 13.1 The v1 freeze decisions (2026-12-06)
-
-The owner accepted every recommendation of `plans/plan-v1-freeze.md`. Classes as in that plan: **doc** changes no
-byte and no reader's verdict; **receiver** changes what receivers do with frames they already accept (no byte changes,
-observable, so it is in the traces); **v1.x** is an addition an old reader skips or ignores; **sender** is a new MUST on
-senders that changes no reader. No change is v2. Both references (`src/receiver.mjs` and the C trace receiver
-`c/trace.c` over `c/voltergeist.h`) implement every receiver change, and the five traces that were pending are defined.
-
-1. **Lost state** (section 6.4), *receiver*: closing on loss, on by default. A seq gap that repeats did not repair by
-   the time the playhead reaches it, a gate or note event dropped for lateness, silence past the stale timeout, or a
-   detected restart fires a gate off and a note off for everything held open. Traces `lost-note-off` (was pending),
-   `lost-note-off-policy-off`, `lost-gap-repaired`, `lost-gap-next-event`, `gate-closed-on-silence`. A periodic state
-   snapshot is proposed for v1.x in the plan, not specified.
-2. **Silence and disconnect** (section 6.3), *receiver*: a fallback per output channel (hold, a value, or the map's
-   rest value) after a timeout, the stale timeout, and the forget timeout. *v1.x*: the MAP channel key `rest` (section
-   4.3). Traces `sender-disconnect` (was a limitation, now defined: hold, then `stale`), `disconnect-fallback-value`,
-   `disconnect-fallback-rest`, `stream-forgotten`.
-3. **Limits** (section 6.1), *receiver*: a start value per channel, from which the first output slews. *doc*: a
-   receiver that drives hardware MUST apply limits of its own; the map's `clamp` and `slew` are advisory. Trace
-   `slew-from-start`.
-4. **Same id restart** (sections 4.3, 6.3), *receiver*: the stale timeout starts a stream afresh, and so does a MAP
-   whose clock is more than R (1 second) behind the stream's newest clock. Traces `sender-restart-same-id` (was a
-   limitation, now defined after five seconds of silence), `sender-restart-boot-clock`; `sender-restart-quick` keeps
-   the one case left as a limitation (a restart within the stale timeout with a clock that kept counting).
-5. **Clock corrections** (section 6.5), *receiver*: a correction slews at 1 ms per second (configurable, 0 for at
-   once) unless it is larger than 100 ms; a read behind the playhead holds instead of reading empty; events skipped
-   by a forward step fire in order, each once. A rate estimate is allowed and not specified. Traces
-   `clock-step-backwards` and `clock-step-forward` (both were pending), `clock-step-backwards-at-once`,
-   `clock-step-forward-at-once`.
-6. **Interpolation per channel** (sections 4.2, 4.3, 6), *v1.x*: the MAP channel key `interp`, `"linear"` by default,
-   `"hold"` for a zero order hold. An old reader ramps. Traces `step-single-sample` (was pending, now defined as the
-   linear ramp), `interp-hold`. Vectors `map-interp-rest`, `map-interp-number`, `map-rest-string`.
-7. **Sample period** (section 4.1), *sender*: regular frames of more than one sample need a MAP with a rate, or the I
-   flag. *doc*: learning the period from two frames with map id 0 is deprecated, and still accepted.
-8. **Stream ids** (sections 2, 5.1): u16 stays. *doc*: a relay MUST detect two sources on one id in one room, refuse
-   the later one's frames of that id and tell it. *v1.x*: HELLO role 4, clash, which needs no new type. Vector
-   `hello-clash`. The relay code is not part of this change.
-9. **MAP lifecycle** (section 4.3), *receiver*: a MAP older (by clock) than the current one is ignored; a change that
-   keeps the shape (kind, channel count, format) keeps the buffered samples. *sender*: map ids are immutable within a
-   stream. Traces `map-rollback-ignored` and `map-change-keeps-samples` (were the limitations `map-reorder-rollback`
-   and `map-change-drops-buffered`), `map-change-new-shape`.
-10. **Critical extensions** (section 2.1), *doc*: none, ever; anything a reader must understand is a new frame type.
-    Trace `unknown-critical-extension` (was pending, now defined: both frames play).
-11. **Authentication** (section 2.1), *doc*: transport security (WSS, DTLS, a keyed relay on a protected link) MUST be
-    used beyond a trusted local network, and a hardware receiver MUST NOT take frames from the internet without it; no
-    home-made cryptography.
-12. **Profiles** (section 8.2), *doc*: a core sender, a core receiver and optional profiles, each trace marked `core` or
-    `events`.
-13. **Serial framing** (sections 1.1, 7.1), *v1.x per link*: the u16 prefix stays on USB CDC and TCP; a raw UART MAY use
-    COBS with a CRC-16/CCITT-FALSE, chosen by configuration. Frames are unchanged. Implemented in `src/stream.mjs`
-    (`encodeCobs`, `cobsReader`, `crc16`) and `c/voltergeist.h` (`vg_cobs_wrap`, `vg_cobs_reader`, `vg_crc16`), the
-    C writer checked byte for byte against the JS one.
-
-New in the C core for these, all allocation free: `vg_limit_start`, `vg_playout.hold` (per channel interp hold) and a
-read behind the playhead that holds, `vg_map_channel_t.interp_hold`, `.has_rest` and `.rest`, `VG_ROLE_CLASH`, and
-the COBS and CRC-16 functions. The receiver behaviours of items 1, 2, 4 and 5 live in the receiver, which the C core
-does not have; `c/trace.c` shows them on top of it.
+A conforming core receiver adds what section 8.2 lists. `docs/minimal-receive.mjs` is steps 1 to 6 in code, and
+`docs/minimal-send.mjs` a sender built on the library.
