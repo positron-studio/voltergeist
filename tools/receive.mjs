@@ -8,7 +8,7 @@
 // with --osc sends plain OSC 1.0 to /<stream name>/<channel name>, changes only unless --osc-steady sends every period.
 // An event up to --event-late ms past its play time still fires; later ones are dropped. A REPORT goes back twice a second.
 // --mcp4728 writes a samples stream's channels to an MCP4728 DAC through i2ctransfer; --midi or --midi-cmd sends 14 bit
-// MIDI (src/mcp4728.mjs, src/midi.mjs; README.md has the wiring and the flags). MIDI frames pass through to the MIDI sink
+// MIDI (src/mcp4728.mjs, src/midi.mjs; hardware/README.md has the wiring, docs/cli.md the flags). MIDI frames pass through to the MIDI sink
 // at their playout time, SysEx only with --midi-sysex. --limit clamps and slews channels before every output, and replaces
 // the sender's map limits for those channels.
 import dgram from 'node:dgram';
