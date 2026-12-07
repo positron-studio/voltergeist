@@ -164,7 +164,7 @@ stream can sit beside it.
   or playout buffer.
 - **Play-a-Synth** and **Stompenberg FX**: real hardware played remotely, its sound streamed back.
 - **Network CV modules** ([20N02](https://nime.org/proceedings/2019/nime2019_paper079.pdf), Rebel Technology's Open Sound
-  Module, Instruō Aithēr, Instruments of Things 2.4SINK): OSC or MIDI over Wi-Fi, none with timestamps. The list is on
+  Module, Instruō Aithēr, Instruments of Things 2.4SINK): OSC, MIDI or a WebSocket over Wi-Fi, none with timestamps. The list is on
   the [hardware page](https://voltergeist.positron.studio/hardware/#others).
 - **[midiMESH](https://github.com/nanassound/midimesh_esp32)** (Nanas Sound, FOSDEM 2026): ESP32 controllers sending 7 bit MIDI
   CC in UDP broadcasts, about 7 times a second, with no clock.
