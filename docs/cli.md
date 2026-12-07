@@ -149,8 +149,9 @@ sound read through a Core Audio tap of Live with silence before as the control:
 
 - with `--midi-rate 100`: 16 notes in, 16 played, 2 runs of 2
 - with no CC stream (`--midi-stream` the gate only): 16 in, 16 played, 3 runs of 3
-- with the default 500 a second cap (about 350 pairs a second on each of 3 moving channels, 2,100 CC messages a second):
-  16 in each time, but a note was left sounding in 5 of 6 runs, so a note off was lost between IAC and Live
+- with a 500 a second cap (about 350 pairs a second on each of 3 moving channels, 2,100 CC messages a second): 16 in
+  each time, but a note was left sounding in 5 of 6 runs, so a note off was lost between IAC and Live. That is why
+  the default is now 100
 - with the track's monitoring off, 16 in and 0 played, so the sound check can fail
 - with the track's Pan mapped to CC 1 as well, 16 in, 16 played, 2 runs of 2, while the CC stream moved the knob
 
@@ -167,7 +168,7 @@ back over AbletonOSC:
 - in the set file (`.als`) the mode is `<ControllerMapMode Value="5" />`; plain Absolute is 0
 - AbletonOSC answers about 10 times a second, so the reads are 100 ms apart
 
-So into Live over IAC, keep `--midi-rate` at 100 or lower. macOS has no MIDI device file, so on a Mac use `--midi-cmd` with
+So `--midi-rate` defaults to 100 pairs a second per output, which Live over IAC takes without losing notes. macOS has no MIDI device file, so on a Mac use `--midi-cmd` with
 a program that writes to CoreMIDI, or the browser receive page with Web MIDI
 ([JS](js.md#out-to-ableton-live-over-midi)).
 

@@ -3,7 +3,7 @@
 // send --gate as the source. Linux only, alsa-utils needed; refuses any device whose card is not VirMIDI, so it never
 // writes to an instrument. Checks from what aseqdump printed: every coarse CC n (1 to 4) followed by its fine CC n + 32
 // on MIDI channel 1, the 14 bit values (square only 0 and 16383, sine spanning the range, the two ramps rising and
-// equal), at most --midi-rate 500 pairs a second per output, and the gate as note 60 on and off at 2 Hz.
+// equal), at most --midi-rate pairs a second per output (default 100), and the gate as note 60 on and off at 2 Hz.
 // --sabotage swaps channels 2 and 3 with --midi-map, and passes only if a check catches it. Exits 1 on a failure.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
