@@ -68,7 +68,7 @@ const SITE = new Map([
   ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k),
   ['docs/examples.md', '/start/'], ['docs/develop.md', '/cli/'],
   ...PAGES.map((t) => [`web/${t}.html`, `/${t}`]),
-  ['vectors/', '/vectors/'], ['LICENSE', '/licence.txt'],
+  ['vectors/', '/protocol/#test-files'], ['LICENSE', '/licence.txt'],
   ...DOWNLOADS.map((d) => [d.from, `/${d.to}`]),
   ...PICTURES.map((p) => [p, `/${p}`]),
 ]);
@@ -197,6 +197,14 @@ for (const d of DOCS) {
   const r = resolver(d.src);
   const md = markdown(sourceOf(d), r);
   let extra = '';
+  if (d.path === 'protocol') {
+    const what = { 'valid.json': 'frames that must decode to exactly the frame given', 'skip.json': 'frames of an unknown type that a reader skips', 'reject.json': 'frames a reader must refuse', 'traces.json': 'frame sequences and the output a receiver must produce' };
+    const rows = DOWNLOADS.filter((v) => v.page === 'vectors').map((v) => { const n = v.to.split('/').pop(); let c = null; try { const j = JSON.parse(read(v.from)); c = Array.isArray(j) ? j.length : (j.vectors?.length ?? j.traces?.length ?? null); } catch {} return `<tr><td><a href="/${v.to}" download>${esc(n)}</a></td><td>${esc(what[n] ?? '')}</td><td class="num" style="text-align:right">${c ?? '-'}</td><td class="num" style="text-align:right">${kb(statSync(join(ROOT, v.from)).size)}</td></tr>`; }).join('');
+    extra = `<h2 id="test-files">Test files</h2>
+<p>Writing your own sender or receiver? These files hold example frames and the right answer for each. Run your code over them; when every answer matches, it reads the protocol the way the JS and C libraries do. Section 8 above has the rules.</p>
+<div class="table"><table><thead><tr><th>file</th><th>what it holds</th><th style="text-align:right">entries</th><th style="text-align:right">size</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    md.headings.push({ level: 2, id: 'test-files', html: 'Test files' });
+  }
   if (d.path === 'notebook/hardware-research') {
     extra = `<h2 id="pictures">Pictures</h2><div class="pictures">${PICTURES.filter((p) => p.startsWith("hardware/")).map((p) => `<figure><a href="/${p}"><img src="/${p}" alt="${esc(p.split('/').pop())}" loading="lazy"></a><figcaption><code>${esc(p)}</code></figcaption></figure>`).join('')}</div>`;
     md.headings.push({ level: 2, id: 'pictures', html: 'Pictures' });
@@ -211,21 +219,6 @@ ${extra}</article>`;
   const heads = intro ? [...headingsOf(intro), ...md.headings] : md.headings;
   const body = withToc(article, toc(heads));
   page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body, here: d.section });
-}
-
-// /vectors/: the golden vectors as files.
-{
-  const files = DOWNLOADS.filter((d) => d.page === 'vectors');
-  const counts = files.map((d) => { try { const j = JSON.parse(read(d.from)); return Array.isArray(j) ? j.length : (j.vectors?.length ?? null); } catch { return null; } });
-  const body = `<article class="doc"><h1>Vectors</h1>
-<p>The golden vectors any implementation checks itself against, as JSON. <code>valid.json</code> holds frames that decode to
-exactly the frame given, <code>skip.json</code> frames of an unknown type that a reader skips, <code>reject.json</code>
-frames a reader must reject. The rules for using them: <a href="/protocol/#8-conformance">protocol section 8</a>.</p>
-<div class="table"><table><thead><tr><th>file</th><th style="text-align:right">entries</th><th style="text-align:right">size</th></tr></thead><tbody>
-${files.map((d, k) => `<tr><td><a href="/${d.to}" download>${esc(d.to.split('/').pop())}</a></td><td class="num" style="text-align:right">${counts[k] ?? '-'}</td><td class="num" style="text-align:right">${kb(statSync(join(ROOT, d.from)).size)}</td></tr>`).join('')}
-</tbody></table></div>
-${downloadBox('vectors').replace('<h2>Download</h2>', '<h2>SHA-256</h2>')}</article>`;
-  page({ path: 'vectors', title: 'Vectors', description: 'The voltergeist golden vectors as JSON files.', body, here: 'protocol' });
 }
 
 // The home page and the status page, written as HTML in site-src/ with the timing model drawn in at build time.
