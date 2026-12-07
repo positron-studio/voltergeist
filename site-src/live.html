@@ -1,13 +1,13 @@
-<section class="live" id="live" aria-labelledby="live-h">
-<h2 id="live-h">A live connection, through a relay</h2>
-<p>Networked, not simulated. Start opens two WebSocket connections from this tab to positron's relay
-(<code>wss://ws.positron.studio</code>, a room on Cloudflare that nobody else knows). One sends four test signals at 500 Hz;
-the other receives them back from the relay and plays each sample 150 ms after it was made. It stops by itself after a
-minute.</p>
+<section class="live" id="start" aria-labelledby="start-h">
+<h2 id="start-h">Try it</h2>
+<p>A real connection, not a simulation. Start opens two WebSocket connections from this tab to positron's relay, in a
+room nobody else knows. One sends four test signals at 500 Hz; the other receives them back and plays each sample 150 ms
+after it was made. It stops by itself after a minute.</p>
 <div class="row">
 <button id="go" type="button" data-on="false">Start</button>
-<span class="state" id="state" role="status" aria-live="polite">not started</span>
+<span class="state" id="state" role="status" aria-live="polite">not connected</span>
 </div>
+<p class="fail" id="fail" role="alert" hidden></p>
 <div class="bars" id="bars">
 <div class="ch"><span>ramp</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
 <div class="ch"><span>sine</span><span class="track"><span class="fill"></span></span><span class="v">-</span></div>
@@ -22,6 +22,18 @@ minute.</p>
 <div><dt>clock</dt><dd>-</dd></div>
 <div><dt>age p95, ms</dt><dd>-</dd></div>
 </dl>
-<noscript><p>The demo needs JavaScript. Everything else on this site reads without it.</p></noscript>
+<details class="advanced">
+<summary>Advanced</summary>
+<div class="fields">
+<label>Relay <input id="relay" type="text" value="wss://ws.positron.studio" spellcheck="false" autocomplete="off"></label>
+<label>Room <input id="room-in" type="text" placeholder="random" spellcheck="false" autocomplete="off"></label>
+</div>
+<p>The relay forwards every frame to everyone in the room. It has no authentication: anybody who knows a room's name can
+join it, so do not drive physical outputs from a public room.</p>
+</details>
+<p class="note">On two devices: open <a href="/send">Send</a> on one and <a href="/receive">Receive</a> on the other.
+Both links share the room <code class="room-name">vg-...</code>, picked at random for you; copy a page's address to
+the other device. One Receive page per room. More in <a href="/js/#browser-pages">Browser pages</a>.</p>
+<noscript><p>The live demo needs JavaScript. Everything else on this site reads without it.</p></noscript>
 </section>
 <script type="module" src="/demo.mjs"></script>

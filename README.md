@@ -22,15 +22,16 @@ node tools/send.mjs --to 127.0.0.1:9100 --gate         # terminal 2
 
 Within a second the receiver prints a line per stream with `0 lost` and `0 late`, and the sender prints the receiver's
 reports. What the output means, every tool and its `--help`: [CLI](docs/cli.md). The library by example:
-[JS](docs/js.md). Recipes (browser to browser, VCV Rack, a Raspberry Pi, Ableton Live), each saying what was tested:
-[Start](docs/start.md), also at https://voltergeist.positron.studio/start/ with a live demo.
+[JS](docs/js.md). Recipes, each saying what was tested: a Raspberry Pi in [CLI](docs/cli.md#a-raspberry-pi-as-the-receiver),
+browser to browser and Ableton Live in [JS](docs/js.md#browser-pages), VCV Rack in
+[plugins/vcv/README.md](plugins/vcv/README.md#patches-to-try). A live demo through a relay is on the website's home page.
 
 ## Status
 
 | part | state |
 | --- | --- |
 | protocol | draft v1, may change; golden vectors in `vectors/` |
-| JS library and tools | `npm test`: 363 pass (2026-12-07) |
+| JS library and tools | `npm test`: 366 pass (2026-12-07) |
 | browser pages | tested in headless Chrome through the relay (`node web/check.mjs`) |
 | C header | 8,892 checks and 38 behavioural traces, in a container ([c/README.md](c/README.md)) |
 | VCV Rack plugin | tested on Linux; not run on macOS or Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |
@@ -52,7 +53,7 @@ Measurements, studio notes and research: [notebook/README.md](notebook/README.md
 | `c/` | the C core, one header |
 | `plugins/vcv/` | the VCV Rack plugin |
 | `firmware/pico/`, `hardware/` | experimental: the Pico 2 W receiver and DAC wiring |
-| `docs/` | Start, CLI, JS, the minimal sender and receiver |
+| `docs/` | CLI, JS, the minimal sender and receiver |
 | `notebook/` | measurements, studio setup, research |
 
 The website is built from these files: `node build.mjs && node site-src/check.mjs`. Licence: MIT, see `LICENSE`.

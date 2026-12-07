@@ -2,59 +2,70 @@
 <h1>Control voltage over the network.</h1>
 <p class="intro">Voltergeist is an open protocol for controlling CV-capable hardware over USB, serial or a network. Send sampled voltages and timed events to a receiver that reconstructs the signal.</p>
 
-<section id="try" aria-labelledby="try-h">
-<h2 id="try-h">Try it: jitter versus playback delay.</h2>
-<p>Each packet carries a batch of samples and their timing. Network jitter changes when packets arrive, not when their samples should play.</p>
+{{live}}
+
+<section id="timing" aria-labelledby="timing-h">
+<h2 id="timing-h">How timing works</h2>
+<p>A simulation in this page, unlike the live demo above: it sends nothing. Each packet carries a batch of samples and their timing. Network jitter changes when packets arrive, not when their samples should play.</p>
 <div class="model">
 <div class="bar">
 <label>Signal <select id="wave" disabled><option value="sine">Sine</option><option value="square">Square</option></select></label>
 <label>Jitter <input id="jitter" type="range" min="0" max="160" value="100" aria-describedby="jv" disabled> <output id="jv" for="jitter">100 ms</output></label>
 <label>Playback delay <input id="buffer" type="range" min="0" max="240" value="120" aria-describedby="bv" disabled> <output id="bv" for="buffer">120 ms</output></label>
+<button id="reset" class="small" type="button" disabled>Reset</button>
 </div>
 <div class="scroll">
 <svg id="timeline" viewBox="0 0 920 375" role="img" aria-label="Simulation: source samples, packet send and arrival times, missed deadlines and reconstructed voltage on a common time axis">{{timing-svg}}</svg>
 </div>
 <div class="bar">
-<ul class="meta"><li class="tag">Simulation, sends nothing</li><li>10 samples per packet</li><li>200 Hz</li><li>10 ms minimum transit</li><li>fixed jitter pattern</li></ul>
+<ul class="meta"><li class="tag">Simulation, sends nothing</li><li>10 samples per packet</li><li>200 Hz</li><li>10 ms minimum transit</li><li>55 ms baseline latency</li><li>fixed jitter pattern</li></ul>
 <span class="result{{timing-miss}}" id="result" aria-live="polite">{{timing-result}}</span>
 </div>
 </div>
-<p>The receiver schedules samples by their timestamps. A larger playback delay gives late packets more time to arrive. A sample whose packet misses its deadline is not played; the output holds the last value until the next sample that arrived in time, as the receiver does in its default hold mode.</p>
-<p class="note">The jitter pattern is fixed, so the same settings always draw the same picture. A real connection through a relay: <a href="/start/#live">the live demo on Start</a>.</p>
+<p>A packet's block starts at the moment it is sent or arrives; its width is only a mark. Each packet holds 10 samples, 50 ms of signal, and leaves when its last sample is taken. So with no jitter a sample is at most 55 ms old when it arrives (45 ms waiting for the rest of its packet, 10 ms in transit), and 55 ms is the smallest playback delay that plays everything.</p>
+<p>The receiver schedules samples by their timestamps, and the output runs exactly one playback delay behind the source. A larger delay gives late packets more time to arrive. A sample whose packet misses its deadline is not played; the output holds the last value until the next sample that arrived in time, as the receiver does in its default hold mode.</p>
+<p class="note">The jitter pattern is fixed, so the same settings always draw the same picture. Reset returns to 100 ms jitter and 120 ms playback delay.</p>
 <noscript><p class="note">With JavaScript off the picture shows the default settings, 100 ms jitter and 120 ms playback delay.</p></noscript>
 </section>
 <script type="module" src="/timing-model.mjs"></script>
 
 <section id="core" aria-labelledby="core-h">
 <h2 id="core-h">Portable C core.</h2>
-<p>Embed the protocol in firmware or native applications with the portable C implementation. JavaScript provides a companion implementation for browsers and development tools. Both pass the same golden vectors.</p>
-<div class="links"><a href="/c/">C</a><a href="/js/">JS</a><a href="/protocol/">Protocol</a></div>
+<p>The protocol in one C header, for firmware and native hosts. Each design choice is for small targets:</p>
+<ul>
+<li><strong>One header.</strong> Copy <code>voltergeist.h</code> into a project and define <code>VOLTERGEIST_IMPLEMENTATION</code> in one file. No library to build or link.</li>
+<li><strong>Caller-owned memory, no allocation.</strong> Every buffer, from a frame's bytes to the playout queue, is passed in by the caller. Memory use is fixed when you compile, which suits a microcontroller without a heap and an audio thread that must not allocate.</li>
+<li><strong>No global state, almost no libc.</strong> Only <code>memcpy</code>, <code>memset</code> and four more from <code>&lt;string.h&gt;</code>, no <code>&lt;math.h&gt;</code>. Numbers are read byte by byte, so it is correct on any byte order. It needs 32 and 64 bit IEEE floats, so not AVR.</li>
+</ul>
+<p>The smallest whole program, <code>c/example.c</code>: encode one SAMPLES frame of 2 samples on 2 channels, then decode it.</p>
+<pre><code class="language-c">{{c-example}}</code></pre>
+<p>Built with <code>-std=c99 -Wall -Wextra -Wpedantic -Werror</code> in an Alpine container (gcc 13.2) and run:</p>
+<pre><code>encoded 40 bytes
+stream 7, clock 1000000 us, 2 samples of 2 channels
+seq 100: 0.5 -1
+seq 101: 0.25 1</code></pre>
+<p>The core encodes and decodes frames and plays them out on time. Moving the bytes, the clock source, the DAC and electrical safety are the caller's. Real voltages need a DAC and output circuitry, and no hardware receiver is built yet.</p>
+<div class="links"><a href="/c/">C</a><a href="/protocol/">Protocol</a></div>
+</section>
+
+<section id="integrations" aria-labelledby="integrations-h">
+<h2 id="integrations-h">Integrations</h2>
+<p>Ways in for building, testing and connecting what you already have, each with what is really there.</p>
+<div class="table"><table class="compare">
+<thead><tr><th>Integration</th><th>What exists</th><th>Limits</th></tr></thead>
+<tbody>
+<tr><td><a href="/js/">JS</a></td><td>The library for Node 22 and the browser, no dependencies, and the browser Send and Receive pages.</td><td>No npm package: import it from a clone.</td></tr>
+<tr><td><a href="/cli/">CLI</a></td><td>Five tools: send, receive, measure, bridge and relay.</td><td>Run from a clone with Node 22 or newer.</td></tr>
+<tr><td><a href="/vcv/">VCV</a></td><td>VOLTERGEIST RX and TX modules for VCV Rack 2.</td><td>Tested on Linux only; not yet run in Rack on macOS or Windows.</td></tr>
+<tr><td>MIDI</td><td>MIDI frames carry any MIDI message on the shared clock. Out: <code>receive --midi</code> sends each channel as a 14 bit CC pair, pitch bend or NRPN to a Linux MIDI device or any program; the browser Receive page sends CC or pitch bend to a Web MIDI port. In: the Send page takes a MIDI input.</td><td>Unit tested; not yet tested in a DAW.</td></tr>
+<tr><td>OSC</td><td><code>receive --osc</code> sends each channel as <code>/&lt;stream&gt;/&lt;channel&gt;</code>, at up to 200 Hz.</td><td>Out only, no OSC input. Unit tested; no run into Max, Pure Data or TouchDesigner recorded.</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="why" aria-labelledby="why-h">
 <h2 id="why-h">Why a new protocol?</h2>
-<p>Imagine sending a 1 kHz modulation stream to a remote DAC. You need to describe not only the voltage values, but also their spacing in time, channel identity and what the receiver should do when data arrives late. Many standards can carry control signals, and each is the right choice for some jobs.</p>
-<div class="table"><table class="compare">
-<thead><tr><th>Protocol</th><th>Main features</th><th>Issues with CV</th></tr></thead>
-<tbody>
-<tr><td>MIDI 1.0</td><td>Notes, controllers and clock between instruments, understood almost everywhere.</td><td>7 bit controllers (14 bit only as CC pairs), and no timestamps: a value plays when it arrives.</td></tr>
-<tr><td>MIDI 2.0</td><td>Notes and controllers at 32-bit resolution, with jitter-reduction timestamps.</td><td>Values are events, not a sampled stream: no sample rate, and no rule for what plays when data is late.</td></tr>
-<tr><td>OSC</td><td>Addressed messages between creative software, with timed bundles and any number type.</td><td>No agreed batching, numbering or playout: each pair of programs settles timing and loss its own way.</td></tr>
-<tr><td>RTP</td><td>Timestamped media streams on IP networks, with an established ecosystem. A credible alternative.</td><td>No CV payload or receiver rules defined, and it needs IP: not a USB serial link to a microcontroller.</td></tr>
-<tr><td>RTCP</td><td>Reception reports and clock mapping alongside an RTP stream.</td><td>Comes only with RTP, as a separate stream beside the values.</td></tr>
-<tr><td>USB Audio</td><td>Many channels at audio rates from one computer, sample-accurate.</td><td>Needs a DC-coupled interface for CV, and reaches only as far as one USB cable.</td></tr>
-<tr><td>Network audio</td><td>Continuous signals between machines with established clocking.</td><td>Built for audio rates and channel counts: heavy for a microcontroller, and no gates or notes as events.</td></tr>
-<tr><td>DMX512</td><td>Lighting control: channel values repeated as state on one cable.</td><td>8 bit values, about 44 updates a second for a full universe, and no sample timing.</td></tr>
-<tr><td>Art-Net</td><td>DMX512 universes over IP for lighting.</td><td>As DMX512.</td></tr>
-<tr><td>sACN</td><td>DMX512 universes over IP, with priorities and multicast.</td><td>As DMX512.</td></tr>
-<tr><td>Ableton Link</td><td>Shared tempo and phase between music applications on a network.</td><td>Tempo and phase only: no channel values.</td></tr>
-</tbody></table></div>
-<p>If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need voltergeist. MIDI can also travel inside voltergeist: MIDI frames carry the messages on the same clock as the CV, so notes and modulation stay aligned at the receiver. RTP is a close relative; voltergeist uses its own framing so that small embedded receivers and links that are not IP work too. A hardware receiver with a DAC is not built yet. More in <a href="/why/">Why</a>.</p>
-</section>
-
-<section id="tools" aria-labelledby="tools-h">
-<h2 id="tools-h">Tools for development and testing.</h2>
-<p>Generate, inspect and route signals without physical hardware. Use MIDI bridges and VCV Rack to integrate existing musical workflows. The VCV Rack plugin has a receiver and a sender module, tested on Linux only. The MIDI bridge is not yet tested in a DAW.</p>
-<div class="links"><a href="/start/">Start</a><a href="/cli/">CLI</a><a href="/vcv/">VCV Rack</a></div>
+<p>MIDI and OSC send values as events, and audio links send a continuous signal but no events. Voltergeist puts sampled signals and timed events on one timeline, with a rule for what plays when data is late. It runs over any link that moves bytes, and its core is a C header small enough for a microcontroller.</p>
+<div class="links"><a href="/why/">The comparison with MIDI, OSC, RTP and others</a></div>
 </section>
 </div>
+{{room-script}}

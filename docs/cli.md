@@ -5,6 +5,22 @@ any of them, and `package.json` names that command `voltergeist`, so a package i
 `voltergeist <tool>`. Every tool prints its flags and defaults with `--help` and warns about a flag it does not know.
 The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9); stop any tool with Ctrl+C.
 
+## Smoke test: one machine, two terminals
+
+A developer test that the tools, the library and the clock work on your machine. Run 2026-12-07 on macOS with Node 25.9:
+0 lost, 0 late.
+
+```sh
+$ git clone https://github.com/positron-studio/voltergeist && cd voltergeist
+$ node tools/receive.mjs --port 9100              # terminal 1
+$ node tools/send.mjs --to 127.0.0.1:9100 --gate  # terminal 2
+```
+
+Within a second the receiver prints two lines a second, one per stream: the test signal (`samples`) and its gate
+(`events`), each ending in counts that should read `0 lost` and `0 late` and a clock offset marked `(clock)`.
+The sender prints the receiver's report back, `report lost 0`. Both outputs, field by field: [receive](#receive)
+and [send](#send). `no report yet` on the sender means nothing comes back: check the port.
+
 ## voltergeist
 
 ```sh
@@ -98,7 +114,7 @@ into Max, Pure Data or TouchDesigner is recorded.
 **MIDI:** `--midi /dev/snd/midiC1D0` writes raw MIDI to a Linux ALSA device; `--midi-cmd "<command>"` hands the bytes
 to any program that reads MIDI on stdin. By default channel i goes to 14 bit CC i + 1 and i + 33 on MIDI channel 1;
 `--midi-map 0:cc1@1,1:pb@2` chooses per channel. SysEx in MIDI frames is dropped unless `--midi-sysex`. macOS has no
-MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path ([Start](start.md#out-to-ableton-live-over-midi)).
+MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path ([JS](js.md#out-to-ableton-live-over-midi)).
 
 **Limits:** `--limit 0:0..5@20=0,cutoff:-1..1` clamps a channel, by index or name, to `lo..hi`, slews it at most
 `@` units a second and starts it at `=`, before every output. It replaces the sender's map limits for that channel.
@@ -199,3 +215,18 @@ send: 400 frames (0 dropped by --loss), 4000 samples, clock -0.510 ms rtt 58.886
 
 The round trip through the relay is about 60 ms, so the receiver needs a delay well above the 20 ms default. There is
 no authentication: anybody who knows a room's name can join it.
+
+## A Raspberry Pi as the receiver
+
+`receive` on a Pi, `send` on a laptop. Measured 2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 30 s
+runs: 30,006 samples, **0 lost**; late 0.56 % at a 20 ms delay and 0.02 % at 40 ms.
+
+```sh
+$ node tools/receive.mjs --port 9100 --delay 40                          # on the Pi
+$ node tools/send.mjs --to <pi address>:9100 --rate 1000 --channels 8   # on the laptop
+```
+
+After a second the sender's report from the Pi reads `report lost 0`. `no report yet` means nothing comes back: check
+the address and that UDP 9100 is open on the Pi. If *late* climbs, raise `--delay`; if *lost* climbs, add
+`--redundant` on the laptop. From the Pi on: `--osc 127.0.0.1:9000` for an OSC host, `--midi` for a MIDI device
+([receive](#receive)).

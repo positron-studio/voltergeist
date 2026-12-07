@@ -23,6 +23,9 @@ In exactly one `.c` (or `.cpp`) file:
 Everywhere else, `#include "voltergeist.h"` for the declarations. Define `VG_API` as `static` before the include to
 keep every function private to one file.
 
+`example.c` is the smallest whole program: it encodes one SAMPLES frame of 2 samples on 2 channels into a stack buffer,
+decodes it and prints `encoded 40 bytes` and the values (`make example`).
+
 Three sizes can be set before the implementation include: `VG_CLOCK_KEEP` (pongs the clock estimator keeps, default
 120, as the reference), `VG_EVENT_SEEN` (event seqs remembered to drop repeats, default 256; the reference keeps 4096)
 and `VG_JSON_DEPTH` (how deep a MAP's JSON may nest, default 32).
@@ -140,6 +143,7 @@ first sample slews from it, so a receiver that drives hardware never steps on it
 node c/gen-vectors.mjs     # vectors/*.json and the JS clock and playout answers into c/vectors.h (idempotent)
 node c/gen-traces.mjs      # vectors/traces.json into c/traces.h, with the JS output of any pending trace
 cd c && make test          # -std=c99 -Wall -Wextra -Wpedantic -Werror, then run test.c and trace.c
+make example               # example.c, the smallest encode and decode
 make trace                 # the behavioural traces alone
 make asan                  # the same under AddressSanitizer and UBSan
 make ubsan                 # UBSan alone, where ASan cannot run (the Raspberry Pi 4 kernel)

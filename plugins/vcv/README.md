@@ -1,8 +1,7 @@
 # VOLTERGEIST for VCV Rack
 
-**Status:** both modules tested on Linux in containers and in VCV Rack Free 2.6.6 for Linux, headless (below). **Not
-yet run in Rack on macOS or Windows**: the mac and win builds are offered for download but have not been loaded in
-Rack. Recipes, including a browser into RX and TX into a browser: [Start](../../docs/start.md#vcv-rack).
+**Status:** tested on Linux (unit, stress, and VCV Rack Free 2.6.6 headless, [below](#tested-in-containers)). **Not
+yet run in Rack on macOS or Windows**: the mac and win builds are offered for download but have not been loaded in Rack.
 
 Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
@@ -57,12 +56,6 @@ PING twice a second (eight quick ones at start); CLOCK once a second after the f
 own clock. The clock estimate is the C core's `vg_clock_*`, the same estimator as the JS `clockEstimator` (checked to the
 last bit on the same PONGs). Only a PONG that answers one of its own last 16 pings counts.
 
-### Trying it
-
-Into an RX in the same Rack: add both, leave TX at `127.0.0.1:9100`, patch an LFO into TX's CV 1. Within a second
-TX shows `clk` and `lost 0  late 0`, RX's LINK and CLOCK go green and its CV 1 follows the LFO 40 ms later. Into
-a browser, or a browser into RX, through a relay room: [Start](../../docs/start.md#vcv-rack).
-
 ## Install
 
 1. Take the `.vcvplugin` for your machine (mac-arm64 for Apple silicon, mac-x64, lin-x64, win-x64).
@@ -70,11 +63,42 @@ a browser, or a browser into RX, through a relay room: [Start](../../docs/start.
    Apple silicon Mac. If it came by AirDrop or a browser: `xattr -d com.apple.quarantine <file>`.
 3. Restart Rack, right-click the rack, search "Voltergeist", add VOLTERGEIST RX or TX. RX reads "9100  no stream". On a
    Mac, allow Rack to accept incoming connections when asked.
-4. Send to RX from any machine: `node tools/send.mjs --to <address>:9100 --gate`. Within a second the clock lights, LINK
-   goes green, CV 1 to 4 carry the test signal (0 to 1 V) and GATES toggles every 250 ms.
 
 If it does not load, Rack's `log.txt` (in the same Rack2 folder) says why. Both modules write their counts there when
 they are removed or Rack quits ("voltergeist rx: ..." and "voltergeist tx: ...").
+
+## Patches to try
+
+Each needs the plugin installed (above) and, for the terminal ones, Node 22 and a clone of the repository.
+
+**A terminal into RX.** From the Rack machine or any other:
+
+```sh
+$ node tools/send.mjs --to <address>:9100 --gate
+```
+
+Within a second the clock lights, LINK goes green, CV 1 to 4 carry the test signal (0 to 1 V) and GATES toggles every
+250 ms.
+
+**TX into RX in the same Rack.** Add both, leave TX at `127.0.0.1:9100`, patch an LFO into TX's CV 1. Within a second
+TX shows `clk` and `lost 0  late 0`, RX's LINK and CLOCK go green and its CV 1 follows the LFO 40 ms later. No relay.
+
+**TX into a browser, or a browser into RX**, through a relay room. Pick a room name nobody else knows, then on the Rack
+machine:
+
+```sh
+# TX into a browser: leave TX at 127.0.0.1:9100, then open the Receive page in the same room.
+$ node tools/relay.mjs --room <room> --port 9100
+
+# A browser into RX: open the Send page in the same room and press Start.
+$ node tools/relay.mjs --room <room> --port 9101 --to 127.0.0.1:9100
+```
+
+The pages for a room are `https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>` and
+the same with `/send` ([browser pages](../../docs/js.md#browser-pages)). The relay prints its counts every 5 seconds:
+`udp in 0` means TX is not pointed at its `--port`; RX reading `no stream` means `--to` is not RX's port.
+`tools/relay.mjs` was measured 2026-12-06 between two UDP tools through the relay: 11,896 samples, 0 lost, 24 late at
+120 ms, round trip 59 ms. Not yet run end to end with Rack.
 
 ## How it stays up
 

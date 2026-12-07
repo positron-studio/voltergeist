@@ -210,6 +210,47 @@ minimal-receive: udp 39211, delay 20 ms
 1.25 s  127.0.0.1:51518/7 knob  4.504
 ```
 
+## Browser pages
+
+Two pages built on this library, served by the website at `/send` and `/receive`, nothing to install:
+
+- [Send](../web/send.html): a test signal (four channels at 1 kHz) or a MIDI input, into a relay room.
+- [Receive](../web/receive.html): plays a room's frames out, shows each channel, and sends them to a MIDI output.
+
+On the website the two links on this page share one random relay room, so they find each other; copy a page's address
+to another device, the room is in it. Tested 2026-12-06: `node web/check.mjs` runs both pages in headless Chrome
+through the public relay and checks every frame (52 of 52). Press **Start** on Send: the Receive page shows a stream
+named `browser`, four moving channels, *received* climbing by about 1,000 a second and *lost* at 0. Over the relay it
+plays each sample 80 ms after it was made; if *late* climbs, add `&delay=150` to its address. One Receive page per
+room: a second one corrupts the first one's clock. The relay has no authentication, so do not drive physical outputs
+from a public room.
+
+| parameter | page | meaning |
+| --- | --- | --- |
+| `relay`, `room` | both | the relay and the room; both pages must use the same room |
+| `delay` | receive | playout delay in ms; default 20, or 80 over a relay |
+| `mode` | receive | `hold` (default) or `interpolate` across a lost sample |
+| `cap` | receive | MIDI values a second per channel, default 500 |
+| `source=midi`, `start` | send | start with the MIDI input chosen; start sending on load |
+
+Keep a sending tab in front: a background tab's timers slow to about once a second. Running the pages locally:
+`web/README.md`.
+
+### Out to Ableton Live over MIDI
+
+**State:** built, **not yet tested in Live.** `node web/check.mjs` checks the MIDI bytes the receive page makes for a
+known stream, with no MIDI port and no Live.
+
+1. On the Mac with Live, switch the IAC Driver on: Audio MIDI Setup, Window, Show MIDI Studio, IAC Driver, *Device is
+   online*.
+2. Open [Receive](../web/receive.html) in Chrome or Edge, allow MIDI, and choose *IAC Driver Bus 1* as its output.
+3. Open [Send](../web/send.html) in the same room on any machine and press **Start**.
+4. In Live: Settings, Link Tempo MIDI, turn **Remote** on for *IAC Driver (Bus 1)*. Map a knob with Cmd+M while
+   **learn** is on for one channel on the receive page.
+
+Channel 1 goes out as 14 bit CC 1 and 33, channel 2 on CC 2 and 34, MIDI channel 1. If the knob moves in coarse steps,
+set that row to *CC 7-bit*. MIDI needs a secure page (https or 127.0.0.1).
+
 ## Exports
 
 - **Frames:** `encode`, `decode`; types `SAMPLES`, `EVENTS`, `MAP`, `MIDI`, `HELLO`, `PING`, `PONG`, `CLOCK`,

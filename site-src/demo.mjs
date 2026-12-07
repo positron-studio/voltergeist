@@ -1,4 +1,5 @@
-// The live demo on /tools/: a sender and a receiver in one page, two sockets in one relay room. Nothing opens before Start.
+// The live demo on the home page: a sender and a receiver in one page, two sockets in one relay room. Nothing opens
+// before Start. When the relay cannot be reached the page says so; it never draws a simulation in its place.
 import { encode, decode, MAP, PING, PONG, CLOCK, SAMPLES } from './src/frame.mjs';
 import { samplesMap } from './src/map.mjs';
 import { sampleBatcher } from './src/batcher.mjs';
@@ -7,23 +8,26 @@ import { SIGNALS } from './src/signals.mjs';
 import { createReceiver } from './src/receiver.mjs';
 
 const q = new URLSearchParams(location.search);
-const RELAY = (q.get('relay') || 'wss://ws.positron.studio').replace(/\/+$/, '');
-const RATE = 500, BATCH = 10, DELAY_MS = 150, RUN_MS = Number(q.get('run') || 60) * 1000;
+const RATE = 500, BATCH = 10, DELAY_MS = 150, RUN_MS = Number(q.get('run') || 60) * 1000, CONNECT_MS = 6000;
 const triangle = (t) => 1 - Math.abs((t % 1) * 2 - 1);
 const SOURCES = [SIGNALS.ramp, SIGNALS.sine, SIGNALS.square, triangle];
 const NAMES = ['ramp', 'sine', 'square', 'triangle'];
 
 const $ = (s) => document.querySelector(s);
-const go = $('#go'), stateEl = $('#state');
+const go = $('#go'), stateEl = $('#state'), failEl = $('#fail'), relayIn = $('#relay'), roomIn = $('#room-in');
+// ?relay and ?room fill the advanced settings, so a link can carry them.
+if (q.get('relay')) relayIn.value = q.get('relay');
+if (q.get('room')) roomIn.value = q.get('room');
 const fills = [...document.querySelectorAll('#bars .fill')], vals = [...document.querySelectorAll('#bars .v')];
 const dds = [...document.querySelectorAll('#facts dd')];
 let run = null;
 
 // The test hook a headless check reads.
-const vg = window.__vg = { state: 'idle', room: null, stats: null };
+const vg = window.__vg = { state: 'idle', room: null, stats: null, error: null };
 
 function start() {
-  const room = q.get('room') || `vg-demo-${Math.random().toString(36).slice(2, 10)}`;
+  const RELAY = (relayIn.value.trim() || 'wss://ws.positron.studio').replace(/\/+$/, '');
+  const room = roomIn.value.trim() || `vg-demo-${Math.random().toString(36).slice(2, 10)}`;
   const url = `${RELAY}/room/${encodeURIComponent(room)}/ws`;
   const stream = 1 + Math.floor(Math.random() * 65533);
   const map = samplesMap({ name: 'demo', rate: RATE, channels: NAMES.map((name) => ({ name, min: 0, max: 1 })) });
@@ -31,13 +35,15 @@ function start() {
   const est = clockEstimator();
   const timers = [], ages = [];
   const r = { room, stream, open: 0, closed: false, best: null, sent: 0 };
-  vg.room = room; vg.state = 'connecting';
+  vg.room = room; vg.state = 'connecting'; vg.error = null;
+  const unreachable = `Could not reach the relay at ${RELAY}. Nothing was received, and nothing was simulated in its place. The timing simulation below needs no relay.`;
 
   const socket = (onmessage) => {
-    const ws = new WebSocket(url);
+    let ws;
+    try { ws = new WebSocket(url); } catch { ws = { readyState: 3, close() {}, send() {} }; queueMicrotask(() => stop(unreachable, true)); return ws; }
     ws.binaryType = 'arraybuffer';
     ws.onopen = () => { r.open++; if (r.open === 2) begin(); };
-    ws.onclose = () => { if (!r.closed) stop(r.open < 2 ? `could not reach the relay at ${RELAY}` : 'the relay closed the connection'); };
+    ws.onclose = () => { if (!r.closed) stop(r.open < 2 ? unreachable : 'The relay closed the connection.', true); };
     ws.onerror = () => {};
     ws.onmessage = (m) => { if (typeof m.data !== 'string') onmessage(new Uint8Array(m.data)); };
     return ws;
@@ -71,6 +77,8 @@ function start() {
   const sendMap = () => sendOn(txWs, encode({ type: MAP, stream, seq: batcher.nextSeq, clock: nowUs(), map: 1, json: map }));
   const sendClock = () => { if (r.best) sendOn(txWs, encode({ type: CLOCK, stream, seq: clockSeq++, clock: nowUs(), offset: r.best.offset, rtt: r.best.rtt })); };
 
+  timers.push(setTimeout(() => { if (r.open < 2) stop(`${unreachable} No answer in ${CONNECT_MS / 1000} s.`, true); }, CONNECT_MS));
+
   function begin() {
     vg.state = 'running';
     const t0 = nowUs();
@@ -100,19 +108,21 @@ function start() {
     const clock = !off ? '-' : off.how === 'clock' ? 'synced' : 'estimating';
     const cells = [st?.received ?? '-', st?.lost ?? '-', st?.late ?? '-', r.best ? fmt(r.best.rtt / 1000) : '-', clock, fmt(p95)];
     cells.forEach((c, k) => { dds[k].textContent = String(c); });
-    stateEl.textContent = vg.state === 'running' ? `running, room ${room}` : vg.state;
+    stateEl.textContent = vg.state === 'running' ? `connected, room ${room}` : vg.state === 'connecting' ? `connecting to ${RELAY}` : vg.state;
     vg.stats = st ? { received: st.received, lost: st.lost, late: st.late, rttMs: r.best ? r.best.rtt / 1000 : null, clock, ageP95: p95, sent: r.sent } : null;
   }
   draw();
 
-  function stop(why = 'stopped') {
+  function stop(why = 'stopped', failed = false) {
     if (r.closed) return;
     r.closed = true;
     timers.forEach((t) => { clearInterval(t); clearTimeout(t); });
     cancelAnimationFrame(raf);
     for (const ws of [rxWs, txWs]) try { ws.close(); } catch { /* gone */ }
-    vg.state = why;
-    stateEl.textContent = why;
+    vg.state = failed ? 'failed' : why;
+    vg.error = failed ? why : null;
+    stateEl.textContent = failed ? 'failed, disconnected' : `disconnected, ${why}`;
+    if (failed) { failEl.textContent = why; failEl.hidden = false; }
     go.textContent = 'Start again';
     go.dataset.on = 'false';
     run = null;
@@ -122,8 +132,9 @@ function start() {
 
 go.onclick = () => {
   if (run) { run.stop('stopped'); return; }
-  run = start();
-  go.textContent = 'Stop';
+  failEl.hidden = true;
+  failEl.textContent = '';
+  go.textContent = 'Stop and disconnect';
   go.dataset.on = 'true';
-  stateEl.textContent = 'connecting';
+  run = start();
 };

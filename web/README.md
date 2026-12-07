@@ -8,7 +8,7 @@ Three pages that run in the browser with nothing to install, each a real connect
   not on the website.
 
 The website serves send and receive at https://voltergeist.positron.studio/send and `/receive`, in a relay room picked
-at random. How to use them, their URL parameters and the recipes: [Start](../docs/start.md#browser-pages).
+at random. How to use them, their URL parameters and the recipes: [JS](../docs/js.md#browser-pages).
 
 ## Run them locally
 

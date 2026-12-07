@@ -49,7 +49,7 @@ export function draw({ wave, jitter: j, delay: d }) {
 
 export function mount(doc = document) {
   const $ = (id) => doc.getElementById(id);
-  const wave = $('wave'), jitter = $('jitter'), buffer = $('buffer'), svg = $('timeline'), out = $('result');
+  const wave = $('wave'), jitter = $('jitter'), buffer = $('buffer'), svg = $('timeline'), out = $('result'), reset = $('reset');
   if (!svg || !wave || !jitter || !buffer || !out) return;
   // A second run (the script injected again) takes over from the first: the old listeners go with the old controller.
   globalThis.__vgTiming?.abort();
@@ -65,6 +65,14 @@ export function mount(doc = document) {
     out.classList.toggle('miss', r.late > 0);
   };
   for (const el of [wave, jitter, buffer]) { el.disabled = false; el.addEventListener('input', render, { signal: ac.signal }); }
+  // Reset: back to the defaults the page was built with. Nothing animates, so there is no motion to reduce.
+  if (reset) {
+    reset.disabled = false;
+    reset.addEventListener('click', () => {
+      wave.value = DEFAULTS.wave; jitter.value = String(DEFAULTS.jitter); buffer.value = String(DEFAULTS.delay);
+      render();
+    }, { signal: ac.signal });
+  }
   render();
 }
 

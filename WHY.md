@@ -7,18 +7,33 @@ who else plays instruments over the network. None of them carries all four thing
 each one gets right, why it is not enough on its own, and how voltergeist uses it anyway.
 
 Read on 2026-12-06 unless marked: RFC 3550, RFC 2198 and OSC 1.0 in full; the Network MIDI 2.0 (UDP) specification's
-overview and release date. The prior art at the end is from the projects' own pages on the dates given.
+overview and release date. The AES67, Dante and AVB / Milan rows are from their public descriptions, not read from
+their specifications. The prior art at the end is from the projects' own pages on the dates given.
 
-## In one table
+## The comparison
 
-| option | what it gives | what it lacks for this | how voltergeist uses it |
-| --- | --- | --- | --- |
-| RTP and RTCP | sequence numbers, timestamps, stream ids, loss reports | no payload for many channels of sampled control values; one session per medium; RTCP is a second protocol | the head's shape, the receiver report, redundancy |
-| OSC | every music tool speaks it, typed values | no clock synchronisation, no sequence numbers, a text address on every message | an output: `receive --osc` |
-| MIDI and 14 bit MIDI | everything has MIDI in | events, not a sampled signal; no timestamps in MIDI 1.0 | an output: `receive --midi`, the browser receive page, and MIDI frames timed on the shared clock |
-| CV as audio (DC coupled interfaces, JackTrip) | audio rate modulation | 1.15 Mbit/s a channel, a dropout is a step in a pitch CV | can run beside it on one clock |
-| Ableton Link | tempo, beat and phase | carries no control values | can run beside it |
-| SLIP or COBS | byte stream framing | no timing or meaning | a u16 length before each frame on TCP and USB serial, and COBS with a CRC-16 on a raw UART (PROTOCOL.md 1.1) |
+Many standards can carry control signals, and each is the right choice for some jobs. One row per protocol: what it
+does well, and what is missing or costly when the job is CV.
+
+| Protocol | Main features | Issues with CV |
+| --- | --- | --- |
+| Raw serial or custom UDP | The simplest baseline: your own bytes over a cable or in datagrams, nothing to agree on but your own code. | Every project reinvents timestamps, loss counting, channel meaning and what plays when data is late, and no other tool can read it. |
+| MIDI 1.0 | Notes, controllers and clock between instruments, understood almost everywhere. | 7 bit controllers (14 bit only as CC pairs), and no timestamps: a value plays when it arrives. |
+| MIDI 2.0 | Notes and controllers at 32 bit resolution, with jitter reduction timestamps; Network MIDI 2.0 over UDP since 2024. | Values are events, not a sampled stream: no sample rate, and no rule for what plays when data is late. Little supported yet. |
+| OSC | Addressed messages between creative software, with timed bundles and any number type. | No clock synchronisation, batching, numbering or playout: each pair of programs settles timing and loss its own way. |
+| RTP | Timestamped media streams on IP networks, with sequence numbers and an established ecosystem. A credible alternative. | No payload format for many channels of sampled control values, one session per medium, and it needs IP: not a USB serial link to a microcontroller. |
+| RTCP | Reception reports and clock mapping alongside an RTP stream. | Comes only with RTP, as a second protocol beside the values. |
+| USB Audio | Many channels at audio rates from one computer, sample accurate. | Needs a DC-coupled interface for CV, and reaches only as far as one USB cable. |
+| AES67 | An open standard for audio over IP: RTP streams on a PTP clock, interoperable between vendors. | Audio semantics: no gates or notes as events, and voltages need a DC-coupled output stage. 24 bit at 48 kHz is about 1.15 Mbit/s a channel, and PTP and multicast are heavy for a microcontroller. |
+| Dante | Audinate's audio network, the most widely installed, with discovery and routing; it can also run an AES67 mode. | Proprietary: endpoints need Audinate's licensed modules, chips or software. Audio only, with no event model, and a DC-coupled output stage for voltages. |
+| AVB / Milan | IEEE 802.1 audio and video bridging with reserved bandwidth and bounded latency; Milan is the Avnu interoperability profile. | Needs AVB-capable switches and endpoints, Ethernet only. Audio semantics, no gates or notes as events, and a DC-coupled output stage for voltages. |
+| Ableton Link | Shared tempo, beat and phase between music applications on a network. | Tempo and phase only: no channel values. |
+| SLIP or COBS | Framing for a byte stream such as a UART: where one packet ends and the next begins. | Framing only: no timing, numbering or channel meaning. voltergeist uses COBS with a CRC-16 on a raw UART (PROTOCOL.md 1.1). |
+
+If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need
+voltergeist. MIDI can also travel inside voltergeist: MIDI frames carry the messages on the same clock as the CV, so
+notes and modulation stay aligned at the receiver. RTP is a close relative; voltergeist uses its own framing so that
+small embedded receivers and links that are not IP work too.
 
 ## What it has to do
 
@@ -78,10 +93,6 @@ over the network is new, little supported, and still event shaped; no vintage sy
 What we took: MIDI is an **output** (`receive --midi`): each channel as a 14-bit CC pair, pitch bend or NRPN, events as
 notes, so VCV Rack, a DAW or an Expert Sleepers FH-2 gets it. And the idea of exact event timestamps. voltergeist can
 now carry any MIDI message timed on the shared clock (a MIDI frame, PROTOCOL.md 4.4); MIDI stays at the edges.
-
-### sACN (E1.31) and Art-Net
-
-Lighting control: universes of 512 channels at 8 bits, about 44 updates a second. Wrong resolution and wrong rate for CV.
 
 ### AES67, Dante, JackTrip: CV as audio
 
