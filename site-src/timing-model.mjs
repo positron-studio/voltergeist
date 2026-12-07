@@ -12,7 +12,7 @@ export function draw({ wave, jitter: j, delay: d }) {
   const f = (t) => { const s = Math.sin((t / 1000) * Math.PI * 4); return wave === 'square' ? (s >= 0 ? 1 : -1) : s; };
   let h = '';
   for (let t = 0; t <= 800; t += 100) h += `<path class="grid-line" d="M${X(t)} 24V315"/><text x="${X(t)}" y="335" text-anchor="middle" class="muted">${t} ms</text>`;
-  for (const [y, label] of ROWS) h += `<path class="track" d="M150 ${y}H886"/><text x="14" y="${y + 4}">${label}</text>`;
+  for (const [y, label] of ROWS) h += `<text x="14" y="${y + 4}">${label}</text>`;
   const packets = SHARE.map((s, i) => ({ start: i * 50, send: i * 50 + 45, arrival: i * 50 + 55 + j * s }));
   let late = 0, top = '';
   packets.forEach((p, i) => {

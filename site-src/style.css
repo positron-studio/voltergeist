@@ -159,14 +159,13 @@ svg .node { fill: var(--card2); stroke: var(--line2); }
 svg .wire { stroke: var(--accent); fill: none; stroke-width: 1.7; }
 svg .wire.src { stroke: var(--fg2); }
 svg .grid-line { stroke: var(--line); }
-svg .track { stroke: var(--line2); }
 svg .dot { fill: var(--fg2); }
 svg .pkt { fill: var(--card2); stroke: var(--dim); }
 svg .pkt.ok { stroke: var(--ok); }
 svg .pkt.late { stroke: var(--warn); fill: #2a2114; }
 svg .pkt-n { font-size: 10px; text-anchor: middle; }
 svg .pkt-n.late { fill: var(--warn); }
-svg .delay { stroke: var(--accent); stroke-width: 2; }
+svg .delay { stroke: var(--dim); stroke-width: 1; }
 svg .delay-label { fill: var(--accent); font-size: 10px; }
 svg .wire.held { stroke: var(--warn); stroke-dasharray: 3 3; }
 svg .deadline { stroke: var(--warn); stroke-width: 2; }
@@ -214,3 +213,5 @@ svg .warn { fill: var(--warn); font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 .path .path-v { display: none; max-width: 300px; margin: 0 auto; }
 @media (max-width: 640px) { .path .path-h { display: none; } .path .path-v { display: block; min-width: 0; } }
+h1, h2, h3, th, td, figcaption { text-wrap: balance; }
+p, li { text-wrap: pretty; }

@@ -31,12 +31,12 @@
 <p>Generate CV in software. Send the values over a USB cable to a receiver running the C core, which hands them to a DAC that turns them into voltages for your equipment.</p>
 <figure class="path">
 <div class="scroll">
-<svg class="diagram path-h" viewBox="0 0 640 150" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<svg class="diagram path-h" viewBox="0 0 640 120" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
 <text class="zone-label" x="10" y="16">DIGITAL</text>
 <path class="zone" d="M10 24H446"/>
 <text class="zone-label" x="458" y="16">ANALOG</text>
 <path class="zone" d="M458 24H630"/>
-<path class="zone" d="M452 8V142" stroke-dasharray="3 3"/>
+<path class="zone" d="M452 8V118" stroke-dasharray="3 3"/>
 <rect class="node" x="10" y="44" width="110" height="66" rx="4"/>
 <text x="65" y="72" text-anchor="middle">Software</text>
 <text class="muted" x="65" y="90" text-anchor="middle">browser, JS, C</text>
@@ -56,10 +56,8 @@
 <rect class="node" x="556" y="44" width="74" height="66" rx="4"/>
 <text x="593" y="72" text-anchor="middle">CV out</text>
 <text class="muted" x="593" y="90" text-anchor="middle">0 to 3.3 V</text>
-<text class="legend" x="10" y="134">USB measured: 0 lost, 0 late</text>
-<text class="legend" x="630" y="134" text-anchor="end">no voltage measured</text>
 </svg>
-<svg class="diagram path-v" viewBox="0 0 300 420" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<svg class="diagram path-v" viewBox="0 0 300 384" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
 <text class="zone-label" x="10" y="16">DIGITAL</text>
 <rect class="node" x="70" y="28" width="160" height="54" rx="4"/>
 <text x="150" y="52" text-anchor="middle">Software</text>
@@ -82,11 +80,8 @@
 <rect class="node" x="70" y="320" width="160" height="54" rx="4"/>
 <text x="150" y="344" text-anchor="middle">CV out</text>
 <text class="muted" x="150" y="362" text-anchor="middle">0 to 3.3 V</text>
-<text class="legend" x="10" y="400">USB measured: 0 lost, 0 late</text>
-<text class="legend" x="10" y="414">no voltage measured</text>
 </svg>
 </div>
-<figcaption>USB measured on a real Pico 2 W, from Chrome and from a Raspberry Pi 4. The DAC is a separate part, not wired yet. 0 to 3.3 V is its datasheet range, and Eurorack levels need an op-amp stage that is not built.</figcaption>
 </figure>
 <div class="links"><a href="/pico/">Pico firmware</a><a href="/hardware/">Hardware</a></div>
 </section>
@@ -116,7 +111,7 @@
 <tr><td>Ableton Link</td><td>Shared tempo and phase between music applications on a network.</td><td>Arbitrary sampled signals, not only musical synchronization.</td></tr>
 <tr class="us"><td>Voltergeist</td><td>Timestamped CV sample batches and events over USB, serial or a network, with a portable C core.</td><td>Still needs a receiver with a DAC and a calibrated analog stage. None is wired yet.</td></tr>
 </tbody></table></div>
-<p>If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need voltergeist. Use MIDI and OSC where they already work; a MIDI bridge and OSC output exist, not yet tested in a DAW or in Max. RTP is a close architectural relative; voltergeist uses its own framing to support small embedded endpoints and non-IP links as well. More in <a href="/why/">Why</a>.</p>
+<p>If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need voltergeist. Use MIDI and OSC where they already work; a MIDI bridge and OSC output exist, not yet tested in a DAW or in Max. MIDI can also travel inside voltergeist: MIDI frames carry the messages timestamped on the same clock as the CV, so notes and modulation stay aligned at the receiver. RTP is a close architectural relative; voltergeist uses its own framing to support small embedded endpoints and non-IP links as well. More in <a href="/why/">Why</a>.</p>
 </section>
 
 <section id="tools" aria-labelledby="tools-h">
