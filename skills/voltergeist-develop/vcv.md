@@ -55,7 +55,33 @@ reads on the audio thread and a module list walked without its lock. Both module
   started, exit 0 every time.
 - **Sabotage:** `test/sabotage.sh` breaks five things in RX and six in TX (MAP seq, the second EVENTS copy, a PONG that
   answers no ping, the redundant frame's seq, the 1 V threshold, the settings lock under TSan); every one is caught.
-- **Not yet:** a run in Rack on macOS or Windows.
+- **Not yet:** a run in Rack on Windows.
+
+## Run on macOS
+
+VCV Rack Free 2.6.6 on an Apple silicon Mac (macOS 26.6), 2026-12-07, with `dist/voltergeist-2.1.0-mac-arm64.vcvplugin`
+copied into `~/Library/Application Support/Rack2/plugins-mac-arm64/`.
+
+- **Load:** Rack unpacked it on start and logged `Loaded plugin voltergeist 2.1.0`, with no errors.
+- **Patches without clicking:** the same patch JSON as `test/rack-headless.sh`, packed as a zstd tar, opened with
+  `open -a "VCV Rack 2 Free" --args <patch.vcv>`. AppleScript `quit` closes Rack cleanly and both modules log their
+  counts.
+- **`send --gate` into RX, 20 s:** 20,009 samples, report lost 0, late 0, rtt 0.13 ms. RX showed `9100  test`,
+  `clock drift +0.55ms`, LINK and CLOCK green. It logged 2,316 datagrams, 0 rejected, 87 pongs and 50 reports.
+- **TX into RX in one Rack, 40 s** (LFO sine into CV 1, square into GATES): TX sent 31,247 samples and 126 gate
+  events, 88 pings and 88 pongs, 80 reports, lost 0, late 0, clock 0.006 ms, rtt 0.082 ms. RX handled 3,670 frames,
+  0 rejected. The panels read `clk +0.01 rtt 0.08ms` and `clock drift -0.05ms`, both `lost 0  late 0`.
+- **TX into `receive --delay 40`, 33 s:** 25,444 samples received, 0 lost, 8 late (0.03 %), 102 events, 0 lost,
+  jitter 11 to 16 ms.
+- **The engine ran at about 0.76 of real time:** about 760 samples a second at RATE 1000, and the 2 Hz LFO gave 3 gate
+  edges a second, not 4. None of these patches has an audio module, so Rack steps its engine on a fallback thread.
+  The Linux headless run shows the same at about 0.9 (35,827 samples and 144 events in 40 s). The jitter at
+  `receive` comes from the same uneven stepping.
+- **Clock offset:** `send` and `receive` read about 1.8e12 ms against the modules. The C core's `nowUs()` is
+  `steady_clock` and the Node tools use Unix time, so the offset is the difference between the two clocks. The
+  clock exchange absorbs it, and nothing was late because of it.
+- **Not tried:** a patch with an audio module (none was patched, so nothing could sound), and Rack's prompt to accept
+  incoming connections (the test Mac's firewall is off).
 
 ## Build
 

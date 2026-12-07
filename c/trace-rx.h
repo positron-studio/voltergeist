@@ -31,7 +31,6 @@ typedef struct { double t; int channel, kind, note; double value; } tr_out;  /* 
 #define TR_EVSLOTS 512
 #define TR_HELD 128
 #define TR_FRAME_MAX 2048
-#define TR_SEEN 8192
 #define TR_WINDOW 65536
 #define TR_GAPS 80
 #define TR_MARKS 64
@@ -50,7 +49,7 @@ typedef struct {
   vg_limit lim[TR_CH]; int lim_live[TR_CH];
   double map_clock, latest;
   double period; int ref_set; uint32_t ref_seq; double ref_clock;
-  int any; int64_t highest; int64_t seen[TR_SEEN]; unsigned nseen;
+  int any; int64_t highest; uint8_t seen[TR_WINDOW / 8]; /* one bit per seq in the window behind highest */
   int has_offset; double offset; int has_transit; double min_transit;
   int off_set, off_how; double off_value, off_at;
   int has_last, went_stale; double last;
@@ -97,12 +96,18 @@ static int64_t extend(const tr_stream *s, uint32_t seq) {
   return best;
 }
 /* The extended seq when new; -1 for a repeat or anything a window or more behind the highest (PROTOCOL.md 4.1, 6.2). */
+static int seen_has(const tr_stream *s, int64_t e) { return (s->seen[(e % TR_WINDOW) >> 3] >> (e & 7)) & 1; }
+/* Clears the bits seqs (highest, to] reuse, so a long-running receiver needs no list and no scan. */
+static void seen_clear(tr_stream *s, int64_t to) {
+  int64_t e = to - s->highest > TR_WINDOW ? to - TR_WINDOW + 1 : s->highest + 1;
+  for (; e <= to; e++) s->seen[(e % TR_WINDOW) >> 3] &= (uint8_t)~(1u << (e & 7));
+}
 static int64_t add_seq(tr_stream *s, uint32_t seq) {
   int64_t e = extend(s, seq);
-  unsigned i;
-  if (s->any && e <= s->highest - TR_WINDOW) return -1;
-  for (i = 0; i < s->nseen; i++) if (s->seen[i] == e) return -1;
-  if (s->nseen < TR_SEEN) s->seen[s->nseen++] = e;
+  if (s->any && (e <= s->highest - TR_WINDOW || (e <= s->highest && seen_has(s, e)))) return -1;
+  if (!s->any) memset(s->seen, 0, sizeof s->seen);
+  else if (e > s->highest) seen_clear(s, e);
+  s->seen[(e % TR_WINDOW) >> 3] |= (uint8_t)(1u << (e & 7));
   if (!s->any || e > s->highest) s->highest = e;
   s->any = 1;
   return e;
@@ -112,7 +117,7 @@ static void advance(tr_stream *s, uint32_t next) {
   int64_t e;
   if (!s->any) return;
   e = extend(s, next - 1u);
-  if (e > s->highest && e - s->highest < TR_WINDOW) s->highest = e;
+  if (e > s->highest && e - s->highest < TR_WINDOW) { seen_clear(s, e); s->highest = e; }
 }
 
 static int offset_of(const tr_stream *s, double *off, int *how) {
@@ -241,7 +246,7 @@ static void restart(tr_stream *s) {
   int keep = s->has_last_raw;
   float raw[TR_CH];
   memcpy(raw, s->last_raw, sizeof raw);
-  s->any = 0; s->nseen = 0; s->highest = 0; s->nheld = 0; s->period = 0; s->ref_set = 0; s->ngaps = 0; s->has_transit = 0;
+  s->any = 0; s->highest = 0; s->nheld = 0; s->period = 0; s->ref_set = 0; s->ngaps = 0; s->has_transit = 0;
   s->latest = NEG; s->map_clock = NEG;
   if (s->has_map) fresh_playouts(s);
   s->has_last_raw = keep; memcpy(s->last_raw, raw, sizeof raw);

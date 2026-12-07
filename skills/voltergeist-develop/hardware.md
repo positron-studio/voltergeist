@@ -15,7 +15,8 @@ has been measured. Everything else on this page is a plan with its wiring writte
 | build | state | where |
 | --- | --- | --- |
 | Pico 2 W cable receiver (`firmware/pico/`) | firmware flashed and run on a real Pico 2 W: 0 lost, 0 late over USB from a Pi 4 and from Chrome; I2C writes fail as expected with no board attached | `firmware/pico/README.md`, recipe `firmware/pico/recipe.md` |
-| `tools/receive.mjs --mcp4728` on a Pi 4 | runs; about 236 `i2ctransfer` writes a second with no chip attached | `notebook/measurements.md` |
+| `firmware/linux/vgrx` on a Pi 4 (the Pi path) | runs; 1,000 Multi-Writes a second at 2.9 % of one core, no chip attached | "The Pi receiver in C" below |
+| `tools/receive.mjs --mcp4728` on a Pi 4 | runs; about 213 to 236 `i2ctransfer` writes a second with no chip attached | `notebook/measurements.md` |
 | VCV Rack module (software voltages) | tested on Linux | `plugins/vcv/README.md` |
 
 ## The MCP4728 board
@@ -59,8 +60,48 @@ The Qwiic connector carries the same four wires. Enable I2C (`sudo raspi-config`
 `i2c-tools`, check the chip answers with `/usr/sbin/i2cdetect -y 1` (a `60` in the grid), then:
 
 ```sh
-node tools/receive.mjs --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3
+cd firmware/linux && make
+./vgrx --port 9100 --delay 20 --rate 1000 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3
 ```
+
+`node tools/receive.mjs` takes the same `--mcp4728` options and still works, at about a fifth of the rate.
+
+### The Pi receiver in C
+
+`firmware/linux/vgrx.c` (with `Makefile` and `test.mjs`), added 2026-12-07:
+
+- UDP in, PING answered with PONG, CLOCK applied, a REPORT back to each stream's sender once a second.
+- Playout through `c/trace-rx.h`, the receiver the 38 traces run through, at `--delay` ms.
+- One Multi-Write per update through the `I2C_RDWR` ioctl on `/dev/i2c-N`, at most `--rate` a second (default 1000),
+  only when a code changed. A failed write is retried on the next update.
+- Codes as `dacCode` in `src/mcp4728.mjs`. Events are drained and counted; the Pi has no gate pins here.
+- A status line once a second: lost, late, writes a second, I2C errors.
+- `--i2c-dry` opens no device; `--i2c-log` writes each Multi-Write as hex, for the test.
+- Everything is static; nothing is allocated after start.
+
+`trace-rx.h` remembered seqs in a list of 8,192 that it scanned per sample and stopped filling when full. It is now
+one bit per seq over the 65,536 window, so a receiver that runs for hours keeps dropping repeats. The 38 traces and
+both sabotage builds read the same after the change (RUN 2026-12-07).
+
+`test.mjs` (RUN 2026-12-07, in `vgr-build` plain and under ASan plus UBSan, and on the Pi plain and under UBSan):
+
+- `send --gate` for 8 s over 127.0.0.1: 0 lost, every write a 4 channel Multi-Write, the off channel always 0, the
+  square only 0 and 4095, the sine 0 to 4095, about 980 writes a second.
+- Late is 0 unless the process itself stalled (a busy Docker VM made up to 121 late with 11 tick overruns; on the Pi 0).
+- Four known values on four ranges give `0 2048 1024 4095`, the codes `multiWrite(dacCode(...))` gives.
+- `send --loss 5` shows as lost 220.
+- Sabotage, `make sabotage` (codes truncated, not rounded): the known-values check fails with `0 2047 1023 4095`.
+
+On the Pi 4 (2026-12-07), `send --gate` from an M2 Mac on the LAN for 34 s, 1 kHz, 4 channels, no chip at 0x60, so
+every write NACKs (`Input/output error`). CPU is the process and its reaped children, from `/proc`, over 30 s:
+
+| receiver | I2C writes a second | CPU of one core | lost | late of 34,003 |
+| --- | --- | --- | --- | --- |
+| `vgrx --rate 1000` | 1,000 | 2.9 % | 0 | 141 |
+| `receive.mjs --mcp4728 ...,rate=1000` | 213 (`i2ctransfer` processes) | 125.7 % | 0 | 122 |
+
+The late samples came from the Mac and the network: `vgrx` counted 0 tick overruns, and a loopback run on the Pi had
+0 late. What is still untested: a real MCP4728 answering, and its voltages.
 
 The flags: `node tools/receive.mjs --help`, and `docs/cli.md`.
 

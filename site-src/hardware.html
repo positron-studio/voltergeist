@@ -6,7 +6,7 @@
 <div class="table"><table>
 <thead><tr><th>path</th><th>link in</th><th>outputs</th><th>state</th></tr></thead>
 <tbody>
-<tr><td><a href="#pi">Raspberry Pi + MCP4728</a> (main)</td><td>network</td><td>4, 12 bit, 0 to 3.3 V</td><td>software runs on a Pi 4, DAC not wired</td></tr>
+<tr><td><a href="#pi">Raspberry Pi + MCP4728</a> (main)</td><td>network</td><td>4, 12 bit, 0 to 3.3 V</td><td>C receiver runs on a Pi 4, DAC not wired</td></tr>
 <tr><td><a href="#pico">Pico 2 W + MCP4728</a></td><td>USB cable</td><td>4, 12 bit, 0 to 3.3 V, and 4 gates</td><td>firmware measured over USB, DAC not wired</td></tr>
 <tr><td><a href="#ready">Pi + a ready-made interface</a></td><td>network</td><td>8, ±10 V</td><td>researched, not bought</td></tr>
 <tr><td><a href="#build">Pi + LTC2668 board</a></td><td>network</td><td>16, 16 bit, ±10 V</td><td>schematic drawn, not built</td></tr>
@@ -14,10 +14,10 @@
 </tbody></table></div>
 
 <h2 id="pi">Raspberry Pi + MCP4728 (the main path)</h2>
-<p>The Pi joins the network like any receiver. <code>tools/receive.mjs</code> plays the samples out on the shared clock and writes the four channels to an MCP4728 over I2C.</p>
+<p>The Pi joins the network like any receiver. A small C program, <code>firmware/linux/vgrx</code>, plays the samples out on the shared clock and writes the four channels to an MCP4728 over I2C.</p>
 <figure class="path">
 <div class="scroll">
-<svg class="diagram path-h" viewBox="0 0 640 120" role="img" aria-label="Hardware path. Digital: software sends frames over network to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<svg class="diagram path-h" viewBox="0 0 640 120" role="img" aria-label="Hardware path. Digital: software sends frames over network to a Raspberry Pi receiver running vgrx, in C, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
 <text class="zone-label" x="10" y="16">DIGITAL</text>
 <path class="zone" d="M10 24H446"/>
 <text class="zone-label" x="458" y="16">ANALOG</text>
@@ -31,7 +31,7 @@
 <rect class="node" x="196" y="44" width="124" height="66" rx="4"/>
 <text x="258" y="66" text-anchor="middle">Receiver</text>
 <text class="muted" x="258" y="83" text-anchor="middle">Raspberry Pi</text>
-<text class="delay-label" x="258" y="99" text-anchor="middle">receive.mjs</text>
+<text class="delay-label" x="258" y="99" text-anchor="middle">vgrx, in C</text>
 <path class="wire" d="M320 77H384"/>
 <text class="muted" x="352" y="68" text-anchor="middle">I2C</text>
 <rect class="node hw" x="384" y="44" width="136" height="66" rx="4"/>
@@ -43,7 +43,7 @@
 <text x="593" y="72" text-anchor="middle">CV out</text>
 <text class="muted" x="593" y="90" text-anchor="middle">0 to 3.3 V</text>
 </svg>
-<svg class="diagram path-v" viewBox="0 0 300 384" role="img" aria-label="Hardware path. Digital: software sends frames over network to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<svg class="diagram path-v" viewBox="0 0 300 384" role="img" aria-label="Hardware path. Digital: software sends frames over network to a Raspberry Pi receiver running vgrx, in C, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
 <text class="zone-label" x="10" y="16">DIGITAL</text>
 <rect class="node" x="70" y="28" width="160" height="54" rx="4"/>
 <text x="150" y="52" text-anchor="middle">Software</text>
@@ -53,7 +53,7 @@
 <rect class="node" x="70" y="122" width="160" height="66" rx="4"/>
 <text x="150" y="144" text-anchor="middle">Receiver</text>
 <text class="muted" x="150" y="161" text-anchor="middle">Raspberry Pi</text>
-<text class="delay-label" x="150" y="177" text-anchor="middle">receive.mjs</text>
+<text class="delay-label" x="150" y="177" text-anchor="middle">vgrx, in C</text>
 <path class="wire" d="M150 188V222"/>
 <text class="muted" x="160" y="209">I2C</text>
 <path class="zone" d="M10 255H290" stroke-dasharray="3 3"/>
@@ -76,7 +76,12 @@
 <li>Eurorack levels (0 to 10 V, or ±5 V) need an op-amp stage after it. None has been built.</li>
 <li>A software limit is not an electrical protection.</li>
 </ul>
-<p>On a Pi 4 with no chip attached it ran at about 236 I2C writes a second, one process per write. The default cap is 200 writes a second, under that limit.</p>
+<p>Measured on a Pi 4 on 2026-12-07, 30 s of 4 channels at 1 kHz from a Mac on the LAN, with no chip attached (every write fails, as expected):</p>
+<ul>
+<li>the C receiver: 1,000 I2C writes a second, one Multi-Write each, at 2.9 % of one core</li>
+<li><code>tools/receive.mjs</code>: 213 writes a second, one process per write, at 125.7 % of a core</li>
+<li>both: 0 lost</li>
+</ul>
 <p>Wiring, written before the board arrived:</p>
 <div class="table"><table>
 <thead><tr><th>Pi header pin</th><th>board pin</th></tr></thead>
@@ -87,7 +92,9 @@
 <tr><td>6, GND</td><td>GND</td></tr>
 </tbody></table></div>
 <p>Enable I2C, check the chip answers with <code>i2cdetect -y 1</code> (a <code>60</code> in the grid), then:</p>
-<pre data-lang="sh"><code>node tools/receive.mjs --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3</code></pre>
+<pre data-lang="sh"><code>cd firmware/linux &amp;&amp; make
+./vgrx --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3</code></pre>
+<p><code>node tools/receive.mjs</code> takes the same <code>--mcp4728</code> options and runs too, at about a fifth of the rate.</p>
 
 <h2 id="pico">Pico 2 W + MCP4728</h2>
 <p>A cable receiver with no network: a browser page sends frames over USB, and the Pico runs the C core itself.</p>

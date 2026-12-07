@@ -77,11 +77,15 @@ function check(msgs, steady, receiver) {
   notes.push(`/test/square3 ${edges} edges, ${between} values between 0 and 1`);
   if (between > edges + 1) fail(`/test/square3 has ${between} values between 0 and 1 over ${edges} edges`);
   // Mapping: each sine2 and square3 value matches the ramp1 value sent in the same tick.
-  const ramp = by.get('/test/ramp1') ?? [];
-  let mapped = 0, mismatched = 0;
-  for (const a of ['/test/sine2', '/test/square3']) {
-    for (const m of by.get(a) ?? []) {
-      const r = ramp.findLast((x) => x.t <= m.t + 0.5 && m.t - x.t < 1);
+  // Paired by message order, not arrival time: a receiver that hands messages over once a frame (TouchDesigner, 60 fps)
+  // stamps a whole batch with one time, and pairing by time would pick a later tick's ramp1 inside the batch.
+  let mapped = 0, mismatched = 0, last = null;
+  for (const m of msgs) {
+    if (m.address === '/test/ramp1') { last = m; continue; }
+    const a = m.address;
+    if (a !== '/test/sine2' && a !== '/test/square3') continue;
+    {
+      const r = last && m.t - last.t < 25 ? last : null;
       if (!r) continue;
       const want = CHANNELS[a](r.args[0]);
       // square3 only at its edges is ambiguous within a tick; skip values right at a quarter of the ramp.

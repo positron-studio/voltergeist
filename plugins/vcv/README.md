@@ -1,7 +1,11 @@
 # voltergeist for VCV Rack
 
-**Status:** tested on Linux, in containers and in VCV Rack Free 2.6.6 headless. **Not yet run in Rack on macOS or
-Windows**: the mac and win builds are offered for download but have not been loaded in Rack.
+**Status:**
+
+- Linux: tested in containers and in VCV Rack Free 2.6.6 headless.
+- macOS: run 2026-12-07 in VCV Rack Free 2.6.6 on an Apple silicon Mac (macOS 26.6), with the mac-arm64 build. It
+  loaded with no errors, and `send` into RX, TX into RX and TX into `receive` all read 0 lost.
+- **Windows: not yet run in Rack.** The win build is offered for download but has not been loaded.
 
 Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
@@ -97,6 +101,8 @@ Add both modules and leave TX at `127.0.0.1:9100`. Patch an LFO into TX's CV 1.
 
 Within a second TX shows `clk` and `lost 0  late 0`, and RX's LINK and CLOCK go green. RX's CV 1 follows the LFO 40 ms
 later. No relay is involved.
+
+On macOS (2026-12-07, 40 s) TX read `clk +0.01 rtt 0.08ms` and RX `clock drift -0.05ms`, both `lost 0  late 0`.
 
 ### TX into a browser
 

@@ -119,7 +119,7 @@ means nothing is sending to its `--port`. `udp out 0` with `from room` climbing 
 | VCV RX `clock not set`, TX `no answer` | no PONG came back; check the return path (NAT, firewall, relay `--to`) |
 | `(transit)` instead of `(clock)` | the sender does not ping, or its PINGs do not reach the receiver |
 | works on 127.0.0.1, not between machines | a VPN or firewall dropping UDP. Check the route (`route -n get <host>`); a corporate VPN can pass TCP and drop UDP. The relay (WebSocket over TCP) gets round it |
-| macOS Rack hears nothing | Rack asks to accept incoming connections the first time RX opens its port: allow it. Untested in practice (below) |
+| macOS Rack hears nothing | Rack asks to accept incoming connections the first time RX opens its port: allow it. Not seen on the test Mac, whose firewall is off |
 | plugin does not load in Rack | Rack's `log.txt` in the Rack2 folder says why; on a Mac remove quarantine: `xattr -d com.apple.quarantine <file>` |
 | Receive page: no MIDI outputs | Web MIDI needs Chrome or Edge, a secure page (https or 127.0.0.1) and the permission allowed; the page shows `this browser has no Web MIDI`, `no answer to the MIDI permission` or `MIDI refused` |
 | everything `late` on a page | the tab is in the background, or the delay is below the relay round trip |
@@ -128,12 +128,15 @@ means nothing is sending to its `--port`. `udp out 0` with `from room` climbing 
 ## Not tested: say so when you rely on it
 
 - **Ableton Live**: the MIDI bytes are checked by `node web/check.mjs` with no MIDI port; never run into Live.
-- **VCV Rack on macOS or Windows**: the plugin builds for both and has never been loaded in Rack there. Linux only.
+- **VCV Rack on Windows**: the plugin builds for it and has never been loaded in Rack there. Linux and macOS were run
+  (macOS: Rack Free 2.6.6, Apple silicon, 2026-12-07).
 - **Rack through a relay end to end**: the relay was measured between UDP tools, not with Rack.
-- **OSC into Max or TouchDesigner**: never run (they need the M1). Pure Data 0.53.1 and liblo `oscdump` 0.31 were run on
-  Linux in a container on 2026-12-07 (`node test/e2e/osc.mjs`); Pd on macOS was not.
-- **MIDI out of `receive --midi` into a port or device**: unit tested only. The Pi run with `aseqdump` was skipped on
-  2026-12-07 (the laptop VPN was up and ssh to the Pi timed out).
+- **OSC on macOS in Pd**: not run. Pure Data 0.53.1 and liblo `oscdump` 0.31 were run on Linux in a container
+  (`node test/e2e/osc.mjs`), and Max 9.2.1 (`test/e2e/osc-receive.maxpat`) and TouchDesigner 2025.33500 on macOS,
+  all on 2026-12-07. TouchDesigner delivers OSC once a frame (60 fps), so values arrive in batches 16.7 ms apart.
+- **MIDI out into a hardware device or a DAW**: never run. `receive --midi` into a virtual ALSA port on the Pi 4
+  (`snd-virmidi`, read back with `aseqdump`) was run with `node test/e2e/midi.mjs` on 2026-12-07. CC pairs, rates and
+  the gate notes were right; 3 of 9 runs saw one ramp step back, not explained.
 - **MCP4728 DAC, Pico firmware**: experimental; no DAC has been wired, no voltage measured.
 - A phone as the sender: not tried.
 

@@ -38,12 +38,13 @@ reports.
 | part | state |
 | --- | --- |
 | protocol | draft v1, may change; golden vectors in `vectors/` |
-| JS library and tools | `npm test`: 368 pass (2026-12-07) |
+| JS library and tools | `npm test`: 371 pass (2026-12-07) |
 | browser pages | tested in headless Chrome through the relay (`node web/check.mjs`) |
 | C header | 8,892 checks and 38 behavioural traces, in a container ([c/README.md](c/README.md)) |
-| VCV Rack plugin | tested on Linux; not run on macOS or Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |
-| OSC out | run into liblo oscdump and headless Pure Data in a Linux container, 2026-12-07 (`node test/e2e/osc.mjs`); not into Max or TouchDesigner |
-| MIDI out | unit tested; no run into a MIDI port or device recorded |
+| VCV Rack plugin | tested on Linux; run in VCV Rack Free 2.6.6 on macOS (Apple silicon), 2026-12-07; not run on Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |
+| OSC out | run into liblo oscdump and headless Pure Data in a Linux container (`node test/e2e/osc.mjs`), and into Max 9.2.1 and TouchDesigner 2025.33500 on macOS, 2026-12-07 |
+| MIDI out | run into a virtual ALSA port on a Pi 4, read back with `aseqdump` (`node test/e2e/midi.mjs`, 2026-12-07); 3 of 9 runs saw one ramp step back, not explained; not run into a hardware device or a DAW |
+| Pi receiver for the DAC | `firmware/linux/vgrx`, a C program: 1,000 Multi-Writes a second at 2.9 % of a Pi 4 core, no DAC wired ([hardware/README.md](hardware/README.md)) |
 | Pico firmware, DAC | experimental: 0 lost over USB, no DAC wired ([firmware/pico/README.md](firmware/pico/README.md), [hardware/README.md](hardware/README.md)) |
 | several receivers on one stream | not supported: one receiver per relay room |
 | authentication | none: a trusted network, or a relay room nobody else knows |

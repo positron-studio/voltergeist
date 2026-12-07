@@ -64,6 +64,18 @@ plugins/vcv/docker` (inferred from the file names; not run). `node plugins/vcv/t
 with the JS library. Panels: `tools/panel.mjs` in `vgr-tools`. Internals, the full test record and why the threading
 rules exist: `vcv.md` in this folder.
 
+**Pi receiver** (`firmware/linux/`): `vgrx.c` over `c/voltergeist.h` and `c/trace-rx.h`. Build and test in a
+container; the e2e test needs node, so mount one in (RUN: all checks pass plain and under ASan plus UBSan; the
+sabotage build fails the known-values check):
+
+```sh
+docker run --rm vg-e2e cat /usr/local/bin/node > /tmp/node && chmod +x /tmp/node
+docker run --rm -v "$PWD":/repo:ro -v /tmp/node:/nb/node:ro vgr-build sh -c 'cp -rp /repo /tmp/r; cd /tmp/r/firmware/linux \
+  && make && make asan CC=clang && make sabotage && /nb/node test.mjs ./vgrx && /nb/node test.mjs ./vgrx-asan; /nb/node test.mjs ./vgrx-sabotage'
+```
+
+On the Pi: `make && make ubsan` (ASan cannot run there). Detail and the Pi numbers: `hardware.md` here.
+
 **Pico firmware** (experimental; not on the site): `sh firmware/pico/build.sh [host|sabotage|pico|all]` (a throwaway
 alpine container, toolchain on a 6 GB RAM disk; not run today). `node firmware/pico/make-vector.mjs --check` (RUN:
 `vector.h is current`), `node firmware/pico/check-page.mjs [--sabotage]` (headless Chrome). Everything else:
@@ -83,7 +95,7 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
 
 (The two links above now land on `c/README.md`'s short build section and on `vcv.md` in this folder.)
 
-- `npm test`: **368 pass** (RUN, 12 s). Must stay green; update the count in `README.md` and `site-src/status.html` when it moves.
+- `npm test`: **371 pass** (RUN, 12 s). Must stay green; update the count in `README.md` and `site-src/status.html` when it moves.
 - `node web/check.mjs [--only local|bridge|relay]`: headless Chrome, muted, temp profile removed; `relay` uses the
   public relay, so prefer `--only local` and `--only bridge` while iterating.
 - `node test/e2e/osc.mjs [--receiver oscdump|pd] [--sabotage all]`: `receive --osc` into liblo `oscdump` 0.31 and
@@ -91,6 +103,10 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
   `liblo-tools puredata-core`). Checks addresses, type tags, ranges, the channel mapping, rate per address and gates
   (RUN 2026-12-07: 4 runs ok; 12 sabotage cases, 6 per receiver, all CAUGHT). Not part of `npm test`. Pd 0.53
   `oscparse` drops a `,d` argument, so Pd shows no type tags and a double arrives as no argument.
+- `node test/e2e/midi.mjs [--dev /dev/snd/midiC0D3] [--sabotage]`: `receive --midi` into a virtual ALSA port read
+  back with `aseqdump`, on a Linux box with `snd-virmidi` loaded (the Pi 4 has it). It refuses a card that is not
+  VirMIDI. Checks CC pairs, values, rate and the gate notes. RUN 2026-12-07 on the Pi: 6 of 9 runs pass; 3 saw one
+  ramp step back (about 500 to 1,500 of 16,383), not explained. `--sabotage` swaps two channels: CAUGHT.
 - Vectors: `node vectors/make.mjs` (writes `valid.json`, `skip.json`, `reject.json`; RUN, idempotent: `39 valid, 3 skip,
   92 reject`), traces from `vectors/traces.mjs`.
 
@@ -159,8 +175,8 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 - **"protocol"** is the one word for the format (not "spec", not "wire format"); the file is `PROTOCOL.md`.
 - **"C"**, not "C99", in prose (the compiler flag `-std=c99` stays).
 - The headline is **"Control voltage over the network."**
-- Every claim of "works" carries what was run, where and when, and the untested parts are named (Live, VCV on macOS
-  or Windows, OSC into Max or TouchDesigner, MIDI out into a port, the DAC).
+- Every claim of "works" carries what was run, where and when, and the untested parts are named (Live, VCV on
+  Windows, MIDI out into a hardware device or a DAW, the DAC).
 - Maintainer detail (test matrices, sanitizer runs, measurements of internals) goes in this folder, not in a page a
   visitor reads.
 

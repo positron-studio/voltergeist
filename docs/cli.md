@@ -105,8 +105,23 @@ Run 2026-12-07 from `send --gate` in a Linux container, into liblo's `oscdump` 0
 - 100.0 a second with `--osc-steady 100`
 - a gate edge every 250 ms
 
-`node test/e2e/osc.mjs` repeats it in Docker, after `docker build -t vg-e2e test/e2e`. Not run into Max or
-TouchDesigner.
+`node test/e2e/osc.mjs` repeats it in Docker, after `docker build -t vg-e2e test/e2e`.
+
+Run 2026-12-07 into Max 9.2.1 on macOS, with `test/e2e/osc-receive.maxpat` (`udpreceive 9000`, every message sent
+back out on 9001 and read there with the same checks):
+
+- changes only: 173 messages a second per changing channel, values within 0..1, 0 of 1,314 off the ramp
+- `--osc-steady 100`: 98 a second
+- a gate edge every 250 ms, at most 8.3 ms off
+
+Run the same day into TouchDesigner 2025.33500 (Non-Commercial) on macOS: an OSC In DAT on port 9000 whose callback
+sends each message on to 9001, as TouchDesigner parsed it.
+
+- the same addresses, ranges, rates and gate edges as Max: 172.5 a second with changes only, 97.7 with
+  `--osc-steady 100`, 0 values out of order
+- TouchDesigner hands the messages over once a frame, in batches 16.7 ms apart at 60 fps
+- `test/e2e/osc.mjs` pairs values by arrival time, so on batched arrival its mapping check fails (298 of 1,482). Paired
+  by message order, 0 of 1,470 are off.
 
 **MIDI:**
 
@@ -114,6 +129,17 @@ TouchDesigner.
 - `--midi-cmd "<command>"` hands the bytes to any program that reads MIDI on stdin.
 - By default channel i goes to 14 bit CC i + 1 and i + 33 on MIDI channel 1. `--midi-map 0:cc1@1,1:pb@2` chooses per channel.
 - SysEx in MIDI frames is dropped unless `--midi-sysex`.
+
+Run 2026-12-07 on a Pi 4 into a virtual ALSA port (`snd-virmidi`, `/dev/snd/midiC0D3`, read back with `aseqdump -p 19:0`),
+`send --gate` for 8 s, checked by `node test/e2e/midi.mjs`:
+
+- every CC 1 to 4 followed by its fine CC 33 to 36, on MIDI channel 1
+- about 395 pairs a second per moving channel, under the 500 cap
+- the square only 0 and 16383, the sine from 0 to 16383
+- the gate as note 60 on and off, 2 a second
+- a swapped `--midi-map` is caught
+
+In 3 of 9 runs a ramp stepped back once, by 500 to 1,500 of 16,383. Not explained yet. Not run into a hardware device or a DAW.
 
 macOS has no MIDI device file, so on a Mac the browser receive page with Web MIDI is the simpler path
 ([JS](js.md#out-to-ableton-live-over-midi)).

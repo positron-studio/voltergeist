@@ -1,0 +1,470 @@
+/* vgrx: a voltergeist receiver for Linux (a Raspberry Pi) that drives an MCP4728 through /dev/i2c-N.
+ * UDP in, PING answered with PONG, CLOCK applied, REPORT back once a second, playout a fixed delay later through
+ * c/trace-rx.h (the receiver the 38 traces run through), one Multi-Write per update at a capped rate.
+ * No allocation after start: everything is static. Build: firmware/linux/Makefile. Usage: vgrx --help. */
+#define _GNU_SOURCE /* ppoll */
+#define VOLTERGEIST_IMPLEMENTATION
+#include "../../c/voltergeist.h"
+#define TR_RX_IMPLEMENTATION
+#include "../../c/trace-rx.h"
+
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/i2c-dev.h>
+#include <linux/i2c.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+#define DACS 4
+#define WINDOW 65536 /* seqs remembered per stream for loss and repeats, as src/stats.mjs */
+
+static const char *USAGE =
+  "vgrx [--port 9100] [--host 0.0.0.0] [--delay 20] [--rate 1000] [--mode hold|interpolate] [--event-late 10]\n"
+  "     [--mcp4728 bus=1,addr=0x60,ref=vdd|2.048|4.096,channels=0-3,min=,max=,stream=]\n"
+  "     [--i2c-dry] [--i2c-log file] [--seconds 0] [--quiet]\n"
+  "A UDP receiver that writes a samples stream to an MCP4728 with one Multi-Write per update.\n"
+  "--delay ms of playout delay, --rate the most DAC updates a second, --event-late ms an event may be late and fire.\n"
+  "--i2c-dry opens no device and counts each write as done; --i2c-log appends each write as '<us> <hex>'.\n"
+  "Prints a status line once a second, and a 'vgrx done' line with the totals at the end.\n";
+
+/* ---- options ---- */
+
+static struct {
+  int port, rate, quiet, dry, bus, interpolate, nch, ch[DACS], has_min, has_max, has_stream;
+  double delay_ms, event_late_ms, seconds, min, max;
+  unsigned addr, vref, gain, stream;
+  const char *host, *log;
+} opt = { 9100, 1000, 0, 0, 1, 0, 4, { 0, 1, 2, 3 }, 0, 0, 0, 20, 10, 0, 0, 0, 0x60, 0, 0, 0, "0.0.0.0", NULL };
+
+static void die(const char *m) { fprintf(stderr, "vgrx: %s\n", m); exit(2); }
+
+static int parse_channels(const char *s, int *out) { /* '0-3', '2,3,0,1' or '1' */
+  int n = 0;
+  while (*s) {
+    char *end;
+    long a = strtol(s, &end, 10), b = a;
+    if (end == s) return -1;
+    if (*end == '-') { s = end + 1; b = strtol(s, &end, 10); if (end == s) return -1; }
+    for (; a <= b; a++) { if (n == DACS || a < 0 || a >= TR_CH) return -1; out[n++] = (int)a; }
+    s = end;
+    if (*s == ',') s++; else if (*s) return -1;
+  }
+  return n;
+}
+
+/* 'bus=1,addr=0x60,ref=vdd,channels=0-3': a comma not followed by key= stays in channels, as parseMcpOptions. */
+static void parse_mcp(const char *s) {
+  char buf[256], *p, *q;
+  if (strlen(s) >= sizeof buf) die("--mcp4728 too long");
+  strcpy(buf, s);
+  for (p = buf; p && *p; p = q) {
+    char *eq = strchr(p, '='), *v;
+    if (!eq) die("--mcp4728 takes key=value pairs");
+    *eq = 0; v = eq + 1;
+    for (q = v; (q = strchr(q, ',')); q++) { char *k = q + 1; while (*k >= 'a' && *k <= 'z') k++; if (*k == '=' && k > q + 1) break; }
+    if (q) *q++ = 0;
+    if (!strcmp(p, "bus")) opt.bus = atoi(v);
+    else if (!strcmp(p, "addr")) opt.addr = (unsigned)strtoul(v, NULL, 0);
+    else if (!strcmp(p, "ref")) {
+      if (!strcmp(v, "vdd")) { opt.vref = 0; opt.gain = 0; }
+      else if (!strcmp(v, "2.048")) { opt.vref = 1; opt.gain = 0; }
+      else if (!strcmp(v, "4.096")) { opt.vref = 1; opt.gain = 1; }
+      else die("--mcp4728 ref is vdd, 2.048 or 4.096");
+    } else if (!strcmp(p, "channels")) { if ((opt.nch = parse_channels(v, opt.ch)) < 1) die("--mcp4728 channels: up to four source channels 0 to 7"); }
+    else if (!strcmp(p, "min")) { opt.min = atof(v); opt.has_min = 1; }
+    else if (!strcmp(p, "max")) { opt.max = atof(v); opt.has_max = 1; }
+    else if (!strcmp(p, "stream")) { opt.stream = (unsigned)strtoul(v, NULL, 0); opt.has_stream = 1; }
+    else if (!strcmp(p, "rate")) opt.rate = atoi(v);
+    else { fprintf(stderr, "vgrx: --mcp4728: unknown option %s\n", p); exit(2); }
+  }
+  if (opt.addr < 0x60 || opt.addr > 0x67) die("--mcp4728 addr is 0x60 to 0x67");
+}
+
+static void parse_args(int argc, char **argv) {
+  int i;
+  for (i = 1; i < argc; i++) {
+    const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
+#define TAKE (v ? (i++, v) : (die("a flag is missing its value"), ""))
+    if (!strcmp(a, "--help") || !strcmp(a, "-h")) { fputs(USAGE, stdout); exit(0); }
+    else if (!strcmp(a, "--port")) opt.port = atoi(TAKE);
+    else if (!strcmp(a, "--host")) opt.host = TAKE;
+    else if (!strcmp(a, "--delay")) opt.delay_ms = atof(TAKE);
+    else if (!strcmp(a, "--rate")) opt.rate = atoi(TAKE);
+    else if (!strcmp(a, "--event-late")) opt.event_late_ms = atof(TAKE);
+    else if (!strcmp(a, "--mode")) { const char *m = TAKE; if (strcmp(m, "hold") && strcmp(m, "interpolate")) die("--mode is hold or interpolate"); opt.interpolate = !strcmp(m, "interpolate"); }
+    else if (!strcmp(a, "--mcp4728")) { if (v && v[0] != '-') parse_mcp(TAKE); }
+    else if (!strcmp(a, "--i2c-dry")) opt.dry = 1;
+    else if (!strcmp(a, "--i2c-log")) opt.log = TAKE;
+    else if (!strcmp(a, "--seconds")) opt.seconds = atof(TAKE);
+    else if (!strcmp(a, "--quiet")) opt.quiet = 1;
+    else { fprintf(stderr, "vgrx: unknown flag %s\n%s", a, USAGE); exit(2); }
+#undef TAKE
+  }
+  if (opt.port < 1 || opt.port > 65535) die("--port is 1 to 65535");
+  if (opt.rate < 1 || opt.rate > 20000) die("--rate is 1 to 20000 updates a second");
+  if (!(opt.delay_ms >= 0 && opt.delay_ms <= 10000)) die("--delay is 0 to 10000 ms");
+}
+
+/* ---- time ---- */
+
+static double now_us(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec * 1e6 + (double)t.tv_nsec / 1e3;
+}
+
+/* ---- per stream: loss, late and jitter for the REPORT (src/stats.mjs streamStats), and where it came from ---- */
+
+typedef struct {
+  int used, any, has_transit, has_peer;
+  uint16_t id;
+  int64_t base, highest;
+  uint64_t received, expected_prior, received_prior, frames;
+  double jitter, last_transit;
+  uint32_t late, late_fired, recovered;
+  uint8_t seen[WINDOW / 8];
+  struct sockaddr_in peer;
+} stats;
+static stats st[TR_STREAMS];
+
+static stats *stats_of(uint16_t id) {
+  unsigned i;
+  for (i = 0; i < TR_STREAMS; i++) if (st[i].used && st[i].id == id) return &st[i];
+  for (i = 0; i < TR_STREAMS; i++) if (!st[i].used || !stream_of(st[i].id, 0)) {
+    memset(&st[i], 0, sizeof st[i]); st[i].used = 1; st[i].id = id; return &st[i];
+  }
+  return NULL;
+}
+static int64_t st_extend(const stats *s, uint32_t seq) {
+  int64_t cyc, best = -1, c;
+  if (!s->any) return 4294967296LL + seq;
+  cyc = s->highest >> 32;
+  for (c = cyc - 1; c <= cyc + 1; c++) {
+    int64_t e = c * 4294967296LL + seq, d = e - s->highest, bd = best - s->highest;
+    if (e >= 0 && (best < 0 || (d < 0 ? -d : d) < (bd < 0 ? -bd : bd))) best = e;
+  }
+  return best;
+}
+static void st_clear(stats *s, int64_t to) {
+  int64_t e = to - s->highest > WINDOW ? to - WINDOW + 1 : s->highest + 1;
+  for (; e <= to; e++) s->seen[(e % WINDOW) >> 3] &= (uint8_t)~(1u << (e & 7));
+}
+static int st_add(stats *s, uint32_t seq) { /* 1 when new */
+  int64_t e = st_extend(s, seq);
+  if (s->any && (e <= s->highest - WINDOW || (e <= s->highest && ((s->seen[(e % WINDOW) >> 3] >> (e & 7)) & 1)))) return 0;
+  if (!s->any) { s->any = 1; s->base = s->highest = e; memset(s->seen, 0, sizeof s->seen); }
+  else if (e > s->highest) { st_clear(s, e); s->highest = e; }
+  if (e < s->base) s->base = e;
+  s->seen[(e % WINDOW) >> 3] |= (uint8_t)(1u << (e & 7));
+  s->received++;
+  return 1;
+}
+static void st_advance(stats *s, uint32_t next) { /* a MAP carries the next seq, so trailing loss is counted */
+  int64_t e;
+  if (!s->any) return;
+  e = st_extend(s, next - 1u);
+  if (e > s->highest && e - s->highest < WINDOW) { st_clear(s, e); s->highest = e; }
+}
+static int64_t st_lost(const stats *s) { return s->any ? s->highest - s->base + 1 - (int64_t)s->received : 0; }
+static void st_report(stats *s, vg_report *out) {
+  int64_t expected = s->any ? s->highest - s->base + 1 : 0, ei, li, lost = st_lost(s);
+  ei = expected - (int64_t)s->expected_prior; li = ei - ((int64_t)s->received - (int64_t)s->received_prior);
+  s->expected_prior = (uint64_t)expected; s->received_prior = s->received;
+  memset(out, 0, sizeof *out);
+  out->fraction = (uint8_t)(ei == 0 || li <= 0 ? 0 : (li * 256) / ei > 255 ? 255 : (li * 256) / ei);
+  out->lost = (int32_t)(lost > 0x7fffffff ? 0x7fffffff : lost < -0x7fffffff ? -0x7fffffff : lost);
+  out->highest = (uint32_t)(s->any ? s->highest : 0);
+  out->jitter = (uint32_t)(s->jitter + 0.5);
+  out->late = s->late; out->late_fired = (uint16_t)s->late_fired; out->recovered = s->recovered;
+}
+
+/* The offset the receiver plays this stream by, as trace-rx.h last set it. */
+static int stream_offset(uint16_t id, double *off) {
+  tr_stream *t = stream_of(id, 0);
+  int how;
+  if (!t) return 0;
+  if (t->off_set) { *off = t->off_value; return 1; }
+  return offset_of(t, off, &how);
+}
+
+/* Counts a data frame trace-rx.h took: new seqs, repeats recovered, late against the delay, RFC 3550 jitter. */
+static void count_frame(const vg_frame *f, double arrival, const struct sockaddr_in *from) {
+  stats *s = stats_of(f->stream);
+  tr_stream *t = stream_of(f->stream, 0);
+  double off = 0, delay = opt.delay_ms * 1000, late_ev = opt.event_late_ms * 1000, last, tr, d;
+  unsigned i, k;
+  if (!s || !t) return;
+  s->peer = *from; s->has_peer = 1;
+  if (f->type == VG_MAP) { st_advance(s, f->seq); return; }
+  stream_offset(f->stream, &off);
+  s->frames++;
+  if (f->type == VG_SAMPLES) {
+    double period = t->map_id == 0 ? t->period : t->rate > 0 ? 1e6 / t->rate : 0;
+    k = f->u.samples.count;
+    for (i = 0; i < k; i++) {
+      double at = f->clock + (f->u.samples.offsets ? (double)vg_offset(f, i) : i * period);
+      if (!st_add(s, f->seq + i)) continue;
+      if (i < f->u.samples.redundant) s->recovered++;
+      if (arrival - (at + off) > delay) s->late++;
+    }
+    last = f->clock + (f->u.samples.offsets ? (double)vg_offset(f, k - 1) : (k - 1) * period);
+  } else {
+    vg_event e;
+    k = f->u.events.count;
+    for (i = 0; i < k; i++) {
+      vg_event_at(f, i, &e);
+      if (!st_add(s, f->seq + i)) continue;
+      if (i < f->u.events.redundant) s->recovered++;
+      d = arrival - (f->clock + e.offset + off);
+      if (d - delay > late_ev) s->late++; else if (d > delay) s->late_fired++;
+    }
+    vg_event_at(f, k - 1, &e);
+    last = f->clock + e.offset;
+  }
+  tr = arrival - last;
+  if (s->has_transit) { d = tr - s->last_transit; s->jitter += ((d < 0 ? -d : d) - s->jitter) / 16; }
+  s->last_transit = tr; s->has_transit = 1;
+}
+
+/* ---- the DAC ---- */
+
+static int i2c_fd = -1;
+static FILE *i2c_log;
+static struct { uint64_t writes, errors, ticks, events, overruns; int last_errno; } dac;
+static uint16_t sent[DACS], want[DACS]; /* last written, last computed */
+static int sent_valid;
+
+/* dacCode in src/mcp4728.mjs: a value in min..max to 0..4095, clamped; NaN lands at 0. */
+static unsigned dac_code(double x, double min, double max) {
+  double t = max == min ? 0 : (x - min) / (max - min);
+  if (t >= 1) return 4095;
+#ifdef VGRX_SABOTAGE_ROUND
+  return t > 0 ? (unsigned)(t * 4095) : 0; /* truncates: the known-values test must catch it */
+#else
+  return t > 0 ? (unsigned)(t * 4095 + 0.5) : 0;
+#endif
+}
+
+static int i2c_write(const uint8_t *b, size_t len, double now) {
+  if (i2c_log) {
+    size_t i;
+    fprintf(i2c_log, "%.0f", now);
+    for (i = 0; i < len; i++) fprintf(i2c_log, " %02x", b[i]);
+    fputc('\n', i2c_log);
+  }
+  if (opt.dry) return 1;
+  {
+    struct i2c_msg m;
+    struct i2c_rdwr_ioctl_data d;
+    m.addr = (uint16_t)opt.addr; m.flags = 0; m.len = (uint16_t)len; m.buf = (uint8_t *)b;
+    d.msgs = &m; d.nmsgs = 1;
+    if (ioctl(i2c_fd, I2C_RDWR, &d) == 1) return 1;
+    dac.last_errno = errno;
+    return 0;
+  }
+}
+
+/* The samples stream the DAC follows: stream= when given, else the first samples stream playing. */
+static tr_stream *dac_stream(void) {
+  unsigned i;
+  if (opt.has_stream) { tr_stream *t = stream_of((uint16_t)opt.stream, 0); return t && t->play_live ? t : NULL; }
+  for (i = 0; i < TR_STREAMS; i++) if (rx.s[i].used && rx.s[i].play_live) return &rx.s[i];
+  return NULL;
+}
+
+static void tick(double now) {
+  double v[TR_CH];
+  tr_out due[TR_OUT];
+  int n = 0;
+  unsigned i, c, changed;
+  uint16_t codes[DACS] = { 0, 0, 0, 0 };
+  uint8_t b[3 * DACS];
+  tr_stream *t;
+  dac.ticks++;
+  for (i = 0; i < TR_STREAMS; i++) /* events drain, so their buffers never fill; gates have no pin on this receiver */
+    if (rx.s[i].used && rx.s[i].ev_live) dac.events += tr_due(rx.s[i].id, now, due);
+  if (!(t = dac_stream())) return;
+  tr_read(t->id, now, v, &n);
+  if (n < 1) return;
+  for (c = 0, changed = !sent_valid; c < (unsigned)opt.nch; c++) {
+    int src = opt.ch[c];
+    double lo = opt.has_min ? opt.min : src < n && t->has_range[src] ? t->min[src] : -1;
+    double hi = opt.has_max ? opt.max : src < n && t->has_range[src] ? t->max[src] : 1;
+    codes[c] = (uint16_t)dac_code(src < n ? v[src] : lo, lo, hi);
+    if (codes[c] != sent[c]) changed = 1;
+  }
+  memcpy(want, codes, sizeof codes);
+  if (!changed) return;
+  /* Multi-Write (DS22187E 5.6.2): 0b01000 DAC1 DAC0 UDAC, VREF PD1 PD0 GX D11..D8, D7..D0; UDAC 0 needs no LDAC. */
+  for (c = 0; c < (unsigned)opt.nch; c++) {
+    b[3 * c] = (uint8_t)(0x40 | (c << 1));
+    b[3 * c + 1] = (uint8_t)((opt.vref << 7) | (opt.gain << 4) | (codes[c] >> 8));
+    b[3 * c + 2] = (uint8_t)(codes[c] & 0xff);
+  }
+  if (i2c_write(b, 3 * (size_t)opt.nch, now)) { memcpy(sent, codes, sizeof codes); sent_valid = 1; dac.writes++; }
+  else dac.errors++; /* sent stays stale, so the next update tries again */
+}
+
+/* ---- network ---- */
+
+static int sock = -1;
+static uint8_t inbuf[VG_FRAME_MAX], outbuf[256];
+static struct { uint64_t frames, rejected, skipped, ignored, pings, clocks, hellos; } net;
+static uint32_t report_seq;
+static volatile sig_atomic_t stop;
+static void on_signal(int s) { (void)s; stop = 1; }
+
+static void send_to(const struct sockaddr_in *to, size_t len) {
+  if (len) (void)sendto(sock, outbuf, len, 0, (const struct sockaddr *)to, sizeof *to);
+}
+
+static void on_datagram(size_t len, const struct sockaddr_in *from, double arrival) {
+  vg_frame f;
+  int r = vg_decode(inbuf, len, &f);
+  net.frames++;
+  if (r < 0) { net.rejected++; return; }
+  if (r == VG_SKIP) { net.skipped++; return; }
+  if (f.type == VG_PING) {
+    vg_head h;
+    h.stream = f.stream; h.seq = f.seq; h.clock = now_us(); h.ext = NULL;
+    net.pings++;
+    send_to(from, vg_encode_pong(outbuf, sizeof outbuf, &h, f.clock, arrival));
+    return;
+  }
+  if (f.type == VG_HELLO) {
+    if (!net.hellos++ && !opt.quiet) printf("hello from %s:%d: role %u\n", inet_ntoa(from->sin_addr), ntohs(from->sin_port), f.u.hello.role);
+    return;
+  }
+  if (f.type == VG_CLOCK) net.clocks++;
+  if (f.type != VG_CLOCK && f.type != VG_MAP && f.type != VG_SAMPLES && f.type != VG_EVENTS) { net.ignored++; return; }
+  {
+    const char *what = tr_handle(inbuf, len, arrival);
+    if (!strcmp(what, "data") || !strcmp(what, "map")) count_frame(&f, arrival, from);
+    else if (!strncmp(what, "reject", 6)) net.rejected++;
+  }
+}
+
+static void reports(void) {
+  unsigned i;
+  for (i = 0; i < TR_STREAMS; i++) {
+    stats *s = &st[i];
+    vg_head h;
+    vg_report rep;
+    if (!s->used || !s->has_peer || !s->frames) continue;
+    st_report(s, &rep);
+    h.stream = s->id; h.seq = report_seq++; h.clock = now_us(); h.ext = NULL;
+    send_to(&s->peer, vg_encode_report(outbuf, sizeof outbuf, &h, &rep));
+  }
+}
+
+static void totals(int64_t *lost, uint64_t *late, unsigned *nstreams) {
+  unsigned i;
+  *lost = 0; *late = 0; *nstreams = 0;
+  for (i = 0; i < TR_STREAMS; i++) if (st[i].used && st[i].frames) { *lost += st_lost(&st[i]); *late += st[i].late; ++*nstreams; }
+}
+
+int main(int argc, char **argv) {
+  static tr_config cfg;
+  struct sockaddr_in a;
+  struct sigaction sa;
+  double start, next_tick, next_second, period;
+  uint64_t w0 = 0, e0 = 0, f0 = 0;
+  parse_args(argc, argv);
+
+  memset(&cfg, 0, sizeof cfg); /* createReceiver's defaults in src/receiver.mjs, with this build's buffer sizes */
+  cfg.delay = opt.delay_ms * 1000; cfg.event_late = opt.event_late_ms * 1000; cfg.interpolate = opt.interpolate;
+  cfg.max_pending = 64; cfg.cap = TR_SLOTS; cfg.event_cap = TR_EVSLOTS; cfg.close_on_loss = 1;
+  cfg.stale = 3e6; cfg.forget = 60e6; cfg.restart_back = 1e6; cfg.offset_slew = 1000; cfg.offset_step = 1e5;
+  cfg.fallback_kind = TR_FB_HOLD;
+  tr_reset(&cfg);
+
+  if (opt.log && !(i2c_log = fopen(opt.log, "a"))) { perror("vgrx: --i2c-log"); return 2; }
+  if (!opt.dry) {
+    char dev[32];
+    snprintf(dev, sizeof dev, "/dev/i2c-%d", opt.bus);
+    if ((i2c_fd = open(dev, O_RDWR)) < 0) { fprintf(stderr, "vgrx: %s: %s (enable I2C, or add the user to the i2c group)\n", dev, strerror(errno)); return 2; }
+  }
+  if ((sock = socket(AF_INET, SOCK_DGRAM, 0)) < 0) { perror("vgrx: socket"); return 2; }
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET; a.sin_port = htons((uint16_t)opt.port);
+  if (inet_pton(AF_INET, opt.host, &a.sin_addr) != 1) die("--host is an IPv4 address");
+  if (bind(sock, (struct sockaddr *)&a, sizeof a) < 0) { perror("vgrx: bind"); return 2; }
+  memset(&sa, 0, sizeof sa);
+  sa.sa_handler = on_signal;
+  sigaction(SIGINT, &sa, NULL); sigaction(SIGTERM, &sa, NULL);
+
+  if (!opt.quiet)
+    printf("vgrx: udp %s:%d, delay %g ms, %s, %d updates/s, mcp4728 %s bus %d addr 0x%02x, %d channels\n", opt.host, opt.port,
+           opt.delay_ms, opt.interpolate ? "interpolate" : "hold", opt.rate, opt.dry ? "dry" : "on", opt.bus, opt.addr, opt.nch);
+  fflush(stdout);
+  period = 1e6 / opt.rate;
+  start = now_us(); next_tick = start + period; next_second = start + 1e6;
+
+  while (!stop) {
+    double now = now_us(), wait = next_tick - now;
+    struct pollfd p;
+    struct timespec ts;
+    p.fd = sock; p.events = POLLIN; p.revents = 0;
+    if (wait < 0) wait = 0;
+    ts.tv_sec = (time_t)(wait / 1e6); ts.tv_nsec = (long)((wait - (double)ts.tv_sec * 1e6) * 1e3);
+    if (ppoll(&p, 1, &ts, NULL) > 0 && (p.revents & POLLIN)) {
+      int k;
+      for (k = 0; k < 256; k++) {
+        struct sockaddr_in from;
+        socklen_t fl = sizeof from;
+        ssize_t got = recvfrom(sock, inbuf, sizeof inbuf, MSG_DONTWAIT, (struct sockaddr *)&from, &fl);
+        if (got < 0) break;
+        on_datagram((size_t)got, &from, now_us());
+      }
+    }
+    now = now_us();
+    if (now >= next_tick) {
+      tick(now);
+      next_tick += period;
+      if (now - next_tick > 10 * period) { dac.overruns++; next_tick = now + period; }
+    }
+    if (now >= next_second) {
+      int64_t lost; uint64_t late; unsigned ns;
+      reports();
+      totals(&lost, &late, &ns);
+      if (!opt.quiet) {
+        printf("vgrx %.0f s: %u streams, %llu frames/s, lost %lld, late %llu, writes %llu/s, i2c errors %llu/s (%llu total%s%s), "
+               "rejected %llu, events %llu, codes %u %u %u %u\n",
+               (now - start) / 1e6, ns, (unsigned long long)(net.frames - f0), (long long)lost, (unsigned long long)late,
+               (unsigned long long)(dac.writes - w0), (unsigned long long)(dac.errors - e0), (unsigned long long)dac.errors,
+               dac.last_errno ? ", " : "", dac.last_errno ? strerror(dac.last_errno) : "", (unsigned long long)net.rejected,
+               (unsigned long long)dac.events, want[0], want[1], want[2], want[3]);
+        fflush(stdout);
+      }
+      w0 = dac.writes; e0 = dac.errors; f0 = net.frames;
+      next_second += 1e6;
+      if (opt.seconds > 0 && now - start >= opt.seconds * 1e6) break;
+    }
+  }
+  {
+    int64_t lost; uint64_t late; unsigned ns;
+    int held[4] = { 0, 0, 0, 0 };
+    tr_stream *t = dac_stream();
+    if (t) tr_probe(t->id, held);
+    totals(&lost, &late, &ns);
+    printf("vgrx done seconds=%.1f streams=%u frames=%llu rejected=%llu pings=%llu clocks=%llu lost=%lld late=%llu "
+           "writes=%llu i2cerr=%llu events=%llu ticks=%llu overruns=%llu held=%d\n",
+           (now_us() - start) / 1e6, ns, (unsigned long long)net.frames, (unsigned long long)net.rejected,
+           (unsigned long long)net.pings, (unsigned long long)net.clocks, (long long)lost, (unsigned long long)late,
+           (unsigned long long)dac.writes, (unsigned long long)dac.errors, (unsigned long long)dac.events,
+           (unsigned long long)dac.ticks, (unsigned long long)dac.overruns, held[2]);
+  }
+  if (i2c_log) fclose(i2c_log);
+  if (i2c_fd >= 0) close(i2c_fd);
+  close(sock);
+  return 0;
+}
