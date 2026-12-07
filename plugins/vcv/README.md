@@ -51,7 +51,7 @@ other unit maps 0..10 V onto min..max, so an RX on its default "0..10 V" setting
 
 ## Install
 
-1. Take the `.vcvplugin` for your machine (mac-arm64 for Apple silicon, mac-x64, lin-x64, win-x64).
+1. Take the `.vcvplugin` for your machine: mac-arm64 for Apple silicon, lin-x64 or win-x64. There is no Intel Mac build.
 2. Put it in Rack's user plugins folder, for example `~/Library/Application Support/Rack2/plugins-mac-arm64/` on an
    Apple silicon Mac. If it came by AirDrop or a browser: `xattr -d com.apple.quarantine <file>`.
 3. Restart Rack, right-click the rack, search "Voltergeist", add VOLTERGEIST RX or TX. RX reads "9100  no stream". On a

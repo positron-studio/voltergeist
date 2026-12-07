@@ -41,7 +41,7 @@ docker run --rm -v "$PWD":/repo:ro vgr-build sh /repo/plugins/vcv/test/run.sh un
 docker run --rm -v "$PWD":/repo:ro vgr-build sh /repo/plugins/vcv/test/sabotage.sh rx   # or tx; each case must print CAUGHT
 docker run --rm -v "$PWD":/repo:ro vgr-rack sh /repo/plugins/vcv/test/rack-headless.sh 40  # needs dist/*-lin-x64.vcvplugin and .sdk/rack
 docker run --rm -v "$PWD":/repo -v /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk:/macsdk:ro vgr-build \
-  sh /repo/plugins/vcv/build.sh mac-arm64 mac-x64 win-x64 lin-x64                      # writes plugins/vcv/dist/
+  sh /repo/plugins/vcv/build.sh mac-arm64 win-x64 lin-x64                      # writes plugins/vcv/dist/
 ```
 
 The Rack SDKs are unpacked in `plugins/vcv/.sdk/<target>/Rack-SDK` (git-ignored, present). `docker/lin.Dockerfile`
