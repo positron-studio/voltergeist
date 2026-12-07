@@ -8,7 +8,7 @@ import { createSocket } from 'node:dgram';
 import { createHash } from 'node:crypto';
 import { parseArgs, hostPort } from './args.mjs';
 
-const o = parseArgs(process.argv.slice(2), { room: '', port: 9100, to: '', relay: 'wss://ws.positron.studio', quiet: false });
+const o = parseArgs(process.argv.slice(2), { room: '', port: 9100, to: '', relay: 'wss://ws.positron.studio', quiet: false }, import.meta.url);
 if (!o.room || o.room === true) { console.error('usage: node tools/relay.mjs --room <name> [--port 9100] [--to host:port] [--relay wss://...]'); process.exit(2); }
 const PEER_MS = 30_000, ECHO_MS = 3_000;
 

@@ -166,7 +166,7 @@ BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name
 
 ## WebAssembly
 
-The same C runs as WebAssembly: a third check of it, on a 32 bit target, and a module a page can load.
+The same C runs as WebAssembly. Its job is a third check of the C, on a 32 bit target with no libc. `src/wasm.mjs` loads it in Node or a page but is experimental: one receiver per instance, 8 channels, smaller buffers than the JS receiver, and its receiver is the trace receiver. The pages use the JS library.
 
 ```sh
 sh c/wasm/docker.sh        # builds in a throwaway alpine:3.20 container (clang 17, lld, wasi-libc), then runs under Node

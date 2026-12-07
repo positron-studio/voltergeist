@@ -9,7 +9,7 @@ import { join, normalize, extname } from 'node:path';
 import { parseArgs, hostPort } from './args.mjs';
 import { acceptWebSocket } from './ws.mjs';
 
-const o = parseArgs(process.argv.slice(2), { port: 8090, host: '127.0.0.1', to: '127.0.0.1:9100' });
+const o = parseArgs(process.argv.slice(2), { port: 8090, host: '127.0.0.1', to: '127.0.0.1:9100' }, import.meta.url);
 const to = hostPort(o.to);
 const root = new URL('..', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json' };

@@ -20,11 +20,24 @@ const start = (script, args) => {
 };
 const port = () => 30000 + Math.floor(Math.random() * 20000);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Resolves once a receive.mjs on this port answers a PING: a fixed wait lost the first frame under a loaded test run.
+const ready = async (p) => {
+  const { createSocket } = await import('node:dgram');
+  const s = createSocket('udp4');
+  try {
+    for (let i = 0; i < 100; i++) {
+      const got = new Promise((r) => { s.once('message', () => r(true)); setTimeout(() => r(false), 50); });
+      s.send(encode({ type: PING, stream: 0, seq: i, clock: nowUs() }), p, '127.0.0.1');
+      if (await got) return;
+    }
+    throw new Error(`receive.mjs on ${p} never answered`);
+  } finally { s.close(); }
+};
 
 test('send.mjs into receive.mjs: every sample arrives and the receiver reports back', async () => {
   const p = port(), file = join(dir, 'rx.json');
   const rx = start('receive.mjs', ['--port', p, '--json', file, '--quiet']);
-  await wait(200);
+  await ready(p);
   const tx = start('send.mjs', ['--to', `127.0.0.1:${p}`, '--seconds', 1.5, '--channels', 2, '--gate', '--quiet', '--json']);
   await tx.exited;
   rx.p.kill('SIGTERM');
@@ -46,7 +59,7 @@ test('receive.mjs --osc: values and gate events come out as OSC at /<stream>/<ch
   sink.on('message', (m) => got.push(m));
   const p = port();
   start('receive.mjs', ['--port', p, '--delay', 10, '--osc', `127.0.0.1:${sink.address().port}`, '--quiet']);
-  await wait(200);
+  await ready(p);
   const tx = start('send.mjs', ['--to', `127.0.0.1:${p}`, '--seconds', 1, '--channels', 2, '--gate', '--name', 'desk', '--quiet']);
   await tx.exited;
   await wait(100);
@@ -98,7 +111,7 @@ test('receive.mjs --osc-steady: a constant channel keeps arriving every period',
   sink.on('message', (m) => got.push(m));
   const p = port();
   start('receive.mjs', ['--port', p, '--delay', 10, '--osc', `127.0.0.1:${sink.address().port}`, '--osc-steady', 50, '--quiet']);
-  await wait(200);
+  await ready(p);
   const tx = start('send.mjs', ['--to', `127.0.0.1:${p}`, '--seconds', 1, '--channels', 1, '--signals', 'off', '--name', 'flat', '--quiet']);
   await tx.exited;
   await wait(100);
@@ -118,7 +131,7 @@ test('receive.mjs: MIDI frames reach the MIDI sink at their time, SysEx only wit
   for (const allow of [false, true]) {
     const p = port(), file = join(dir, `midi-${allow}.bin`);
     const rx = start('receive.mjs', ['--port', p, '--delay', 10, '--midi-cmd', `cat > ${file}`, '--quiet', ...(allow ? ['--midi-sysex'] : [])]);
-    await wait(200);
+    await ready(p);
     tx.send(encode({ type: MIDI, stream: 21, seq: 0, clock: nowUs(), messages }), p, '127.0.0.1');
     await wait(300);
     rx.p.kill('SIGTERM');
@@ -138,7 +151,7 @@ test('receive.mjs --limit: the owner\'s clamp holds every OSC value of the chann
   sink.on('message', (m) => got.push(m));
   const p = port();
   start('receive.mjs', ['--port', p, '--delay', 10, '--osc', `127.0.0.1:${sink.address().port}`, '--limit', '0:0.1..0.25', '--quiet']);
-  await wait(200);
+  await ready(p);
   const tx = start('send.mjs', ['--to', `127.0.0.1:${p}`, '--seconds', 1, '--channels', 2, '--name', 'desk', '--quiet']);
   await tx.exited;
   await wait(100);
@@ -148,4 +161,23 @@ test('receive.mjs --limit: the owner\'s clamp holds every OSC value of the chann
   assert.ok(ramp.length > 20, `${ramp.length} ramp messages`);
   assert.ok(ramp.every((x) => x >= 0.1 - 1e-6 && x <= 0.25 + 1e-6), `ramp ${Math.min(...ramp)}..${Math.max(...ramp)}`);
   assert.ok(Math.max(...sine) > 0.9, 'the other channel is not limited');
+});
+
+test('cli.mjs: lists the tools, runs one with --help, refuses an unknown one', async () => {
+  const run = (args) => new Promise((r) => {
+    const p = spawn(process.execPath, [join(tools, 'cli.mjs'), ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    const t = setTimeout(() => p.kill('SIGKILL'), 5000);
+    p.on('exit', (code) => { clearTimeout(t); r({ code, out }); });
+  });
+  const list = await run(['--help']);
+  assert.equal(list.code, 0);
+  for (const t of ['send', 'receive', 'measure', 'bridge', 'relay']) assert.match(list.out, new RegExp(`^  ${t} `, 'm'));
+  for (const t of ['send', 'receive', 'measure', 'bridge', 'relay']) {
+    const h = await run([t, '--help']);
+    assert.equal(h.code, 0, t);
+    assert.match(h.out, /^defaults: --/m, t);
+  }
+  assert.equal((await run(['nope'])).code, 2);
 });

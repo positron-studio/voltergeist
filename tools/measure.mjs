@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { parseArgs } from './args.mjs';
 
 const o = parseArgs(process.argv.slice(2), { seconds: 20, rate: 1000, channels: 4, batch: 10, redundant: 0, loss: 0, delay: 20,
-  format: 'f32', gate: false, port: 0, seed: 1 });
+  format: 'f32', gate: false, port: 0, seed: 1 }, import.meta.url);
 const port = o.port || 20000 + Math.floor(Math.random() * 20000);
 const dir = mkdtempSync(join(tmpdir(), 'measure-')), file = join(dir, 'rx.json');
 const here = new URL('.', import.meta.url).pathname;

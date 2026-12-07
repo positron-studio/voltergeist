@@ -1,11 +1,14 @@
 {
   "name": "voltergeist",
   "version": "0.1.0",
-  "private": true,
+  "description": "Timestamped control voltage and events over UDP, WebSocket and serial: wire format, JS library, tools",
   "type": "module",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/positron-studio/voltergeist.git" },
   "engines": { "node": ">=22" },
   "exports": { ".": "./src/index.mjs" },
+  "bin": { "voltergeist": "tools/cli.mjs" },
+  "files": ["src/", "tools/", "web/*.html", "web/common.mjs", "web/serial.mjs", "web/serve.mjs", "vectors/*.json", "c/voltergeist.h", "SPEC.md", "LICENSE"],
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
     "vectors": "node vectors/make.mjs"

@@ -21,7 +21,7 @@ import { encode, decode, PING, PONG, HELLO, REPORT, GATE, TRIGGER, NOTE_ON, NOTE
 
 const o = parseArgs(process.argv.slice(2), { port: 9100, host: '0.0.0.0', delay: 20, mode: 'hold', 'event-late': 10, osc: '', 'osc-rate': 200, 'osc-steady': 0,
   seconds: 0, json: '', quiet: false, mcp4728: '', 'mcp4728-cmd': '', midi: '', 'midi-cmd': '', 'midi-format': 'raw', 'midi-map': '',
-  'midi-rate': 500, 'midi-note': 60, 'midi-channel': 1, 'midi-stream': '', 'midi-sysex': false, limit: '' });
+  'midi-rate': 500, 'midi-note': 60, 'midi-channel': 1, 'midi-stream': '', 'midi-sysex': false, limit: '' }, import.meta.url);
 const rx = createReceiver({ delay: o.delay * 1000, mode: o.mode, record: !!o.json, eventLate: o['event-late'] * 1000,
   sysex: o['midi-sysex'] === true, limits: o.limit ? parseLimits(o.limit) : [] });
 const sock = dgram.createSocket('udp4');

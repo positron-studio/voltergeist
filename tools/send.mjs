@@ -11,7 +11,7 @@ import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, GATE, samplesMap, event
 
 const o = parseArgs(process.argv.slice(2), { to: '127.0.0.1:9100', rate: 1000, channels: 4, batch: 10, redundant: 0,
   loss: 0, signals: 'ramp,sine,square', gate: false, format: 'f32', irregular: false, name: 'test', stream: 0,
-  seconds: 0, seed: 1, quiet: false, json: false, 'map-every': 1, 'ping-every': 250 });
+  seconds: 0, seed: 1, quiet: false, json: false, 'map-every': 1, 'ping-every': 250 }, import.meta.url);
 if (o.redundant === true) o.redundant = o.batch;
 const { host, port } = hostPort(o.to);
 const sigs = String(o.signals).split(',');

@@ -1,4 +1,4 @@
-// The C core (c/voltergeist.h) and the trace receiver (c/trace-rx.h) as WebAssembly, for Node and browsers.
+// EXPERIMENTAL, a test target: the C core and the trace receiver as WebAssembly. The pages use the JS library.
 // const vg = await loadWasm(); vg.decode(bytes); vg.encodeSamples({...}); const rx = vg.createReceiver(config).
 // The module keeps one decoded frame and one receiver; load it again for a second receiver. Build: c/wasm/build.sh.
 const NAMES = ['hold', 'rest'];
