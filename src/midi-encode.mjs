@@ -1,5 +1,5 @@
 // MIDI 1.0 bytes with no Node imports, so the browser pages and the Node tools share them: encoders, the message rules
-// of the MIDI frame (SPEC.md 4.4), a splitter that turns raw MIDI input into whole messages, and the pages' CC parser.
+// of the MIDI frame (PROTOCOL.md 4.4), a splitter that turns raw MIDI input into whole messages, and the pages' CC parser.
 // Bytes follow the MIDI 1.0 Detailed Specification (CC n and n + 32 as MSB and LSB, NRPN on CC 99, 98, 6, 38).
 
 export const MIDI_MAX = 16383, MIDI_CENTRE = 8192, SYSEX_MAX = 1024;
@@ -51,7 +51,7 @@ export function statusLength(s) {
   return [0, 2, 3, 2, -1, -1, 1, -1, 1, -1, 1, 1, 1, -1, 1, 1][s & 15];
 }
 
-// One message of a MIDI frame (SPEC.md 4.4): null when it is whole, else 'status', 'midi' or 'sysex'.
+// One message of a MIDI frame (PROTOCOL.md 4.4): null when it is whole, else 'status', 'midi' or 'sysex'.
 export function checkMessage(b) {
   if (!b.length) return 'midi';
   const want = statusLength(b[0]);

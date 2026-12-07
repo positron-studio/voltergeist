@@ -1,6 +1,6 @@
 # voltergeist in C
 
-`voltergeist.h` is the protocol of `SPEC.md` in plain C, one header, for plugin hosts (VCV Rack, Max, Pure Data,
+`voltergeist.h` is the protocol of `PROTOCOL.md` in plain C, one header, for plugin hosts (VCV Rack, Max, Pure Data,
 CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Daisy Seed, Teensy). The JavaScript in
 `src/` stays the reference; both pass the same vectors in `vectors/`.
 
@@ -52,7 +52,7 @@ else if (f.type == VG_SAMPLES) {
 } else if (f.type == VG_MIDI) {
   vg_midi_msg m;
   vg_midi_at(&f, 0, &m);                                /* m.offset, m.len, m.bytes: one whole MIDI message */
-  if (m.bytes[0] == 0xF0 && !owner_allows_sysex) { /* drop it: SysEx is off by default (SPEC.md 4.4) */ }
+  if (m.bytes[0] == 0xF0 && !owner_allows_sysex) { /* drop it: SysEx is off by default (PROTOCOL.md 4.4) */ }
 } else if (f.type == VG_MAP) {
   vg_map_info_t m;                                      /* f.u.map.json, f.u.map.len: checked, not parsed */
   vg_map_channel_t ch;
@@ -77,7 +77,7 @@ For `VG_I16` and `VG_I24` pass raw integers in `s.ints` (`vg_from_unit` scales a
 `s.offsets` (k offsets, the first 0, never decreasing) sets the I flag, `s.redundant` the R flag. Every encoder returns
 the length or 0, and with `out` NULL returns the length it needs. An encoder refuses anything a reader would reject:
 a NaN or infinite clock or value, kind 0, more repeats than new samples, a MAP whose JSON breaks the key table, a
-frame over `VG_FRAME_MAX` (65535 bytes, SPEC.md 1.2; `vg_decode` rejects a longer one as `length`).
+frame over `VG_FRAME_MAX` (65535 bytes, PROTOCOL.md 1.2; `vg_decode` rejects a longer one as `length`).
 
 The others: `vg_encode_events`, `vg_encode_midi` (an array of `vg_midi_msg`; each message is checked with
 `vg_midi_check`, which a receiver can call too), `vg_encode_map` (id plus JSON bytes), `vg_encode_hello`, `vg_encode_ping`,
@@ -101,14 +101,14 @@ while (len) {
 
 `vg_stream_wrap(out, cap, frame, len)` puts the u16 length in front of a frame for sending.
 
-For a raw UART, where bytes can be corrupted, SPEC.md 1.1 gives COBS and CRC-16 framing instead, chosen per link:
+For a raw UART, where bytes can be corrupted, PROTOCOL.md 1.1 gives COBS and CRC-16 framing instead, chosen per link:
 `vg_cobs_wrap(out, cap, frame, len)` writes at most `VG_COBS_MAX(len)` bytes ending in one zero, and a `vg_cobs_reader`
 (`vg_cobs_init`, then `vg_cobs_feed` as `vg_reader_feed`) counts and skips bad packets (`bad_cobs`, `bad_crc`,
 `oversize`) and resynchronises at the next zero. `vg_crc16` is CRC-16/CCITT-FALSE.
 
 ## Clock and playout
 
-`vg_clock_est` keeps the last 120 pongs and gives the median offset of the fastest third (SPEC.md 5.3):
+`vg_clock_est` keeps the last 120 pongs and gives the median offset of the fastest third (PROTOCOL.md 5.3):
 `vg_clock_pong(&e, &pong_frame, t3)`, then `vg_clock_get(&e, &best)`. `vg_playout` plays samples out of a fixed buffer
 the caller gives it (`vg_slot` per sample plus `channels` floats per sample), holding or interpolating over gaps;
 `vg_event_playout` hands back due events in clock order. Both take the time on the sender's clock, as the reference
@@ -120,7 +120,7 @@ instead of ramping. When a sample buffer is full the oldest sample is dropped an
 
 ## Safety limits
 
-`vg_limit` is one channel's clamp and slew (SPEC.md 6.1), a small struct with no allocation. Fill it from the map's
+`vg_limit` is one channel's clamp and slew (PROTOCOL.md 6.1), a small struct with no allocation. Fill it from the map's
 channel, or from the receiver's own setting, which replaces the map's for that channel:
 
 ```c
@@ -132,7 +132,7 @@ vg_limit_set(&lim, 1, 0, 6, 0);              /* a new limit keeps the last outpu
 ```
 
 `vg_limit_start(&lim, y)` after init gives the channel the receiver's own start value: the first output is `y` and the
-first sample slews from it, so a receiver that drives hardware never steps on its first value (SPEC.md 6.1).
+first sample slews from it, so a receiver that drives hardware never steps on its first value (PROTOCOL.md 6.1).
 
 ## Build and test
 
@@ -154,7 +154,7 @@ UTF-8 cases, the clock estimator, both playouts, the safety limit and the COBS w
 computed by the JS reference. 8892 checks pass in an arm64 container and as wasm32 (2026-12-06; 8314 before the v1
 freeze decisions).
 
-`trace.c` runs the behavioural traces of SPEC.md 8.1 through a small receiver (`trace-rx.h`) written from SPEC.md on
+`trace.c` runs the behavioural traces of PROTOCOL.md 8.1 through a small receiver (`trace-rx.h`) written from PROTOCOL.md on
 top of this header (streams, held frames, seq extension, map id 0, the MAP lifecycle, offsets and their slew, the late event rule,
 lost state, stale and forget timeouts, fallbacks, restart, receiver limits). That receiver is test code, not part of
 the header. On 2026-12-06 all 38 traces pass (35 defined, 3 limitation, 363 steps; 28 of them are core profile
@@ -162,7 +162,7 @@ traces). Built with `-DTR_SABOTAGE` (the first seq in cycle 0) it fails `sequenc
 `-DTR_SABOTAGE_LOSS` (never close lost state) it fails `lost-note-off`, `lost-gap-next-event` and
 `gate-closed-on-silence`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
 `decodeOnly` vector (a key given twice) is checked as written. A MAP key given twice keeps its last value and a leading
-BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name keeps it), as SPEC.md 4.3 and 5.1 say.
+BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name keeps it), as PROTOCOL.md 4.3 and 5.1 say.
 
 ## WebAssembly
 

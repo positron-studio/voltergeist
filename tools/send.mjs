@@ -3,7 +3,7 @@
 //   [--seconds 0] [--seed 1] [--quiet] [--json]
 // A UDP sender of test signals. Pings the receiver for the clock, sends CLOCK, prints the receiver's REPORTs.
 // --loss drops that per cent of data frames before they leave (for testing); --gate adds an events stream (stream + 1).
-// --redundant without a number repeats a whole batch. Without --stream the id is random (SPEC.md 2); events go twice.
+// --redundant without a number repeats a whole batch. Without --stream the id is random (PROTOCOL.md 2); events go twice.
 import dgram from 'node:dgram';
 import { parseArgs, hostPort, ms } from './args.mjs';
 import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, GATE, samplesMap, eventsMap, sampleBatcher, eventSender,
@@ -29,7 +29,7 @@ const data = (bytes) => { count.frames++; if (rnd() * 100 < o.loss) count.droppe
 
 const batcher = sampleBatcher({ stream: STREAM, mapId: 1, map, k: o.batch, redundant: o.redundant, irregular: !!o.irregular,
   send: (bytes, f) => { count.samples += f.values.length - f.redundant; data(bytes); } });
-// Each events frame leaves a second time 5 ms later (SPEC.md 4.2); the receiver drops the copy by seq.
+// Each events frame leaves a second time 5 ms later (PROTOCOL.md 4.2); the receiver drops the copy by seq.
 const gates = eventSender({ stream: GATE_STREAM, mapId: 1, send: (bytes, f) => {
   count.events += f.events.length; data(bytes);
   setTimeout(() => data(bytes), 5);

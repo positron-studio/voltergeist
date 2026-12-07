@@ -231,7 +231,7 @@ static void test_malformed(void) {
   feed_frame(samples_at);
   ok(s->used && s->id == VEC_STREAM && s->frames == 1, "the next good SAMPLES frame is played");
   buf[0] = 5; buf[1] = 0; feed(buf, 2);
-  ok(rx.reader.error == VG_E_LENGTH && rx.c.link_errors == 1, "a length under 16 stops the byte stream (SPEC.md 1.1)");
+  ok(rx.reader.error == VG_E_LENGTH && rx.c.link_errors == 1, "a length under 16 stops the byte stream (PROTOCOL.md 1.1)");
   feed_frame(samples_at + 1);
   ok(s->frames == 1, "nothing is read after that");
   vgrx_reset_link(&rx);

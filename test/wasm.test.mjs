@@ -1,4 +1,4 @@
-// The behavioural traces (vectors/traces.json, SPEC.md 8.1) and the frame vectors through the wasm build of the C core
+// The behavioural traces (vectors/traces.json, PROTOCOL.md 8.1) and the frame vectors through the wasm build of the C core
 // (src/wasm.mjs, c/wasm/voltergeist.wasm). Skipped when the .wasm has not been built: sh c/wasm/build.sh.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

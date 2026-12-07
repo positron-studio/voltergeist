@@ -52,7 +52,7 @@ import { socketUrl, midiAccess, remember } from './common.mjs';
 
 const form = document.getElementById('f'), out = document.getElementById('out'), go = document.getElementById('go');
 const q = new URLSearchParams(location.search);
-// A random stream id per page load, so two browsers on one relay rarely clash (SPEC.md 2). The notes stream is id + 1.
+// A random stream id per page load, so two browsers on one relay rarely clash (PROTOCOL.md 2). The notes stream is id + 1.
 form.elements.stream.value = 1 + Math.floor(Math.random() * 65533);
 for (let n = 0; n < 16; n++) form.elements.midich.add(new Option(`ch ${n + 1}`, n));
 if (q.get('source') === 'midi') form.elements.source.value = 'midi';
@@ -91,7 +91,7 @@ function start() {
   const send = (b) => { if (ws.readyState === 1) ws.send(b); };
   const batcher = sampleBatcher({ stream, mapId, map: map ?? samplesMap({ name: p.name, rate, channels: ['none'] }), k: num('batch'), redundant: num('redundant'),
     send: (b, f) => { st.frames++; st.samples += f.values.length - f.redundant; send(b); } });
-  // Over a WebSocket nothing is lost, so events go once (SPEC.md 4.2 asks for twice on UDP).
+  // Over a WebSocket nothing is lost, so events go once (PROTOCOL.md 4.2 asks for twice on UDP).
   const notes = eventSender({ stream: evStream, mapId: 1, send: (b, f) => { st.events += f.events.length; send(b); } });
   let pingSeq = 0, clockSeq = 0, i = 0, t0 = 0;
   const sendMap = () => {
@@ -102,7 +102,7 @@ function start() {
   const sendClock = () => { if (st.best) for (const s of midi ? [stream, evStream] : [stream]) send(encode({ type: CLOCK, stream: s, seq: clockSeq++, clock: nowUs(), offset: st.best.offset, rtt: st.best.rtt })); };
   const remap = () => { map = samplesMap({ name: p.name, rate, channels: chans }); batcher.setMap(++mapId, map); sendMap(); };
 
-  // A channel's map entry says which controller it came from and in how many bits (map keys a reader may ignore, SPEC.md 4.3).
+  // A channel's map entry says which controller it came from and in how many bits (map keys a reader may ignore, PROTOCOL.md 4.3).
   const parser = midiParser({
     channel: midich,
     onValue(name, x, ch) {

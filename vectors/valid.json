@@ -2058,7 +2058,7 @@
  },
  {
   "name": "map-interp-rest",
-  "about": "interp per channel (\"hold\" holds, any other string ramps) and a rest value a receiver may fall back to (SPEC.md 4.3, 6.3)",
+  "about": "interp per channel (\"hold\" holds, any other string ramps) and a rest value a receiver may fall back to (PROTOCOL.md 4.3, 6.3)",
   "hex": "100309000000000002c9870e5da218430300c2007b226e616d65223a227374657073222c226b696e64223a2273616d706c6573222c2272617465223a3130302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a2267617465222c22696e74657270223a22686f6c64222c2272657374223a307d2c7b226e616d65223a227069746368222c22696e74657270223a226c696e656172222c2272657374223a2d312e357d2c7b226e616d65223a226c61746572222c22696e74657270223a226375626963227d5d7d",
   "frame": {
    "type": 3,
@@ -2153,7 +2153,7 @@
  },
  {
   "name": "hello-clash",
-  "about": "HELLO role 4 from a relay: stream id 4660 is already used in room studio by another source (SPEC.md 2, 5.1)",
+  "about": "HELLO role 4 from a relay: stream id 4660 is already used in room studio by another source (PROTOCOL.md 2, 5.1)",
   "hex": "101034120100000002c9870e5da218430400000073747564696f",
   "frame": {
    "type": 16,

@@ -4,11 +4,11 @@ What the protocol review of 2026-12-06 (`reviews/spec-review-2026-12-06.md`, ans
 `reviews/spec-review-response-2026-12-06.md`) leaves for the owner.
 
 **Decided 2026-12-06: "As recommended".** The owner accepted every recommendation below. Each section ends with its
-status: **DONE** (in SPEC.md, the JavaScript receiver, the C core or the C trace receiver, and the traces, with JS and C
-agreeing on all 38 traces) or **deferred** (with the reason). SPEC.md 13.1 lists every change with its class.
+status: **DONE** (in PROTOCOL.md, the JavaScript receiver, the C core or the C trace receiver, and the traces, with JS and C
+agreeing on all 38 traces) or **deferred** (with the reason). PROTOCOL.md 13.1 lists every change with its class.
 
-Change classes, as SPEC 2.3: **doc** changes no byte; **receiver** changes what receivers do with frames they already
-accept (observable, so it goes in SPEC.md and the traces, but no byte changes); **v1.x** is an addition an old reader
+Change classes, as PROTOCOL 2.3: **doc** changes no byte; **receiver** changes what receivers do with frames they already
+accept (observable, so it goes in PROTOCOL.md and the traces, but no byte changes); **v1.x** is an addition an old reader
 skips or ignores; **v2** changes the meaning of existing bytes. v1 is not frozen and nothing is deployed beyond the
 owner's own rigs, so a v2-class change costs least now.
 
@@ -16,7 +16,7 @@ The order is the review's: state and lifecycle first, then timing, identity and 
 
 ## 1. Lost state: a gate off or note off that never arrives
 
-Today: the gate stays open, the note sounds, until the next event on that channel (SPEC 6.4, trace `lost-note-off`).
+Today: the gate stays open, the note sounds, until the next event on that channel (PROTOCOL 6.4, trace `lost-note-off`).
 Sending every frame twice makes it rarer, and the 10 ms late rule makes it more likely for a slow gate off.
 
 | option | what | class |
@@ -31,7 +31,7 @@ gate on a dead link) without waiting for any sender. C makes state converge unde
 frame a second listing open gates and notes, the same rhythm as the MAP re-send. D is the right answer for MIDI at
 scale and too much for a microcontroller sender. B alone does not help receivers that predate it.
 
-**Status. A: DONE.** SPEC 6.4 "Closing on loss", setting `closeOnLoss` (on by default), `src/receiver.mjs` and
+**Status. A: DONE.** PROTOCOL 6.4 "Closing on loss", setting `closeOnLoss` (on by default), `src/receiver.mjs` and
 `c/trace.c`. Loss is a seq gap still missing when the playhead reaches what showed it, a gate or note event dropped
 for lateness, silence past the stale timeout, or a detected restart. Traces `lost-note-off`, `lost-note-off-policy-off`,
 `lost-gap-repaired`, `lost-gap-next-event`, `gate-closed-on-silence`. MIDI streams are not tracked (a receiver MAY
@@ -62,7 +62,7 @@ send its own all notes off). **C: deferred to v1.x**, as recommended, with the p
 ## 2. Silence and disconnect
 
 Today: a samples output holds its last value forever; JavaScript never forgets a stream; the Pico stops writing its DAC
-after 0.5 s, which leaves the DAC at its last code (SPEC 6.3, trace `sender-disconnect`).
+after 0.5 s, which leaves the DAC at its last code (PROTOCOL 6.3, trace `sender-disconnect`).
 
 | option | what | class |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ after 0.5 s, which leaves the DAC at its last code (SPEC 6.3, trace `sender-disc
 **Recommendation: A and C, B later.** A is what the review asks for ("configurable fallback for physical outputs").
 C also fixes most of item 4 (restart). B is nice to have; it does not help when the network dies.
 
-**Status. A and C: DONE.** SPEC 6.3: a fallback per output channel (hold, a value, or the map's new `rest`
+**Status. A and C: DONE.** PROTOCOL 6.3: a fallback per output channel (hold, a value, or the map's new `rest`
 key) after a timeout, the stale timeout (3 s) and the forget timeout (60 s); `createReceiver` options `fallback`,
 `fallbacks`, `stale`, `forget`; `c/trace.c`. Traces `sender-disconnect` (now defined), `disconnect-fallback-value`,
 `disconnect-fallback-rest`, `stream-forgotten`. **B: deferred** (v1.x later, as recommended; it does not help when
@@ -81,7 +81,7 @@ the network dies).
 
 ## 3. Output limits
 
-Today: sender clamp and slew, receiver-local limits that win, hardware outside the spec (SPEC 6.1). The first output is
+Today: sender clamp and slew, receiver-local limits that win, hardware outside the spec (PROTOCOL 6.1). The first output is
 not slewed.
 
 | option | what | class |
@@ -91,13 +91,13 @@ not slewed.
 
 **Recommendation: both.** Neither touches the wire. B says out loud what the hardware owner is responsible for.
 
-**Status. A and B: DONE.** SPEC 6.1: a start value per channel (`limits[].start`, `--limit ...=<start>` in
+**Status. A and B: DONE.** PROTOCOL 6.1: a start value per channel (`limits[].start`, `--limit ...=<start>` in
 `parseLimits`, `vg_limit_start` in the C core), and a receiver that drives hardware MUST apply limits of its own, the
 map's being advisory. Trace `slew-from-start`.
 
 ## 4. Sender restart on the same id
 
-Today: dropped as repeats until the new seq passes the old highest (SPEC 6.3, trace `sender-restart-same-id`).
+Today: dropped as repeats until the new seq passes the old highest (PROTOCOL 6.3, trace `sender-restart-same-id`).
 
 | option | what | class |
 | --- | --- | --- |
@@ -105,18 +105,18 @@ Today: dropped as repeats until the new seq passes the old highest (SPEC 6.3, tr
 | B. stale timeout | item 2 C | receiver |
 | C. a sender epoch | a field or extension that changes at every start | v1.x as an extension, v2 in the head |
 
-**Recommendation: B plus A's MAP rule.** A sender that restarts sends its MAP first (SPEC 7), so "a MAP with an older
+**Recommendation: B plus A's MAP rule.** A sender that restarts sends its MAP first (PROTOCOL 7), so "a MAP with an older
 clock than the current one starts the stream afresh" catches a restart within the first frames, as long as sender
 clocks are monotonic across restarts (Unix-epoch clocks are; a clock from boot is not, and then B catches it).
 
-**Status. B plus A's MAP rule: DONE.** SPEC 4.3 rule 1 and 6.3: the stale timeout starts a stream afresh, and so
+**Status. B plus A's MAP rule: DONE.** PROTOCOL 4.3 rule 1 and 6.3: the stale timeout starts a stream afresh, and so
 does a MAP more than `restartBack` (1 s) older than the stream's newest clock. Traces `sender-restart-same-id` (now
 defined), `sender-restart-boot-clock`. A restart within the stale timeout with a clock that kept counting stays a
 limitation (`sender-restart-quick`). **C (a sender epoch): deferred**, as recommended.
 
 ## 5. Clocks: drift and corrections
 
-Today: offset only, a new offset applies at once (SPEC 6.5, traces `clock-step-backwards` and `clock-step-forward`,
+Today: offset only, a new offset applies at once (PROTOCOL 6.5, traces `clock-step-backwards` and `clock-step-forward`,
 both pending).
 
 | option | what | class |
@@ -130,7 +130,7 @@ the output (hold instead) and never repeats an event; forwards correction fires 
 B as an optional reference algorithm. 50 ppm is 3 ms a minute, which a CLOCK every second already follows; a rate
 model matters only for long silences between estimates.
 
-**Status. A: DONE.** SPEC 6.5: a correction slews at `offsetSlew` (1 ms per second, 0 for at once) unless it is
+**Status. A: DONE.** PROTOCOL 6.5: a correction slews at `offsetSlew` (1 ms per second, 0 for at once) unless it is
 larger than `offsetStep` (100 ms, a new clock); a read behind the playhead holds (also in the C core's
 `vg_playout_read`); a forward step fires skipped events in order, each once. Traces `clock-step-backwards`,
 `clock-step-forward` (both now defined), `clock-step-backwards-at-once`, `clock-step-forward-at-once`. **B: allowed,
@@ -138,7 +138,7 @@ not specified, not implemented. C: deferred.**
 
 ## 6. Interpolation per channel
 
-Today: every sample is linear (SPEC 6); a step is two samples at one clock (SPEC 4.2, trace `step-two-samples`).
+Today: every sample is linear (PROTOCOL 6); a step is two samples at one clock (PROTOCOL 4.2, trace `step-two-samples`).
 
 | option | what | class |
 | --- | --- | --- |
@@ -148,14 +148,14 @@ Today: every sample is linear (SPEC 6); a step is two samples at one clock (SPEC
 **Recommendation: B.** Gates on a samples stream, switch positions and stepped sequencer values want hold, and two
 samples per step doubles their traffic. An old reader degrades to ramps, which is the current behaviour, not a break.
 
-**Status. B: DONE.** SPEC 4.3 key `channels[].interp` (a string; `"hold"` holds, anything else ramps), SPEC 4.2 and
+**Status. B: DONE.** PROTOCOL 4.3 key `channels[].interp` (a string; `"hold"` holds, anything else ramps), PROTOCOL 4.2 and
 6; `src/playout.mjs` and `vg_playout.hold`, `vg_map_channel_t.interp_hold`. Traces `step-single-sample` (now
 defined), `interp-hold`; vectors `map-interp-rest`, `map-interp-number`.
 
 ## 7. Sample period: MAP required or in the frame
 
 Today: a regular frame takes its period from the MAP, or with map id 0 from two frames, so the first frame waits and a
-swapped first pair waits longer (SPEC 4.1, traces `no-map-period*`).
+swapped first pair waits longer (PROTOCOL 4.1, traces `no-map-period*`).
 
 | option | what | class |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ swapped first pair waits longer (SPEC 4.1, traces `no-map-period*`).
 a sender that wants regular frames writes a MAP. Inferring a period from two frames is the ambiguity the review points
 at; deprecating it costs nothing on the wire.
 
-**Status. A: DONE** (doc and sender MUST, SPEC 4.1 and 7). The two frame period is deprecated and still accepted
+**Status. A: DONE** (doc and sender MUST, PROTOCOL 4.1 and 7). The two frame period is deprecated and still accepted
 for map id 0; no code changed. B, C, D: not taken.
 
 ## 8. Stream ids: u16 random or wider
@@ -180,7 +180,7 @@ Wider ids do not fix restart identity (item 4).
 
 | option | what | class |
 | --- | --- | --- |
-| A. keep u16, relay detects | the relay sees source addresses, so it MUST detect two sources on one id and refuse or rename the later one (it may not rewrite frames, SPEC 5.4, so refuse) | doc plus relay behaviour |
+| A. keep u16, relay detects | the relay sees source addresses, so it MUST detect two sources on one id and refuse or rename the later one (it may not rewrite frames, PROTOCOL 5.4, so refuse) | doc plus relay behaviour |
 | B. u32 id | the head grows to 18 or 20 bytes, or seq or clock shrink | v2 |
 | C. relay scoping | a relay prefixes its own source id outside the frame (as v2in's key prefix) | relay protocol, frames unchanged |
 
@@ -197,7 +197,7 @@ is a follow-up** (not in this change's files). B and C: not taken.
 
 ## 9. MAP lifecycle
 
-Today: the last MAP to arrive wins, a different id resets the playout (SPEC 4.3, traces `map-reorder-rollback`,
+Today: the last MAP to arrive wins, a different id resets the playout (PROTOCOL 4.3, traces `map-reorder-rollback`,
 `map-change-drops-buffered`).
 
 | option | what | class |
@@ -211,12 +211,12 @@ Today: the last MAP to arrive wins, a different id resets the playout (SPEC 4.3,
 B removes the drop on a deliberate change. D is simpler for receivers but breaks continuity for anything keyed by
 stream id (OSC addresses, REPORT history), and A plus C give the same safety.
 
-**Status. A, B and C: DONE.** SPEC 4.3 lifecycle rules 1 to 4 and "Map ids are immutable" (a sender MUST); traces
+**Status. A, B and C: DONE.** PROTOCOL 4.3 lifecycle rules 1 to 4 and "Map ids are immutable" (a sender MUST); traces
 `map-rollback-ignored`, `map-change-keeps-samples`, `map-change-new-shape`. D: not taken.
 
 ## 10. Critical extensions
 
-Today: every unknown extension is skipped (SPEC 2.1, trace `unknown-critical-extension`).
+Today: every unknown extension is skipped (PROTOCOL 2.1, trace `unknown-critical-extension`).
 
 | option | what | class |
 | --- | --- | --- |
@@ -228,27 +228,27 @@ reader plays everything). So anything whose meaning must not be lost, such as a 
 new type or a transport layer. This needs no new mechanism and no flag. If A is wanted, it must be decided before v1 is
 frozen, because after that it changes how existing readers treat existing bytes.
 
-**Status. B: DONE** (doc, SPEC 2.1). Trace `unknown-critical-extension` now defined: both frames play.
+**Status. B: DONE** (doc, PROTOCOL 2.1). Trace `unknown-critical-extension` now defined: both frames play.
 
 ## 11. Authentication and replay
 
-Today: none; trusted networks only (SPEC 2.1).
+Today: none; trusted networks only (PROTOCOL 2.1).
 
 | option | what | class |
 | --- | --- | --- |
 | A. transport security | WSS for WebSocket, DTLS for UDP, a keyed relay (as v2in) | none on the frame |
 | B. MAC extension | define type 1 (key id, MAC, a counter for replay), and a receiver setting that refuses frames without a valid one | v1.x, but see item 10 |
 
-**Recommendation: A for anything beyond a trusted LAN, and say so in SPEC.md as a MUST before recommending internet
+**Recommendation: A for anything beyond a trusted LAN, and say so in PROTOCOL.md as a MUST before recommending internet
 use.** Do not invent cryptography; a MAC extension, if ever, reuses an established construction and needs the
 "receivers that require it refuse frames without it" rule, which by item 10 is really a new type.
 
-**Status. A: DONE** (doc, SPEC 2.1: transport security MUST beyond a trusted LAN; a hardware receiver MUST NOT take
+**Status. A: DONE** (doc, PROTOCOL 2.1: transport security MUST beyond a trusted LAN; a hardware receiver MUST NOT take
 frames from the internet without it; no home-made cryptography). B: not taken.
 
 ## 12. Minimal profiles
 
-Proposed, for SPEC.md:
+Proposed, for PROTOCOL.md:
 
 - **Core sender**: SAMPLES with map id 0 and I set (or a MAP), stream id, seq, clock, f32 or i16. No JSON parser, no
   MIDI, no PING, no REPORT.
@@ -260,14 +260,14 @@ Proposed, for SPEC.md:
   as now.
 
 **Recommendation: write it as a SPEC section (doc), with a trace subset per profile.** The review's acceptance test
-("implement a minimal sender and receiver from SPEC.md alone") is cheapest to meet by naming the minimum.
+("implement a minimal sender and receiver from PROTOCOL.md alone") is cheapest to meet by naming the minimum.
 
-**Status. DONE** (doc, SPEC 8.2). Every trace carries `profile`: 28 `core`, 10 `events`. The core receiver
+**Status. DONE** (doc, PROTOCOL 8.2). Every trace carries `profile`: 28 `core`, 10 `events`. The core receiver
 includes reading CLOCK (two f64) so that the core traces need no estimator.
 
 ## 13. Serial framing
 
-Today: a u16 length prefix, no resynchronisation, no checksum (SPEC 1.1, 7.1).
+Today: a u16 length prefix, no resynchronisation, no checksum (PROTOCOL 1.1, 7.1).
 
 | option | what | class |
 | --- | --- | --- |
@@ -280,7 +280,7 @@ Today: a u16 length prefix, no resynchronisation, no checksum (SPEC 1.1, 7.1).
 so the prefix is enough there. A raw UART (MIDI-style DIN, RS-485) can corrupt bytes, and only B resynchronises with a
 bounded overhead. Choose one default per link type, by configuration, never by guessing.
 
-**Status. A and B plus D: DONE.** SPEC 1.1 and 7.1: the prefix stays on USB CDC and TCP; a raw UART MAY use COBS
+**Status. A and B plus D: DONE.** PROTOCOL 1.1 and 7.1: the prefix stays on USB CDC and TCP; a raw UART MAY use COBS
 with CRC-16/CCITT-FALSE, chosen by configuration. `src/stream.mjs` (`encodeCobs`, `cobsReader`, `crc16`) and
 `c/voltergeist.h` (`vg_cobs_wrap`, `vg_cobs_init`, `vg_cobs_feed`, `vg_crc16`, `VG_COBS_MAX`), tested for any
 split, damage and oversize, and the C writer checked byte for byte against the JS one.

@@ -1,4 +1,4 @@
-// Senders' framing: push one sample at a time, a SAMPLES frame leaves every k new samples (SPEC.md, "SAMPLES").
+// Senders' framing: push one sample at a time, a SAMPLES frame leaves every k new samples (PROTOCOL.md, "SAMPLES").
 import { encode, SAMPLES, EVENTS, FORMAT_ID } from './frame.mjs';
 import { fromUnit } from './map.mjs';
 

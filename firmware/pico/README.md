@@ -26,12 +26,12 @@ was on the desk, so the sections between "Files" and "Flashing" were checked in 
 
 ## What the firmware does
 
-- **USB in.** A CDC ACM port. Bytes go through `vg_reader` (SPEC.md 1.1, a u16 little endian length before each frame),
+- **USB in.** A CDC ACM port. Bytes go through `vg_reader` (PROTOCOL.md 1.1, a u16 little endian length before each frame),
   then `vg_decode`. A frame over 2048 bytes is skipped and counted (`oversize`). A length under 16 stops the byte
   stream, as the spec says; the page opening the port again (DTR raised) starts a new one.
 - **MAP, SAMPLES, EVENTS, CLOCK.** Up to four streams at once. A MAP gives the rate, the format and each channel's
-  `min` and `max`. Map id 0 frames are played raw (SPEC.md 4.1), a regular one timed from two frames. CLOCK sets the
-  offset (stream 0 for all streams); until one arrives the smallest transit seen is used (SPEC.md 6).
+  `min` and `max`. Map id 0 frames are played raw (PROTOCOL.md 4.1), a regular one timed from two frames. CLOCK sets the
+  offset (stream 0 for all streams); until one arrives the smallest transit seen is used (PROTOCOL.md 6).
 - **Playout.** `vg_playout` per samples stream (512 slots, 512 ms at 1 kHz), read every 1 ms by a repeating timer at
   `T = now - offset - D`, D = 20 ms (`VGRX_DELAY_US`). Hold on loss, linear between consecutive samples.
 - **The DAC.** Channels 0 to 3 of the first samples stream heard in the last 500 ms go to DAC A to D. A value maps
@@ -42,8 +42,8 @@ was on the desk, so the sections between "Files" and "Flashing" were checked in 
 - **Gates (stretch, done).** EVENTS channels 0 to 3 drive GP16 to GP19: gate on and off by value, note on high,
   note off low, trigger high for 5 ms. An event up to 10 ms late still fires (`late fired`); later is dropped (`late`).
 - **PING and PONG.** Every PING gets a PONG on the same line, t1 the arrival, t2 the send, so the page can set the
-  offset (SPEC.md 5.3).
-- **Once a second** a REPORT per stream (lost, late, late fired, recovered, jitter, highest seq; SPEC.md 5.5) and a
+  offset (PROTOCOL.md 5.3).
+- **Once a second** a REPORT per stream (lost, late, late fired, recovered, jitter, highest seq; PROTOCOL.md 5.5) and a
   HELLO whose name is the status: `vgrx 1 i2c=ok writes=600 i2cerr=0 frames=67 rejected=0 skipped=0 stale=0
   oversize=0 link=ok delay=20`.
 - **LED** (on the wireless chip, so `pico_cyw43_arch_none`): a short blink each second while waiting, on while frames
@@ -70,7 +70,7 @@ guards the streams; the I2C write happens outside it.
 - **relay room**: joins a relay room as `receive.html` does, answers the sender's PINGs, and forwards its MAP, SAMPLES
   and EVENTS frames to the Pico unchanged, each with the length prefix. The sender's CLOCK for a stream (sender to
   page) is added to the page's own offset (page to Pico) and sent on as a CLOCK for that stream, the two legs of
-  SPEC.md 5.4.
+  PROTOCOL.md 5.4.
 
 It pings the Pico 4 times a second, sends CLOCK every second, and shows the round trip, the Pico's status and its
 REPORTs (lost, late, late fired, recovered, jitter). Delay (default 40 ms, 80 for a relay) is what the page asks for;

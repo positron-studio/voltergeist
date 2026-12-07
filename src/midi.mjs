@@ -78,7 +78,7 @@ export function midiOut({ outputs = [], send, rate = 500, events = { ch: 1, note
       out(bytes);
       return bytes.length ? Uint8Array.from(bytes) : null;
     },
-    // A message of a MIDI frame at its playout time, passed through as it is (SPEC.md 4.4).
+    // A message of a MIDI frame at its playout time, passed through as it is (PROTOCOL.md 4.4).
     raw(bytes) {
       out(Array.from(bytes));
       return bytes.length ? Uint8Array.from(bytes) : null;

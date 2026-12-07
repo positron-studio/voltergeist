@@ -489,7 +489,7 @@ static void encoder_tests(void) {
     mm.offset = 0; CHECK(vg_encode_midi(buf, sizeof buf, &h, 1, &mm, 1) == 0);
   }
   CHECK(vg_encode_raw(buf, sizeof buf, &h, 9, 0, 0) == 16);
-  { /* SPEC.md 1.2: a frame is at most 65535 bytes, on encode and on decode */
+  { /* PROTOCOL.md 1.2: a frame is at most 65535 bytes, on encode and on decode */
     static float big[255 * 255];
     vg_samples_in b = { 1, 255, VG_F32, 255, 0, 0, 0, 0 };
     vg_frame f;
@@ -618,7 +618,7 @@ static void playout_tests(void) {
   where = "playout";
   PLAY_CHECK(tv_play_hold_ops, tv_play_hold_out, TV_PLAY_HOLD_N, VG_MODE_HOLD, "sample playout, hold, as JS");
   PLAY_CHECK(tv_play_interpolate_ops, tv_play_interpolate_out, TV_PLAY_INTERP_N, VG_MODE_INTERPOLATE, "sample playout, interpolate, as JS");
-  { /* interp hold per channel, and a read behind the playhead holds instead of reading empty (SPEC.md 4.3, 6.5) */
+  { /* interp hold per channel, and a read behind the playhead holds instead of reading empty (PROTOCOL.md 4.3, 6.5) */
     vg_slot sl[8]; float v[16], o[2], a[2] = { 0, 0 }, b[2] = { 4, 4 }; vg_playout p; const unsigned char hold[2] = { 1, 0 };
     vg_playout_init(&p, sl, v, 8, 2, VG_MODE_HOLD);
     p.hold = hold;
@@ -653,7 +653,7 @@ static void playout_tests(void) {
   }
 }
 
-/* ---- COBS and CRC-16 (SPEC.md 1.1): byte for byte as JS, any split, resynchronised after damage ---- */
+/* ---- COBS and CRC-16 (PROTOCOL.md 1.1): byte for byte as JS, any split, resynchronised after damage ---- */
 
 static void cobs_tests(void) {
   static uint8_t s[40000], rb[70000];

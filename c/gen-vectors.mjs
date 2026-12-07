@@ -264,7 +264,7 @@ for (const mode of ['hold', 'interpolate']) {
   w(`static const double tv_limit_out[4][${ops.length}] = {\n  { ${outs.join(' },\n  { ')} }\n};\n`);
 }
 
-// COBS and CRC-16 (SPEC.md 1.1): src/stream.mjs encodeCobs of every valid vector, one stream of packets, so the C
+// COBS and CRC-16 (PROTOCOL.md 1.1): src/stream.mjs encodeCobs of every valid vector, one stream of packets, so the C
 // writer is checked byte for byte against the JS one and the C reader reads what JS wrote.
 {
   const parts = valid.map((v) => encodeCobs(Uint8Array.from(hexBytes(v.hex))));

@@ -39,7 +39,7 @@ const DOCS = [
   { src: 'docs/js.md', path: 'js', section: 'js' },
   { src: 'c/README.md', path: 'c', section: 'c' },
   { src: 'plugins/vcv/README.md', path: 'vcv', section: 'start' },
-  { src: 'SPEC.md', path: 'protocol', section: 'protocol', title: 'Protocol' },
+  { src: 'PROTOCOL.md', path: 'protocol', section: 'protocol', title: 'Protocol' },
   { src: 'WHY.md', path: 'why', section: 'protocol' },
   { src: 'notebook/README.md', path: 'notebook', section: 'notebook' },
   ...mdIn('notebook').map((n) => ({ src: `notebook/${n}`, path: `notebook/${n.slice(0, -3)}`, section: 'notebook' })),
@@ -182,7 +182,7 @@ for (const a of document.querySelectorAll('a[href="/send"], a[href="/receive"]')
   a.href = a.getAttribute('href') + '?' + new URLSearchParams({ relay: 'wss://ws.positron.studio', room });
 }
 </script>`;
-// /protocol/: a short orientation above SPEC.md.
+// /protocol/: a short orientation above PROTOCOL.md.
 const protocolIntro = readFileSync(join(SRC, 'protocol.html'), 'utf8');
 
 // c/README.md's WebAssembly section stays in the repository; the site says it in one line (the browser build is experimental).

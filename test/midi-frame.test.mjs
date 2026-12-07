@@ -1,4 +1,4 @@
-// MIDI frames (SPEC.md 4.4): the message rules, raw input split into whole messages, the receiver's SysEx policy and
+// MIDI frames (PROTOCOL.md 4.4): the message rules, raw input split into whole messages, the receiver's SysEx policy and
 // the pass through at playout time; and the browser encoders give the bytes the pages used to make.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

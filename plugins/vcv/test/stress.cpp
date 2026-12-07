@@ -110,7 +110,7 @@ static void validSender() {
       vg_head h = {102, evSeq, now, nullptr};
       size_t n = vg_encode_events(b, sizeof b, &h, 1, 0, ev, 2);
       s.send(b, n, g_valid);
-      s.send(b, n, g_valid);  // every EVENTS frame twice (SPEC 4.2)
+      s.send(b, n, g_valid);  // every EVENTS frame twice (PROTOCOL 4.2)
       evSeq += 2;
     }
     if (i % 50 == 0) {

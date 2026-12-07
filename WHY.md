@@ -18,7 +18,7 @@ overview and release date. The prior art at the end is from the projects' own pa
 | MIDI and 14 bit MIDI | everything has MIDI in | events, not a sampled signal; no timestamps in MIDI 1.0 | an output: `receive --midi`, the browser receive page, and MIDI frames timed on the shared clock |
 | CV as audio (DC coupled interfaces, JackTrip) | audio rate modulation | 1.15 Mbit/s a channel, a dropout is a step in a pitch CV | can run beside it on one clock |
 | Ableton Link | tempo, beat and phase | carries no control values | can run beside it |
-| SLIP or COBS | byte stream framing | no timing or meaning | a u16 length before each frame on TCP and USB serial, and COBS with a CRC-16 on a raw UART (SPEC.md 1.1) |
+| SLIP or COBS | byte stream framing | no timing or meaning | a u16 length before each frame on TCP and USB serial, and COBS with a CRC-16 on a raw UART (PROTOCOL.md 1.1) |
 
 ## What it has to do
 
@@ -77,7 +77,7 @@ over the network is new, little supported, and still event shaped; no vintage sy
 
 What we took: MIDI is an **output** (`receive --midi`): each channel as a 14-bit CC pair, pitch bend or NRPN, events as
 notes, so VCV Rack, a DAW or an Expert Sleepers FH-2 gets it. And the idea of exact event timestamps. voltergeist can
-now carry any MIDI message timed on the shared clock (a MIDI frame, SPEC.md 4.4); MIDI stays at the edges.
+now carry any MIDI message timed on the shared clock (a MIDI frame, PROTOCOL.md 4.4); MIDI stays at the edges.
 
 ### sACN (E1.31) and Art-Net
 

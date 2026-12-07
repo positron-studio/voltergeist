@@ -4,7 +4,7 @@
 instruments and electronics: a knob, an LFO or a gate on one machine arrives on another as a steady signal, played out a
 fixed delay after it was made, so the network's jitter does not reach the output.
 
-It is an open protocol (`SPEC.md`), a JavaScript library for Node and the browser with no dependencies (`src/`),
+It is an open protocol (`PROTOCOL.md`), a JavaScript library for Node and the browser with no dependencies (`src/`),
 command line tools (`tools/`), browser pages (`web/`), a C header (`c/`) and a VCV Rack plugin. Pico firmware and DAC
 hardware are in the repository as experiments. Draft v1, MIT licensed, not production software.
 
@@ -44,7 +44,7 @@ Measurements, studio notes and research: [notebook/README.md](notebook/README.md
 
 | path | what |
 | --- | --- |
-| `SPEC.md` | the protocol, draft v1 |
+| `PROTOCOL.md` | the protocol, draft v1 |
 | `vectors/` | golden frames any implementation checks itself against |
 | `src/` | the JS library; `index.mjs` exports the browser safe part |
 | `tools/` | send, receive, measure, bridge, relay, and `cli.mjs`, the `voltergeist` command |

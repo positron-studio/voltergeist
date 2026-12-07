@@ -28,7 +28,7 @@ Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
 Right-click menu: UDP port (default 9100), volts when a channel's unit is not V (0 to 10, ±5 or 0 to 5 V, through the map's
 min and max; unit V passes as volts), hold or interpolate on loss, receiver limits per channel (`lo..hi`, `lo..hi@slew`,
-`@slew`; they win over the sender's map, SPEC.md 6.1), and which channel goes to each of the outputs 1 to 8. All saved in
+`@slew`; they win over the sender's map, PROTOCOL.md 6.1), and which channel goes to each of the outputs 1 to 8. All saved in
 the patch. The module answers PING with PONG, so a sender sets the clock, and sends a REPORT once a second.
 
 ## VOLTERGEIST TX (10 HP)
@@ -42,7 +42,7 @@ the patch. The module answers PING with PONG, so a sender sets the clock, and se
 - **CV IN 1 to 8:** the channels are CV 1 up to the highest connected input; unconnected inputs below it send 0 V.
 - **POLY:** when connected it is the channel source (1 to 16 channels) and CV 1 to 8 are ignored.
 - **GATES:** polyphonic; each channel going to 1 V or above is a gate on, falling below 1 V a gate off, timed to the
-  engine sample. They go out as EVENTS on a stream of their own, each frame sent twice 5 ms apart (SPEC.md 4.2).
+  engine sample. They go out as EVENTS on a stream of their own, each frame sent twice 5 ms apart (PROTOCOL.md 4.2).
 
 Right-click menu, all saved in the patch: destination `host:port` (default `127.0.0.1:9100`; a name is resolved on the
 module's network thread), stream name (default `rack`), per channel a name, a unit and `min..max` (defaults `cv1`, `V`,
@@ -50,7 +50,7 @@ module's network thread), stream name (default `rack`), per channel a name, a un
 samples, the R flag; default off), sample format (f32, default, or i16 scaled by min and max). Unit V sends volts; any
 other unit maps 0..10 V onto min..max, so an RX on its default "0..10 V" setting gives back the same volts.
 
-What it sends, as SPEC.md asks: two stream ids picked at random each time it starts (samples, and gates); MAP at start,
+What it sends, as PROTOCOL.md asks: two stream ids picked at random each time it starts (samples, and gates); MAP at start,
 again at 50 and 100 ms and then once a second, and whenever a channel count, rate, format or name changes (with a new
 map id); SAMPLES in batches, stamped on the engine's clock with an exact rate inside each frame; EVENTS for gates, twice;
 PING twice a second (eight quick ones at start); CLOCK once a second after the first PONG, so the receiver plays on its

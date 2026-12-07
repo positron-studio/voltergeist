@@ -1,4 +1,4 @@
-// Safety limits (SPEC.md 6.1): clamp and slew per channel in the receiver, the receiver's own limits over the map's.
+// Safety limits (PROTOCOL.md 6.1): clamp and slew per channel in the receiver, the receiver's own limits over the map's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { channelLimit, parseLimits, limitsFor } from '../src/limit.mjs';
@@ -86,7 +86,7 @@ function run({ map: chs = [{ name: 'a' }, { name: 'b' }], own = [], resend = fal
   return out;
 }
 
-test('a start value: the first output is the start, and the first sample slews from it (SPEC.md 6.1)', () => {
+test('a start value: the first output is the start, and the first sample slews from it (PROTOCOL.md 6.1)', () => {
   // Step to (8, -8) at 1 ms; channel a slews 100 a second from 2, channel b has no start and steps.
   const got = run({ own: [{ ch: 'a', clamp: null, slew: 100, start: 2 }, { ch: '1', clamp: null, slew: 100 }] });
   assert.deepEqual(got.map((r) => r.map((x) => +x.toFixed(6))), [[2, 0], [3, -1], [8, -8]]);

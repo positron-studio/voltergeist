@@ -1,9 +1,9 @@
-// Safety limits per channel (SPEC.md 6.1), applied by the receiver before any output: move at most `slew` channel
+// Safety limits per channel (PROTOCOL.md 6.1), applied by the receiver before any output: move at most `slew` channel
 // units per second toward the value, then clamp to [lo, hi]. The receiver's own limits replace the map's.
 
 // One channel's state. clamp [lo, hi] or null, slew units per second or 0 for none. apply(x, now) with now in us.
 // prev: a limit this one replaces, whose last output it starts from, so a changed limit never lets a step through.
-// start: the receiver's own start value (SPEC.md 6.1), the output before the first sample, so the first one slews from it.
+// start: the receiver's own start value (PROTOCOL.md 6.1), the output before the first sample, so the first one slews from it.
 export function channelLimit({ clamp = null, slew = 0, start = null } = {}, prev = null) {
   let y = prev?.last ?? (Number.isFinite(start) ? start : null), t = prev ? prev.at : null;
   return {

@@ -37,7 +37,7 @@ static void seen_clear_to(vgrx_stats *s, int64_t to) { /* forget the slots that 
 }
 static int64_t st_extend(const vgrx_stats *s, uint32_t seq) {
   int64_t cyc, best = -1, c;
-  if (!s->any) return 4294967296LL + seq;   /* the first seq goes in cycle 1, so a frame from before a wrap sorts earlier (SPEC 6.2) */
+  if (!s->any) return 4294967296LL + seq;   /* the first seq goes in cycle 1, so a frame from before a wrap sorts earlier (PROTOCOL 6.2) */
   cyc = s->highest >> 32;
   for (c = cyc - 1; c <= cyc + 1; c++) {
     int64_t e = c * 4294967296LL + seq;
@@ -102,7 +102,7 @@ static void start_playout(vgrx *r, vgrx_stream *s) {
   else vg_events_init(&s->ev, s->evbuf, VGRX_EVENTS);
 }
 
-/* offset: add to a sender clock to get this receiver's clock. CLOCK first, else the smallest transit seen (SPEC.md 6). */
+/* offset: add to a sender clock to get this receiver's clock. CLOCK first, else the smallest transit seen (PROTOCOL.md 6). */
 static int offset_of(const vgrx *r, const vgrx_stream *s, double *off) {
   if (s->has_offset) { *off = s->offset; return 1; }
   if (r->has_offset_all) { *off = r->offset_all; return 1; }
@@ -187,7 +187,7 @@ static int timed(const vgrx_stream *s, const vg_frame *f) {
   return f->type != VG_SAMPLES || f->u.samples.offsets || f->u.samples.count == 1 || s->period > 0;
 }
 
-/* Map id 0 (SPEC.md 4.1): the frame says its own shape; a regular frame of k > 1 waits for a second to time it. */
+/* Map id 0 (PROTOCOL.md 4.1): the frame says its own shape; a regular frame of k > 1 waits for a second to time it. */
 static void on_raw(vgrx *r, vgrx_stream *s, const vg_frame *f, const uint8_t *b, size_t len, double arrival) {
   int kind = f->type == VG_SAMPLES ? VG_KIND_SAMPLES : VG_KIND_EVENTS;
   if (!(s->has_map && s->map_id == 0 && s->kind == kind &&

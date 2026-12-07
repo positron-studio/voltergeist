@@ -144,7 +144,7 @@ static void testSampling() {
 // ---- the network side's logic
 
 static int mapSeqErrors(const std::vector<Bytes>& frames, uint16_t sid) {
-  // Each MAP's seq must be the next sample number on the wire at the time it left (SPEC 4.3).
+  // Each MAP's seq must be the next sample number on the wire at the time it left (PROTOCOL 4.3).
   uint32_t next = 0;
   int bad = 0;
   for (const Bytes& b : frames) {

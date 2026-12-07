@@ -1,8 +1,8 @@
-# How SPEC.md was decided
+# How PROTOCOL.md was decided
 
-Sections 10 to 13 of `SPEC.md` as they stood at commit 5a33ade, moved here verbatim on 2026-12-07 so that SPEC.md
+Sections 10 to 13 of `PROTOCOL.md` as they stood at commit 5a33ade, moved here verbatim on 2026-12-07 so that PROTOCOL.md
 holds the rules and this page holds how they were decided, as the consolidated review of 2026-12-07 asked. Section
-numbers inside are SPEC.md's. The change classes are restated in SPEC.md section 10; the clarifications of 2026-12-07
+numbers inside are PROTOCOL.md's. The change classes are restated in PROTOCOL.md section 10; the clarifications of 2026-12-07
 are listed in `reviews/consolidated-review-response-2026-12-07.md`.
 
 ## 10. Decided (2026-12-06)

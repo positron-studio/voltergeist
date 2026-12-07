@@ -18,7 +18,7 @@ enum {
   kSources = 8,      // senders whose CLOCK is remembered
   kPacketMax = 4096, // a larger datagram is dropped and counted
   kRing = 512,       // packets between the network and the audio thread
-  kPending = 16,     // frames held per stream while its MAP is missing (SPEC 4.1)
+  kPending = 16,     // frames held per stream while its MAP is missing (PROTOCOL 4.1)
   kSlots = 4096,     // samples buffered per stream
   kEventSlots = 512, // events buffered per stream
   kNameLen = 24
@@ -46,7 +46,7 @@ struct Outgoing {
   uint8_t data[64];
 };
 
-// A receiver limit on one output channel (SPEC 6.1); it replaces the map's clamp and slew for that channel.
+// A receiver limit on one output channel (PROTOCOL 6.1); it replaces the map's clamp and slew for that channel.
 struct UserLimit {
   std::atomic<int> on{0};
   std::atomic<int> hasClamp{0};

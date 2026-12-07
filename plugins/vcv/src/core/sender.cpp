@@ -173,7 +173,7 @@ void TxEngine::buildMaps() {
 }
 
 void TxEngine::startMapBurst(double now) {
-  mapBurst_ = 2;  // now, +50 ms, +100 ms, then every second (SPEC 7)
+  mapBurst_ = 2;  // now, +50 ms, +100 ms, then every second (PROTOCOL 7)
   nextMap_ = now;
 }
 
@@ -325,7 +325,7 @@ void TxEngine::sendEvents(double now) {
     out(out_, len, now);
     st_.events.fetch_add(evN_, std::memory_order_relaxed);
     st_.frames.fetch_add(1, std::memory_order_relaxed);
-    if (copiesN_ < kTxCopies && len <= sizeof copies_[0].data) {  // the second copy, 5 ms later (SPEC 4.2)
+    if (copiesN_ < kTxCopies && len <= sizeof copies_[0].data) {  // the second copy, 5 ms later (PROTOCOL 4.2)
       Copy& c = copies_[copiesN_++];
       c.due = now + 5000;
       c.len = (uint16_t)len;
@@ -402,7 +402,7 @@ void TxEngine::tick(double now) {
       else nextPing_ = now + 500000;
     }
     vg_clock_best best;
-    if (haveClock_ && now >= nextClock_ && vg_clock_get(&est_, &best)) {  // SPEC 5.4: the receiver puts our clock on its own
+    if (haveClock_ && now >= nextClock_ && vg_clock_get(&est_, &best)) {  // PROTOCOL 5.4: the receiver puts our clock on its own
       uint8_t b[48];
       vg_head h;
       h.stream = 0;
@@ -666,7 +666,7 @@ void Sender::netLoop() {
   dest.sock = VG_BADSOCK;
   dest.st = &status;
   TxEngine* eng = new TxEngine(status, sendTo, &dest);
-  std::random_device rd;  // new ids at every start (SPEC 2)
+  std::random_device rd;  // new ids at every start (PROTOCOL 2)
   uint16_t sid = (uint16_t)(1 + rd() % 65535u), eid;
   do eid = (uint16_t)(1 + rd() % 65535u); while (eid == sid);
   eng->begin(sid, eid);

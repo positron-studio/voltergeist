@@ -1,4 +1,4 @@
-// Behavioural conformance traces (vectors/traces.json, SPEC.md 8.1) through the reference receiver. Defined and
+// Behavioural conformance traces (vectors/traces.json, PROTOCOL.md 8.1) through the reference receiver. Defined and
 // limitation traces must match their expected outputs step by step; pending traces must only run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +41,7 @@ test('sabotage: broken receivers fail the traces that pin them', () => {
   const interpolating = (cfg) => createReceiver({ ...cfg, mode: 'interpolate' });
   assert.ok(failures(byName('invalid-numeric'), interpolating).length > 0);
 
-  // Each receiver behaviour of SPEC.md 4.3 and 6.1 to 6.5 switched off or broken fails the traces that pin it.
+  // Each receiver behaviour of PROTOCOL.md 4.3 and 6.1 to 6.5 switched off or broken fails the traces that pin it.
   const off = (over) => (cfg) => createReceiver({ ...cfg, ...over });
   assert.ok(failures(byName('lost-note-off'), off({ closeOnLoss: false })).length > 0);
   assert.ok(failures(byName('gate-closed-on-silence'), off({ closeOnLoss: false })).length > 0);

@@ -1,4 +1,4 @@
-// Runs one behavioural trace (vectors/traces.json, SPEC.md 8.1) through the reference receiver on a virtual clock and
+// Runs one behavioural trace (vectors/traces.json, PROTOCOL.md 8.1) through the reference receiver on a virtual clock and
 // returns every step's observed output. c/gen-traces.mjs uses it too, so the C runner can be compared on pending traces.
 import { decode } from '../src/frame.mjs';
 import { createReceiver } from '../src/receiver.mjs';

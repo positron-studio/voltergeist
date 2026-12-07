@@ -1,4 +1,4 @@
-// Byte stream framing (SPEC.md 1.1): a u16 little endian length before each frame, any split of the chunks.
+// Byte stream framing (PROTOCOL.md 1.1): a u16 little endian length before each frame, any split of the chunks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encode, decode, SAMPLES, PING, F32 } from '../src/frame.mjs';
@@ -53,7 +53,7 @@ test('a frame too long for the u16 prefix, or shorter than a head, is refused on
   assert.throws(() => encodeStream(new Uint8Array(15)), /framed length/);
 });
 
-// COBS and CRC-16 framing for a raw UART (SPEC.md 1.1).
+// COBS and CRC-16 framing for a raw UART (PROTOCOL.md 1.1).
 const cobsWire = () => { const parts = frames.map(encodeCobs), out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 
 test('CRC-16/CCITT-FALSE check value, and a COBS packet has one zero, at its end', () => {

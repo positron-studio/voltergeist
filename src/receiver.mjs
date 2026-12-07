@@ -9,17 +9,17 @@ import { samplePlayout, eventPlayout } from './playout.mjs';
 
 // delay in microseconds. record keeps every sample's delay (arrival minus its clock on the receiver's clock) for a report.
 // eventLate: an event up to this many microseconds past its play time still fires (counted late fired); later is dropped.
-// sysex: MIDI frames' SysEx messages are dropped and counted unless this is true (SPEC.md 4.4).
+// sysex: MIDI frames' SysEx messages are dropped and counted unless this is true (PROTOCOL.md 4.4).
 // limits: the receiver's own [{ ch, clamp, slew, start }] (src/limit.mjs), which replace the map's for those channels.
-// cap, eventCap: the most samples and events one stream's playout holds (SPEC.md 6.6).
-// closeOnLoss: when loss is detected on an events stream, close the gates and end the notes it holds open (SPEC.md 6.4).
+// cap, eventCap: the most samples and events one stream's playout holds (PROTOCOL.md 6.6).
+// closeOnLoss: when loss is detected on an events stream, close the gates and end the notes it holds open (PROTOCOL.md 6.4).
 // stale: microseconds of silence after which a stream is stale: outputs fall back, open gates and notes close, and the
-// next frame starts the stream afresh (SPEC.md 6.3). forget: the longer silence after which the stream is dropped whole.
+// next frame starts the stream afresh (PROTOCOL.md 6.3). forget: the longer silence after which the stream is dropped whole.
 // fallback: what a samples channel does once stale, 'hold', 'rest' (the map's rest value, else hold) or a number;
 // fallbacks: [{ ch, to, after }] per channel by index or name, after in microseconds (default stale).
-// restartBack: a MAP whose clock is this far behind the newest clock of the stream starts it afresh (SPEC.md 4.3).
+// restartBack: a MAP whose clock is this far behind the newest clock of the stream starts it afresh (PROTOCOL.md 4.3).
 // offsetSlew: microseconds per second a CLOCK correction moves the offset, 0 to apply it at once; a change larger than
-// offsetStep applies at once (SPEC.md 6.5).
+// offsetStep applies at once (PROTOCOL.md 6.5).
 export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, record = false, eventLate = 10000, sysex = false,
   limits = [], cap = 16384, eventCap = 4096, closeOnLoss = true, stale = 3e6, forget = 60e6, fallback = 'hold', fallbacks = [],
   restartBack = 1e6, offsetSlew = 1000, offsetStep = 1e5 } = {}) {
@@ -44,7 +44,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     if (src.offset !== null) return { value: src.offset, how: 'clock' };
     return Number.isFinite(st.minTransit) ? { value: st.minTransit, how: 'transit' } : null;
   };
-  // The offset the stream plays by at receiver time now (SPEC.md 6.5): a CLOCK correction moves it at most offsetSlew
+  // The offset the stream plays by at receiver time now (PROTOCOL.md 6.5): a CLOCK correction moves it at most offsetSlew
   // per second, unless it is larger than offsetStep. The first CLOCK and the transit guess apply at once.
   const offNow = (src, st, now) => {
     const want = offsetOf(src, st);
@@ -67,7 +67,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
   const fits = (st, f) => st.map && st.mapId === f.map && (f.type === SAMPLES
     ? st.map.kind === 'samples' && st.map.channels.length === f.channels && FORMAT_ID[st.map.format] === f.format
     : st.map.kind === 'events');
-  // Map id 0 (SPEC.md 4.1): no map, so the frame itself says the shape, channels are named by index, the stream by its id.
+  // Map id 0 (PROTOCOL.md 4.1): no map, so the frame itself says the shape, channels are named by index, the stream by its id.
   const rawShape = (st, f) => {
     const kind = f.type === SAMPLES ? 'samples' : 'events', n = f.type === SAMPLES ? f.channels : 0;
     const format = f.type === SAMPLES ? FORMAT_NAME[f.format] : undefined;
@@ -77,7 +77,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     playouts(st, kind);
   };
   // No map means no rate: a regular frame's sample period is the clock difference of two frames over their seq
-  // difference. Deprecated (SPEC.md 4.1): a sender of regular frames sends a MAP or sets I.
+  // difference. Deprecated (PROTOCOL.md 4.1): a sender of regular frames sends a MAP or sets I.
   const learnPeriod = (st, f) => {
     if (st.period !== null) return;
     if (!st.ref) { st.ref = { seq: f.seq, clock: f.clock }; return; }
@@ -86,7 +86,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
   };
   const timed = (st, f) => f.type !== SAMPLES || !!f.offsets || f.values.length === 1 || st.period !== null;
 
-  // Lost state (SPEC.md 6.4): a gate off or note off for every gate and note the stream fired open, at sender clock t.
+  // Lost state (PROTOCOL.md 6.4): a gate off or note off for every gate and note the stream fired open, at sender clock t.
   const closes = (st, t) => {
     const out = [...st.open.values()].sort((a, b) => a.channel - b.channel || a.kind - b.kind || a.note - b.note).map((o) => ({
       seq: null, t, event: { channel: o.channel, kind: o.kind === GATE ? GATE : NOTE_OFF, note: o.note, value: 0, lost: true,
@@ -105,7 +105,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     const off = offNow(src, st, now);
     if (off) st.marks.push(now - off.value - delay);
   };
-  // Starts a stream afresh (SPEC.md 4.3, 6.3): sequence numbers, buffers, held frames and the period go; the map, the
+  // Starts a stream afresh (PROTOCOL.md 4.3, 6.3): sequence numbers, buffers, held frames and the period go; the map, the
   // limits (each channel's last output), the open gates and notes and the last values played stay, so an output slews
   // on from where it is and what is open can still be closed.
   const restart = (st) => {
@@ -115,7 +115,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     if (st.map) playouts(st, st.map.kind);
     st.lastRaw = keep;
   };
-  // A seq gap on an events stream (SPEC.md 6.4): the missing range is lost unless a copy arrives before the playhead
+  // A seq gap on an events stream (PROTOCOL.md 6.4): the missing range is lost unless a copy arrives before the playhead
   // reaches `at`, the clock of what showed the gap.
   const gap = (st, lo, hi, at) => {
     if (!closeOnLoss || hi < lo) return;
@@ -167,7 +167,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
       const d = arrival - (t + off.value);
       if (st.delays && off.how === 'clock') st.delays.push(d);
       if (d - delay > eventLate) {
-        // A gate or note event dropped for lateness is lost state too (SPEC.md 6.4).
+        // A gate or note event dropped for lateness is lost state too (PROTOCOL.md 6.4).
         st.stats.countLate();
         if (closeOnLoss && f.type === EVENTS && ev.kind >= GATE && ev.kind <= NOTE_OFF && ev.kind !== 2) st.marks.push(t);
         return;
@@ -190,7 +190,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
   }
 
   function onMap(src, st, f, arrival) {
-    // SPEC.md 4.3: a MAP much older than the stream's newest clock is a restarted sender; one older than the current
+    // PROTOCOL.md 4.3: a MAP much older than the stream's newest clock is a restarted sender; one older than the current
     // MAP is a delayed copy and is ignored.
     if (st.latest > -Infinity && f.clock < st.latest - restartBack) { markLoss(src, st, arrival); restart(st); }
     else if (f.clock < st.mapClock) return 'ignored';
@@ -234,7 +234,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     return 'data';
   }
 
-  // A stream silent for `forget` is dropped; one silent for `stale` closes its open state, once (SPEC.md 6.3).
+  // A stream silent for `forget` is dropped; one silent for `stale` closes its open state, once (PROTOCOL.md 6.3).
   const alive = (src, st, now) => {
     if (st.last === null) return true;
     if (now - st.last >= forget) { src.streams.delete(st.id); return false; }

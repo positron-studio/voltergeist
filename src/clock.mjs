@@ -1,4 +1,4 @@
-// Clocks in microseconds, and the NTP style offset estimator (SPEC.md, "Clock").
+// Clocks in microseconds, and the NTP style offset estimator (PROTOCOL.md, "Clock").
 
 export const nowUs = () => (performance.timeOrigin + performance.now()) * 1000;
 

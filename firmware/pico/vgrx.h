@@ -1,4 +1,4 @@
-/* vgrx: the cable receiver's logic, with no platform in it. Serial bytes in (SPEC.md 1.1), MCP4728 Multi-Write and
+/* vgrx: the cable receiver's logic, with no platform in it. Serial bytes in (PROTOCOL.md 1.1), MCP4728 Multi-Write and
  * gate pins out, PONG, REPORT and a status HELLO back. main.c binds it to a Pico, host-test.c to fakes.
  * No allocation: everything lives in the vgrx struct, which the caller places (static on the Pico). */
 #ifndef VGRX_H
@@ -12,7 +12,7 @@
 #define VGRX_STREAMS 4 /* streams followed at once; a slot idle for VGRX_IDLE_US is reused */
 #endif
 #ifndef VGRX_DELAY_US
-#define VGRX_DELAY_US 20000.0 /* fixed playout delay D (SPEC.md 6); the page can add to it through CLOCK */
+#define VGRX_DELAY_US 20000.0 /* fixed playout delay D (PROTOCOL.md 6); the page can add to it through CLOCK */
 #endif
 #define VGRX_IDLE_US 5000000u
 #define VGRX_DAC_QUIET_US 500000.0 /* a samples stream silent this long stops driving the DAC */
@@ -96,7 +96,7 @@ typedef struct {
 void vgrx_config_default(vgrx_config *cfg);
 void vgrx_init(vgrx *r, const vgrx_io *io, const vgrx_config *cfg); /* cfg NULL: the defaults */
 void vgrx_feed(vgrx *r, const uint8_t *data, size_t len);            /* serial bytes, any chunking */
-void vgrx_reset_link(vgrx *r);  /* the port was opened again: a new byte stream starts (SPEC.md 1.1) */
+void vgrx_reset_link(vgrx *r);  /* the port was opened again: a new byte stream starts (PROTOCOL.md 1.1) */
 void vgrx_tick(vgrx *r);        /* 1 kHz: playout, DAC write when a code changed, gates */
 void vgrx_periodic(vgrx *r);    /* call often; once a second it sends a REPORT per stream and a status HELLO */
 size_t vgrx_status(const vgrx *r, char *out, size_t cap);

@@ -110,7 +110,7 @@ static const uint8_t* skipVal(const uint8_t* p, const uint8_t* e) {
   while (p < e && *p != ',' && *p != '}' && *p != ']' && *p != ' ' && *p != '\n' && *p != '\r' && *p != '\t') p++;
   return p;
 }
-// The value of the LAST occurrence of key in the object at p (SPEC 4.3), or null.
+// The value of the LAST occurrence of key in the object at p (PROTOCOL 4.3), or null.
 static const uint8_t* key(const uint8_t* p, const uint8_t* e, const char* k) {
   const uint8_t* found = nullptr;
   size_t kl = std::strlen(k);
@@ -260,7 +260,7 @@ struct Stream {
   uint16_t port, id;
   double lastHeard;
   int kind;    // 0 unknown, VG_KIND_SAMPLES, VG_KIND_EVENTS
-  int mapId;   // -1 none yet, 0 raw (SPEC 4.1), else the map's id
+  int mapId;   // -1 none yet, 0 raw (PROTOCOL 4.1), else the map's id
   uint32_t mapHash;
   unsigned n;  // channels in the frames
   unsigned m;  // channels kept (at most kPoly)
@@ -451,7 +451,7 @@ class Receiver {
     return &s;
   }
 
-  // Add to a sender clock to get ours: from CLOCK, else the smallest transit seen (SPEC 6).
+  // Add to a sender clock to get ours: from CLOCK, else the smallest transit seen (PROTOCOL 6).
   int offsetOf(Stream& st, double* off) {
     if (st.hasOffset) { *off = st.offset; return CLOCK_SET; }
     Source* s = source(st.ip, st.port, false, 0);
@@ -903,7 +903,7 @@ void Core::netLoop() {
       int st = vg_decode(buf, (size_t)n, &f);
       if (st < 0) { net.rejected.fetch_add(1, std::memory_order_relaxed); continue; }
       if (st == VG_SKIP) { net.skipped.fetch_add(1, std::memory_order_relaxed); continue; }
-      if (f.type == VG_PING) {  // answer at once, on this socket (SPEC 5.3)
+      if (f.type == VG_PING) {  // answer at once, on this socket (PROTOCOL 5.3)
         uint8_t pong[48];
         vg_head h;
         h.stream = f.stream; h.seq = f.seq; h.clock = nowUs(); h.ext = nullptr;

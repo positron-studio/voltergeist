@@ -1,4 +1,4 @@
-// The stream map (SPEC.md, "MAP"): what a stream's channels mean, its rate and its sample format.
+// The stream map (PROTOCOL.md, "MAP"): what a stream's channels mean, its rate and its sample format.
 
 const FORMATS = ['f32', 'i16', 'i24'];
 const NUMERIC = ['min', 'max', 'voct', 'rest'];
@@ -14,10 +14,10 @@ export function validateMap(m) {
     if (!c || typeof c !== 'object' || typeof c.name !== 'string' || !c.name) return 'channel name';
     for (const k of NUMERIC) if (k in c && !Number.isFinite(c[k])) return `channel ${k}`;
     for (const k of ['node', 'port', 'unit']) if (k in c && typeof c[k] !== 'string') return `channel ${k}`;
-    // Safety limits (SPEC.md 6.1): a limit that cannot be read is a reject, never silently dropped.
+    // Safety limits (PROTOCOL.md 6.1): a limit that cannot be read is a reject, never silently dropped.
     if ('clamp' in c && !(Array.isArray(c.clamp) && c.clamp.length === 2 && c.clamp.every(Number.isFinite) && c.clamp[0] <= c.clamp[1])) return 'channel clamp';
     if ('slew' in c && !(Number.isFinite(c.slew) && c.slew > 0)) return 'channel slew';
-    // interp (SPEC.md 4.3): "hold" holds, any other string interpolates, so a later value degrades to a ramp.
+    // interp (PROTOCOL.md 4.3): "hold" holds, any other string interpolates, so a later value degrades to a ramp.
     if ('interp' in c && typeof c.interp !== 'string') return 'channel interp';
   }
   if (m.kind === 'samples') {

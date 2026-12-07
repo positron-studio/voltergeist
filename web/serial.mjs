@@ -1,4 +1,4 @@
-// The cable receiver's page side: frames to a Pico over Web Serial, each behind its u16 length (SPEC.md 1.1).
+// The cable receiver's page side: frames to a Pico over Web Serial, each behind its u16 length (PROTOCOL.md 1.1).
 // No DOM here, so firmware/pico/make-vector.mjs runs the same test source in Node and the host test checks its bytes.
 import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, HELLO, GATE } from '../src/frame.mjs';
 import { encodeStream, streamReader } from '../src/stream.mjs';

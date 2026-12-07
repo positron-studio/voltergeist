@@ -1,4 +1,4 @@
-// docs/minimal-receive.mjs, the receiver written from SPEC.md with no library, against the golden vectors of its
+// docs/minimal-receive.mjs, the receiver written from PROTOCOL.md with no library, against the golden vectors of its
 // profile: every SAMPLES and MAP frame decodes as the vector says, every head or SAMPLES fault is refused.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

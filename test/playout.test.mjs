@@ -75,7 +75,7 @@ test('a late event still fires on the next read', () => {
   assert.deepEqual(p.due(5001).map((e) => e.event), ['off']);
 });
 
-test('a full sample playout drops the oldest, or refuses a newcomer that would be the oldest (SPEC.md 6.6)', () => {
+test('a full sample playout drops the oldest, or refuses a newcomer that would be the oldest (PROTOCOL.md 6.6)', () => {
   const p = samplePlayout({ cap: 3 });
   for (const s of [5, 6, 7]) assert.equal(p.push(s, s * 1000, [s]), true);
   assert.equal(p.push(8, 8000, [8]), true);
@@ -85,7 +85,7 @@ test('a full sample playout drops the oldest, or refuses a newcomer that would b
   assert.deepEqual(p.read(6000).values, [6]);
 });
 
-test('a full event playout refuses the newcomer and does not remember its seq (SPEC.md 6.6)', () => {
+test('a full event playout refuses the newcomer and does not remember its seq (PROTOCOL.md 6.6)', () => {
   const p = eventPlayout({ cap: 2 });
   assert.equal(p.push(0, 10, { a: 0 }), true);
   assert.equal(p.push(1, 20, { a: 1 }), true);

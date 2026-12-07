@@ -1,4 +1,4 @@
-/* The minimal receiver the behavioural traces (SPEC.md 8.1) run through, written from SPEC.md over the C core:
+/* The minimal receiver the behavioural traces (PROTOCOL.md 8.1) run through, written from PROTOCOL.md over the C core:
  * vg_decode, vg_map_info, vg_map_channel, vg_playout, vg_event_playout and vg_limit. Streams, held frames, seq extension
  * and repeats, map id 0, the MAP lifecycle, offsets and their slew, the late event rule, lost state, stale and forget
  * timeouts, fallbacks, restart. A test harness, not part of voltergeist.h: c/trace.c and c/wasm/vg-wasm.c include it.
@@ -13,8 +13,8 @@
 #define TR_CH 8
 #define TR_OUT 128
 enum { TR_FB_HOLD = 0, TR_FB_REST = 1, TR_FB_VALUE = 2 };
-typedef struct { int ch, kind; double value, after; } tr_fallback;           /* SPEC.md 6.3, a channel by index */
-typedef struct { int ch, has_clamp; double lo, hi, slew; int has_start; double start; } tr_limit; /* SPEC.md 6.1 */
+typedef struct { int ch, kind; double value, after; } tr_fallback;           /* PROTOCOL.md 6.3, a channel by index */
+typedef struct { int ch, has_clamp; double lo, hi, slew; int has_start; double start; } tr_limit; /* PROTOCOL.md 6.1 */
 typedef struct {                                     /* createReceiver's options in src/receiver.mjs, by the same names */
   double delay, event_late; int interpolate, max_pending, cap, event_cap;
   int close_on_loss; double stale, forget, restart_back, offset_slew, offset_step;
@@ -79,7 +79,7 @@ static tr_stream *stream_of(uint16_t id, int make) {
 }
 static double dmax(double a, double b) { return a > b ? a : b; }
 
-/* SPEC.md 6.2: a seq is extended to the cycle nearest the highest seen; the first goes in cycle 1. */
+/* PROTOCOL.md 6.2: a seq is extended to the cycle nearest the highest seen; the first goes in cycle 1. */
 static int64_t extend(const tr_stream *s, uint32_t seq) {
   int64_t cyc, best = -1, c;
   if (!s->any) {
@@ -96,7 +96,7 @@ static int64_t extend(const tr_stream *s, uint32_t seq) {
   }
   return best;
 }
-/* The extended seq when new; -1 for a repeat or anything a window or more behind the highest (SPEC.md 4.1, 6.2). */
+/* The extended seq when new; -1 for a repeat or anything a window or more behind the highest (PROTOCOL.md 4.1, 6.2). */
 static int64_t add_seq(tr_stream *s, uint32_t seq) {
   int64_t e = extend(s, seq);
   unsigned i;
@@ -107,7 +107,7 @@ static int64_t add_seq(tr_stream *s, uint32_t seq) {
   s->any = 1;
   return e;
 }
-/* A MAP's seq is the stream's next number: what never came before it is lost (SPEC.md 4.3). */
+/* A MAP's seq is the stream's next number: what never came before it is lost (PROTOCOL.md 4.3). */
 static void advance(tr_stream *s, uint32_t next) {
   int64_t e;
   if (!s->any) return;
@@ -121,7 +121,7 @@ static int offset_of(const tr_stream *s, double *off, int *how) {
   if (s->has_transit) { *off = s->min_transit; *how = OFF_TRANSIT; return 1; }
   return 0;
 }
-/* SPEC.md 6.5: a CLOCK correction moves the offset at most offset_slew us per second, unless it exceeds offset_step. */
+/* PROTOCOL.md 6.5: a CLOCK correction moves the offset at most offset_slew us per second, unless it exceeds offset_step. */
 static int off_now(tr_stream *s, double now, double *off) {
   double want, d;
   int how;
@@ -148,7 +148,7 @@ static void fresh_playouts(tr_stream *s) {
   if (s->ev_live) vg_events_init(&s->ev, s->evbuf, (size_t)rx.cfg->event_cap);
   s->has_last_raw = 0;
 }
-/* SPEC.md 6.1: the receiver's own limit for a channel replaces the map's clamp and slew; a limit that stays keeps its
+/* PROTOCOL.md 6.1: the receiver's own limit for a channel replaces the map's clamp and slew; a limit that stays keeps its
  * last output, a new one starts from the receiver's start value. */
 static void set_limits(tr_stream *s) {
   unsigned c, k;
@@ -165,7 +165,7 @@ static void set_limits(tr_stream *s) {
   }
 }
 
-/* SPEC.md 6.4: lost state. A mark is a sender clock at which every open gate and note closes. */
+/* PROTOCOL.md 6.4: lost state. A mark is a sender clock at which every open gate and note closes. */
 static void push_mark(tr_stream *s, double t) {
 #ifdef TR_SABOTAGE_LOSS
   (void)s; (void)t;
@@ -235,7 +235,7 @@ static size_t closes(tr_stream *s, double t, tr_out *out, size_t n) {
   return n;
 }
 
-/* Starts a stream afresh (SPEC.md 4.3, 6.3): seqs, buffers, held frames and the period go; the map, the limits, the
+/* Starts a stream afresh (PROTOCOL.md 4.3, 6.3): seqs, buffers, held frames and the period go; the map, the limits, the
  * open gates and notes and the last values played stay. */
 static void restart(tr_stream *s) {
   int keep = s->has_last_raw;
@@ -246,7 +246,7 @@ static void restart(tr_stream *s) {
   if (s->has_map) fresh_playouts(s);
   s->has_last_raw = keep; memcpy(s->last_raw, raw, sizeof raw);
 }
-/* A stream silent for forget is dropped; one silent for stale closes its open state, once (SPEC.md 6.3). */
+/* A stream silent for forget is dropped; one silent for stale closes its open state, once (PROTOCOL.md 6.3). */
 static int alive(tr_stream *s, double now) {
   if (!s->has_last) return 1;
   if (now - s->last >= rx.cfg->forget) { s->used = 0; return 0; }
@@ -294,7 +294,7 @@ static void apply(tr_stream *s, const vg_frame *f, double arrival) {
       vg_event_at(f, i, &e);
       t = f->clock + e.offset;
       if (had && q > before + 1) gap(s, before + 1, q - 1, t); else if (had && q < before) filled(s, q);
-      if (arrival - (t + off) - rx.cfg->delay > rx.cfg->event_late) { /* SPEC.md 6: too late, dropped; 6.4: lost state */
+      if (arrival - (t + off) - rx.cfg->delay > rx.cfg->event_late) { /* PROTOCOL.md 6: too late, dropped; 6.4: lost state */
         if (rx.cfg->close_on_loss && (e.kind == VG_GATE || e.kind == VG_NOTE_ON || e.kind == VG_NOTE_OFF)) push_mark(s, t);
         continue;
       }
@@ -332,7 +332,7 @@ static void release(tr_stream *s, int map0_only) {
   s->nheld = kept;
 }
 
-/* SPEC.md 4.3 Lifecycle. */
+/* PROTOCOL.md 4.3 Lifecycle. */
 static const char *on_map(tr_stream *s, const vg_frame *f, double arrival) {
   vg_map_info_t mi;
   unsigned c;
@@ -395,7 +395,7 @@ static const char *tr_handle(const uint8_t *b, size_t len, double arrival) {
       set_limits(s);
       fresh_playouts(s);
     }
-    if (f.type == VG_SAMPLES && !f.u.samples.offsets && s->period <= 0) { /* SPEC.md 4.1: the period from two frames, deprecated */
+    if (f.type == VG_SAMPLES && !f.u.samples.offsets && s->period <= 0) { /* PROTOCOL.md 4.1: the period from two frames, deprecated */
       if (!s->ref_set) { s->ref_set = 1; s->ref_seq = f.seq; s->ref_clock = f.clock; }
       else {
         uint32_t ds = f.seq - s->ref_seq;
@@ -413,7 +413,7 @@ static const char *tr_handle(const uint8_t *b, size_t len, double arrival) {
   return "data";
 }
 
-/* A samples read at receiver time now (SPEC.md 6, 6.1, 6.3): state "empty" with no values when nothing plays. */
+/* A samples read at receiver time now (PROTOCOL.md 6, 6.1, 6.3): state "empty" with no values when nothing plays. */
 static const char *tr_read(uint16_t id, double now, double *out, int *nout) {
   tr_stream *s = stream_of(id, 0);
   float v[TR_CH];
@@ -444,7 +444,7 @@ static const char *tr_read(uint16_t id, double now, double *out, int *nout) {
   return silent >= rx.cfg->stale ? "stale" : state;
 }
 
-/* The events due by receiver time now, with lost state closed (SPEC.md 6.4). */
+/* The events due by receiver time now, with lost state closed (PROTOCOL.md 6.4). */
 static size_t tr_due(uint16_t id, double now, tr_out *out) {
   tr_stream *s = stream_of(id, 0);
   vg_timed_event evs[TR_OUT];

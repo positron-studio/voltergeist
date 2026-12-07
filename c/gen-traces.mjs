@@ -1,6 +1,6 @@
-// Writes c/traces.h from vectors/traces.json (SPEC.md 8.1), so c/trace.c needs no JSON parser. Defined and limitation
+// Writes c/traces.h from vectors/traces.json (PROTOCOL.md 8.1), so c/trace.c needs no JSON parser. Defined and limitation
 // traces carry their hand-written expectations; pending traces carry what the JavaScript reference observed, so the C
-// runner can say whether the two agree where SPEC.md has not decided. node c/gen-traces.mjs
+// runner can say whether the two agree where PROTOCOL.md has not decided. node c/gen-traces.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runTrace, fromHex } from '../test/trace-run.mjs';
 

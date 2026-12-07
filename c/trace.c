@@ -1,4 +1,4 @@
-/* Behavioural conformance traces (SPEC.md 8.1) through the receiver in trace-rx.h, over the C core.
+/* Behavioural conformance traces (PROTOCOL.md 8.1) through the receiver in trace-rx.h, over the C core.
  * Defined and limitation traces are checked against their hand-written expectations; pending traces against what the
  * JavaScript reference observed, reported as agree or differ. Exits 1 on a failed defined or limitation trace.
  * Build: cc -std=c99 -Wall -Wextra -Wpedantic -Werror -O2 -o trace trace.c && ./trace

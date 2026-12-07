@@ -1,4 +1,4 @@
-// A receiver's count per stream, for its REPORT (SPEC.md, "REPORT"; RTCP's receiver report, RFC 3550 6.4.1 and A.3, A.8).
+// A receiver's count per stream, for its REPORT (PROTOCOL.md, "REPORT"; RTCP's receiver report, RFC 3550 6.4.1 and A.3, A.8).
 // Sequence numbers are u32 and extended past a wrap by picking the cycle nearest the highest seen. The first seq is
 // placed in cycle 1, so a frame from just before a wrap that arrives after the first one still sorts before it.
 

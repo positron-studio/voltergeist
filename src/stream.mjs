@@ -1,4 +1,4 @@
-// Frames on a byte stream (TCP, serial; SPEC.md 1.1): each frame is preceded by its length as a u16, little endian.
+// Frames on a byte stream (TCP, serial; PROTOCOL.md 1.1): each frame is preceded by its length as a u16, little endian.
 // Datagrams and WebSocket messages carry one frame each and need none of this.
 import { HEAD } from './frame.mjs';
 
@@ -38,7 +38,7 @@ export function streamReader({ onFrame, onError = () => {} }) {
   };
 }
 
-// COBS and CRC-16 for a raw UART (SPEC.md 1.1), chosen per link: the frame, its CRC-16/CCITT-FALSE as a u16 little
+// COBS and CRC-16 for a raw UART (PROTOCOL.md 1.1), chosen per link: the frame, its CRC-16/CCITT-FALSE as a u16 little
 // endian, COBS encoded (no zero byte inside), then one zero byte. A reader resynchronises at the next zero after any
 // error, so a corrupted byte costs one frame, never the connection.
 export const COBS_MAX = (len) => len + 2 + Math.floor((len + 2) / 254) + 2;

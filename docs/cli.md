@@ -35,7 +35,7 @@ node tools/send.mjs [--to 127.0.0.1:9100] [--rate 1000] [--channels 4] [--batch 
   [--seconds 0] [--seed 1] [--quiet] [--json]
 A UDP sender of test signals. Pings the receiver for the clock, sends CLOCK, prints the receiver's REPORTs.
 --loss drops that per cent of data frames before they leave (for testing); --gate adds an events stream (stream + 1).
---redundant without a number repeats a whole batch. Without --stream the id is random (SPEC.md 2); events go twice.
+--redundant without a number repeats a whole batch. Without --stream the id is random (PROTOCOL.md 2); events go twice.
 
 defaults: --to 127.0.0.1:9100 --rate 1000 --channels 4 --batch 10 --redundant 0 --loss 0 --signals ramp,sine,square --format f32 --name test --stream 0 --seconds 0 --seed 1 --map-every 1 --ping-every 250
 ```

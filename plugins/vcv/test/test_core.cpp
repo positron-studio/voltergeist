@@ -204,7 +204,7 @@ static void testEvents() {
   c.process(at + 20000, 40, false, o);
   CHECK(o.gates[0] == 0, "gate off at its time");
 
-  // An event 5 ms late still fires (late fired); one 30 ms late is dropped (late), SPEC 6.
+  // An event 5 ms late still fires (late fired); one 30 ms late is dropped (late), PROTOCOL 6.
   vg_event g1 = {0, 0, VG_GATE, 0, 1.f};
   inject(c, eventsFrame(9, 1, 3, 1.3e6, &g1, 1), 1.3e6 + OFF + DELAY + 5000);
   vg_event g2 = {0, 0, VG_GATE, 0, 0.f};
@@ -285,7 +285,7 @@ static void testLoss() {
           "snapshot: lost %lld, name %s, channel 2 %s", (long long)sn.lost, sn.name, sn.chan[1]);
   }
   vgr::Core c;
-  ramp(c, 7, 0, 50, 2000);  // frames before their map are held (SPEC 4.1)
+  ramp(c, 7, 0, 50, 2000);  // frames before their map are held (PROTOCOL 4.1)
   inject(c, clockFrame(OFF), OFF + 1e6);
   vgr::Outputs o;
   drain(c, OFF + 1e6);

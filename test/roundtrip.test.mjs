@@ -65,7 +65,7 @@ test('toUnit and fromUnit map integers across a channel range', () => {
   assert.throws(() => samplesMap({ name: 'x', rate: 0, channels: ['a'] }), /rate/);
 });
 
-test('a frame is at most 65535 bytes, on encode and on decode (SPEC.md 1.2)', () => {
+test('a frame is at most 65535 bytes, on encode and on decode (PROTOCOL.md 1.2)', () => {
   const big = { type: SAMPLES, stream: 1, seq: 0, clock: 0, channels: 255, format: F32, map: 1, redundant: 0,
     values: Array.from({ length: 255 }, () => new Array(255).fill(0)) };
   assert.throws(() => encode(big), /at most 65535 bytes, this one would be 260124/);

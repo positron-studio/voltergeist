@@ -1,4 +1,4 @@
-// Writes vectors/*.json. The bytes are built here by hand from SPEC.md's tables, sharing no code with src/, so the
+// Writes vectors/*.json. The bytes are built here by hand from PROTOCOL.md's tables, sharing no code with src/, so the
 // tests compare two independent readings of the spec. node vectors/make.mjs
 import { writeFileSync } from 'node:fs';
 
@@ -144,9 +144,9 @@ ok('map-limits', 'safety limits: clamp [lo, hi] and slew in channel units per se
   mapFrame(9, 2, 0, mapL), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 2, json: mapL });
 const mapH = { name: 'steps', kind: 'samples', rate: 100, format: 'f32', channels: [
   { name: 'gate', interp: 'hold', rest: 0 }, { name: 'pitch', interp: 'linear', rest: -1.5 }, { name: 'later', interp: 'cubic' }] };
-ok('map-interp-rest', 'interp per channel ("hold" holds, any other string ramps) and a rest value a receiver may fall back to (SPEC.md 4.3, 6.3)',
+ok('map-interp-rest', 'interp per channel ("hold" holds, any other string ramps) and a rest value a receiver may fall back to (PROTOCOL.md 4.3, 6.3)',
   mapFrame(9, 3, 0, mapH), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 3, json: mapH });
-// decodeOnly: a writer never produces these bytes, so the vector is decoded and not encoded (SPEC.md 8).
+// decodeOnly: a writer never produces these bytes, so the vector is decoded and not encoded (PROTOCOL.md 8).
 {
   const t = '{"name":"first","name":"desk","kind":"events","channels":[{"name":"a","name":"gate"}],"channels":[{"name":"gate"}]}';
   valid.push({ name: 'map-duplicate-keys', about: 'a key given twice keeps its last value, at every level', decodeOnly: true,
@@ -161,7 +161,7 @@ ok('hello-bom', 'a leading U+FEFF (a UTF-8 BOM) in a HELLO name has no special m
   head(0, 16, 0, 0).u8(1).u8(0).u16(0).raw(0xef, 0xbb, 0xbf).text('pi'), { type: 16, stream: 0, seq: 0, clock: CLOCK, role: 1, name: '\ufeffpi' });
 ok('hello-receiver-empty', 'HELLO from a receiver without a name', head(0, 16, 0, 0).u8(2).u8(0).u16(0),
   { type: 16, stream: 0, seq: 0, clock: CLOCK, role: 2, name: '' });
-ok('hello-clash', 'HELLO role 4 from a relay: stream id 4660 is already used in room studio by another source (SPEC.md 2, 5.1)',
+ok('hello-clash', 'HELLO role 4 from a relay: stream id 4660 is already used in room studio by another source (PROTOCOL.md 2, 5.1)',
   head(0, 16, 0x1234, 1).u8(4).u8(0).u16(0).text('studio'), { type: 16, stream: 0x1234, seq: 1, clock: CLOCK, role: 4, name: 'studio' });
 ok('ping', 'PING: the head alone, the clock is the asker\'s send time', head(0, 17, 7, 3),
   { type: 17, stream: 7, seq: 3, clock: CLOCK });
@@ -268,7 +268,7 @@ no('map-rate-infinite', 'rate 1e999 parses as infinity: rate is a finite number 
   const b = head(1, 1, 1, 0).u16(0x1234).u16(57).raw(...new Array(228).fill(0)).u8(255).u8(1).u16(1).u8(64).u8(0).u16(0);
   for (let i = 0; i < 255 * 64 * 4; i++) b.a.push(0);
   if (b.a.length !== 65536) throw new Error(`frame-too-long is ${b.a.length} bytes`);
-  no('frame-too-long', 'a SAMPLES frame of 65536 bytes whose fields agree: a frame is at most 65535 bytes (SPEC.md 1.2)', b, 'length');
+  no('frame-too-long', 'a SAMPLES frame of 65536 bytes whose fields agree: a frame is at most 65535 bytes (PROTOCOL.md 1.2)', b, 'length');
 }
 no('report-short', 'REPORT cut by 4 bytes', head(0, 20, 0, 0).u8(0).u8(0).u16(0).i32(0).u32(0).u32(0).u32(0), 'length');
 
@@ -288,7 +288,7 @@ midiNo('midi-offsets-backwards', 'offsets go back', [[10, [0xf8]], [5, [0xf8]]],
 midiNo('midi-negative-offset', 'an offset before the head clock', [[-1, [0xf8]]], 'offsets');
 midiNo('midi-irregular-flag', 'I flag on MIDI', [[0, [0xf8]]], 'flags', 2);
 midiNo('midi-r-too-many', 'r 1 of m 1', [[0, [0xf8]]], 'redundant', 4, 1);
-midiNo('midi-flag-without-r', 'R flag on MIDI (allowed, SPEC.md 2) but r 0', [[0, [0xf8]], [1, [0xf8]]], 'redundant', 4, 0);
+midiNo('midi-flag-without-r', 'R flag on MIDI (allowed, PROTOCOL.md 2) but r 0', [[0, [0xf8]], [1, [0xf8]]], 'redundant', 4, 0);
 midiNo('midi-r-without-flag', 'r 1 on MIDI but the R flag is clear', [[0, [0xf8]], [1, [0xf8]]], 'redundant', 0, 1);
 no('midi-count-0', 'm 0', head(0, 4, 11, 0).u8(0).u8(0).u16(0), 'count');
 no('midi-record-overrun', 'the record says 3 bytes, 2 follow', head(0, 4, 11, 0).u8(1).u8(0).u16(0).i32(0).u16(3).raw(0x90, 60), 'length');

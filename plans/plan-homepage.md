@@ -8,7 +8,7 @@ lives in its own repository and is served under positron.studio.
 ## 0. The verdict
 
 **A static site in this repository, deployed as its own Cloudflare Worker with static assets on the custom domain
-`voltergeist.positron.studio`, built by one dependency-free script from the files that already exist (SPEC.md, WHY.md,
+`voltergeist.positron.studio`, built by one dependency-free script from the files that already exist (PROTOCOL.md, WHY.md,
 README.md, hardware/README.md, firmware and plugin READMEs, web/ pages).** positron keeps only a front page card that links to the subdomain. **No redirects** (the owner, 2026-12-06: *"There is
 no redirects. It will likely move to somewhere else"*): the site will probably move again, and positron's own copy goes
 away. Nothing on the site needs a server:
@@ -35,7 +35,7 @@ the live demo runs in the visitor's browser and meets the relay positron already
 | page | from | what a visitor gets |
 | --- | --- | --- |
 | `/` home | new, short | what it is in two sentences; **a live demo in the page** (a test signal sent and received in the visitor's own browser through the relay, bars moving, loss and delay shown, nothing to install); the three ways to use it (browser, a Pi, a Pico); links below |
-| `/spec/` | SPEC.md | the specification, rendered, with its byte tables and a table of contents |
+| `/spec/` | PROTOCOL.md | the specification, rendered, with its byte tables and a table of contents |
 | `/why/` | WHY.md | why not RTP, OSC or MIDI, and the prior art |
 | `/start/` | README.md | the three stages (one machine, a Pi on the network, across the internet), the tools and their flags |
 | `/hardware/` | hardware/README.md | the reference boards, the MCP4728 board, the wiring, the Polivoks note |

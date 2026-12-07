@@ -119,7 +119,7 @@ function start() {
     if (!st.best) return;
     const off = st.best.offset + extra;
     if (!relay) send(clockFrame(clockSeq++, nowUs(), off, st.best.rtt, 0));
-    // Two legs (SPEC.md 5.4): sender to this page, from the sender's CLOCK, plus this page to the Pico.
+    // Two legs (PROTOCOL.md 5.4): sender to this page, from the sender's CLOCK, plus this page to the Pico.
     else for (const [id, o] of sender) send(clockFrame(clockSeq++, nowUs(), o.offset + off, o.rtt + st.best.rtt, id));
   };
   timers.push(setInterval(() => send(pingFrame(pingSeq++, nowUs(), pingStream)), 250), setInterval(r.clock, 1000));

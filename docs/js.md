@@ -136,7 +136,7 @@ A sender learns the offset to the receiver's clock from PING and PONG, and tells
 import dgram from 'node:dgram';
 import { encode, decode, PING, PONG, CLOCK, clockEstimator, nowUs } from './src/index.mjs';
 
-// Ask a receiver for its clock: PING out, PONG back, then tell it the offset in a CLOCK frame (SPEC.md 5).
+// Ask a receiver for its clock: PING out, PONG back, then tell it the offset in a CLOCK frame (PROTOCOL.md 5).
 const sock = dgram.createSocket('udp4'), est = clockEstimator();
 const send = (f) => sock.send(encode({ stream: 7, seq: 0, clock: nowUs(), ...f }), 9100, '127.0.0.1');
 sock.on('message', (msg) => {
@@ -192,9 +192,9 @@ for (const t of [5_019_999, 5_021_000, 5_270_000]) console.log(t, rx.due('a', 9,
 5270000 [ [ 128, 60, 0 ] ]
 ```
 
-## A receiver from SPEC.md alone
+## A receiver from PROTOCOL.md alone
 
-`docs/minimal-receive.mjs` is a core receiver written from `SPEC.md` with no library, about 100 lines: SAMPLES and MAP
+`docs/minimal-receive.mjs` is a core receiver written from `PROTOCOL.md` with no library, about 100 lines: SAMPLES and MAP
 over UDP, played out a fixed delay after their clock, every other type skipped. Its `parseFrame` is checked against
 every golden vector. Beside `node docs/minimal-send.mjs 127.0.0.1:39211`:
 

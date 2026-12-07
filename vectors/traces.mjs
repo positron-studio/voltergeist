@@ -1,26 +1,26 @@
-// Writes vectors/traces.json: behavioural conformance traces (SPEC.md 8.1). Each trace is a receiver configuration and
+// Writes vectors/traces.json: behavioural conformance traces (PROTOCOL.md 8.1). Each trace is a receiver configuration and
 // a list of steps on one virtual receiver clock: a frame arriving (its bytes), a read of a samples stream, a due call on
-// an events stream, or a probe of a stream's buffers. Every expected output below was worked out by hand from SPEC.md,
+// an events stream, or a probe of a stream's buffers. Every expected output below was worked out by hand from PROTOCOL.md,
 // not recorded from an implementation. node vectors/traces.mjs
 //
-// status: 'defined' (SPEC.md states the behaviour and it is the intended one), 'limitation' (SPEC.md states the
-// behaviour, and states it as a limitation the owner may change; see plans/plan-v1-freeze.md), 'pending' (SPEC.md does
+// status: 'defined' (PROTOCOL.md states the behaviour and it is the intended one), 'limitation' (PROTOCOL.md states the
+// behaviour, and states it as a limitation the owner may change; see plans/plan-v1-freeze.md), 'pending' (PROTOCOL.md does
 // not define the behaviour; the steps run and both implementations are compared, but nothing is expected).
-// profile: 'core' when the trace uses only SAMPLES, MAP and CLOCK frames (the core receiver, SPEC.md 8.2), 'events'
+// profile: 'core' when the trace uses only SAMPLES, MAP and CLOCK frames (the core receiver, PROTOCOL.md 8.2), 'events'
 // when it needs the EVENTS profile too.
 import { writeFileSync } from 'node:fs';
 import { encode, SAMPLES, EVENTS, MAP, CLOCK, GATE, TRIGGER, NOTE_ON, NOTE_OFF, F32, I16 } from '../src/frame.mjs';
 
 const hex = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
 const C0 = 1_000_000; // the sender clock where every trace starts, in microseconds
-// The receiver settings of SPEC.md 6.1 to 6.5 at their reference defaults. fallbacks and limits name channels by index.
+// The receiver settings of PROTOCOL.md 6.1 to 6.5 at their reference defaults. fallbacks and limits name channels by index.
 const CFG = { delay: 20000, mode: 'hold', eventLate: 10000, maxPending: 64, cap: 1024, eventCap: 256, closeOnLoss: true,
   stale: 3e6, forget: 60e6, fallback: 'hold', fallbacks: [], limits: [], restartBack: 1e6, offsetSlew: 1000, offsetStep: 1e5 };
 
-// Frames. The bytes come from src/frame.mjs encode, which the golden vectors check byte for byte (SPEC.md 8).
+// Frames. The bytes come from src/frame.mjs encode, which the golden vectors check byte for byte (PROTOCOL.md 8).
 let clockSeq = 0;
 const clockFrame = (offset) => hex(encode({ type: CLOCK, stream: 0, seq: clockSeq++, clock: 0, offset, rtt: 100 }));
-// clock: the MAP's send time on the sender's clock (SPEC.md 4.3 orders MAPs by it).
+// clock: the MAP's send time on the sender's clock (PROTOCOL.md 4.3 orders MAPs by it).
 const samplesMap = (stream, map, json = {}, clock = 0, seq = 0) => hex(encode({ type: MAP, stream, seq, clock, map,
   json: { name: 's', kind: 'samples', rate: 1000, format: 'f32', channels: [{ name: 'cv' }], ...json } }));
 const eventsMap = (stream, map, n = 3, seq = 0, clock = 0) => hex(encode({ type: MAP, stream, seq, clock, map,
@@ -190,7 +190,7 @@ trace('future-timestamp-stall', 'limitation', '6.6', 'the same with room to spar
   read(C0 + 26000, 7, [0], 'ok'),
 ]);
 
-// SPEC.md 4.3 Lifecycle: a change that keeps the shape keeps the buffer; a new shape starts afresh.
+// PROTOCOL.md 4.3 Lifecycle: a change that keeps the shape keeps the buffer; a new shape starts afresh.
 trace('map-change-keeps-samples', 'defined', '4.3 Lifecycle', 'a new map id with the same kind, channel count and format arrives while samples of the old map wait to play: they are kept', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
@@ -223,7 +223,7 @@ trace('map-rollback-ignored', 'defined', '4.3 Lifecycle', 'an old MAP delayed pa
   read(C0 + 25000, 7, [5], 'ok'),
 ]);
 
-// SPEC.md 6.3: restart on the same id.
+// PROTOCOL.md 6.3: restart on the same id.
 trace('sender-restart-same-id', 'defined', '6.3', 'a sender restarts on the same stream id and seq 0 after five seconds of silence: the stale timeout ended the old stream, so the new samples play, and the output holds the old value until they do', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
@@ -263,7 +263,7 @@ trace('sender-restart-quick', 'limitation', '6.3', 'a sender restarts on the sam
   read(C0 + 124000, 7, [7], 'ok'),
 ]);
 
-// SPEC.md 6.3: silence, fallback and forgetting.
+// PROTOCOL.md 6.3: silence, fallback and forgetting.
 trace('sender-disconnect', 'defined', '6, 6.3', 'the sender stops: the last value is held, and after the stale timeout the state says stale (the default fallback is hold)', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [0, 1]), 'data'),
@@ -300,7 +300,7 @@ trace('stream-forgotten', 'defined', '6.3', 'after the forget timeout the stream
   probe(C0 + 10004000, 7, { samples: 0, events: 0, held: 1, stale: 0 }),
 ], { forget: 10e6 });
 
-// SPEC.md 6.1: a receiver-local start value.
+// PROTOCOL.md 6.1: a receiver-local start value.
 trace('slew-from-start', 'defined', '6.1', 'a receiver-local start value of 0 and a slew of 1000 a second: the first output is the start and the step to 5 ramps from it', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, samples(7, 1, 0, C0, [5, 5]), 'data'),
@@ -309,7 +309,7 @@ trace('slew-from-start', 'defined', '6.1', 'a receiver-local start value of 0 an
   read(C0 + 30000, 7, [5], 'hold'),
 ], { limits: [{ ch: '0', clamp: null, slew: 1000, start: 0 }] });
 
-// SPEC.md 6.4: lost state.
+// PROTOCOL.md 6.4: lost state.
 trace('lost-note-off', 'defined', '6.4', 'a gate and a note open, both copies of the event after them are lost, a MAP shows the gap: when the playhead reaches the MAP\'s clock the receiver ends the note and closes the gate', [
   ...start(eventsMap(9, 2)),
   frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 1, GATE, 1), ev(0, 0, NOTE_ON, 0.8, 60)]), 'data'),
@@ -352,7 +352,7 @@ trace('gate-closed-on-silence', 'defined', '6.3, 6.4', 'a gate opens and the sen
   due(C0 + 3200000, 9, []),
 ]);
 
-// SPEC.md 4.2, 4.3 interp.
+// PROTOCOL.md 4.2, 4.3 interp.
 trace('step-single-sample', 'defined', '4.2, 6', 'one irregular sample at the step time on a linear channel ramps toward it from the previous sample', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 1000, samples(7, 1, 0, C0, [0], { offsets: [0] }), 'data'),
@@ -370,7 +370,7 @@ trace('interp-hold', 'defined', '4.3 interp, 6', 'the same samples on a channel 
   read(C0 + 24000, 7, [5], 'ok'),
 ]);
 
-// SPEC.md 6.5: clock corrections.
+// PROTOCOL.md 6.5: clock corrections.
 trace('clock-step-backwards', 'defined', '6.5', 'CLOCK moves the offset by +3 ms mid stream: the offset moves 1 ms a second, so the line plays on', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 10000, samples(7, 1, 0, C0, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), 'data'),
@@ -406,7 +406,7 @@ trace('clock-step-forward-at-once', 'defined', '6.5', 'the same applied at once:
   due(C0 + 40000, 9, [fired(C0 + 9000, 0, TRIGGER, 1)]),
 ], { offsetSlew: 0 });
 
-// SPEC.md 2.1: no extension is critical.
+// PROTOCOL.md 2.1: no extension is critical.
 trace('unknown-critical-extension', 'defined', '2.1', 'a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played, because no extension is critical in v1', [
   ...start(samplesMap(7, 1)),
   frame(C0 + 2000, hex(encode({ type: SAMPLES, stream: 7, seq: 0, clock: C0, channels: 1, format: F32, map: 1, values: [[0], [1]],

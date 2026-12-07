@@ -1,4 +1,4 @@
-// Frames of the wire format (SPEC.md): encode(frame) gives bytes, decode(bytes) gives { ok, frame } or { ok: false, error }.
+// Frames of the wire format (PROTOCOL.md): encode(frame) gives bytes, decode(bytes) gives { ok, frame } or { ok: false, error }.
 // Little endian. Every frame starts with the 16 byte head; the body depends on the type.
 import { validateMap } from './map.mjs';
 import { checkMessage } from './midi-encode.mjs';
@@ -12,13 +12,13 @@ export const FORMAT_SIZE = { 1: 4, 2: 2, 3: 3 };
 export const FORMAT_NAME = { 1: 'f32', 2: 'i16', 3: 'i24' };
 export const FORMAT_ID = { f32: 1, i16: 2, i24: 3 };
 export const GATE = 1, TRIGGER = 2, NOTE_ON = 3, NOTE_OFF = 4;
-// ROLE_CLASH: a relay's HELLO to the later of two sources on one stream id in one room (SPEC.md 2, 5.1).
+// ROLE_CLASH: a relay's HELLO to the later of two sources on one stream id in one room (PROTOCOL.md 2, 5.1).
 export const ROLE_SENDER = 1, ROLE_RECEIVER = 2, ROLE_BOTH = 3, ROLE_CLASH = 4;
 export const EVENT_SIZE = 12, SAMPLES_BODY = 8, EVENTS_BODY = 4, MAP_BODY = 4, MIDI_BODY = 4, MIDI_RECORD = 6;
 
 const view = (u8) => new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
 const te = new TextEncoder();
-// ignoreBOM keeps a leading U+FEFF as a character (SPEC.md 4.3, 5.1): a MAP starting with one is not JSON.
+// ignoreBOM keeps a leading U+FEFF as a character (PROTOCOL.md 4.3, 5.1): a MAP starting with one is not JSON.
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const INT_RANGE = { 2: [-32768, 32767], 3: [-8388608, 8388607] };
 
@@ -263,7 +263,7 @@ export function decode(input) {
         jitter: v.getUint32(o + 12, true), late: v.getUint32(o + 16, true), recovered: v.getUint32(o + 20, true) });
       return { ok: true, frame: f };
     default:
-      // A type this reader does not know is skipped, not rejected (SPEC.md, "Unknown types").
+      // A type this reader does not know is skipped, not rejected (PROTOCOL.md, "Unknown types").
       f.unknown = true;
       return { ok: true, frame: f };
   }
