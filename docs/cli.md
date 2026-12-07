@@ -221,7 +221,8 @@ bridge: http://127.0.0.1:39390/ (ws /ws) to udp 127.0.0.1:39301
 ## relay
 
 A UDP port and a relay room, both ways, so a UDP tool, VCV Rack or another machine can reach a browser page or each
-other across the internet. The relay never rewrites a frame.
+other across the internet. The relay never rewrites a frame. When two sources send on one stream id, the later one is
+not forwarded and gets a HELLO of role 4; `send` then picks a new random id and sends its map again.
 
 ```sh
 $ node tools/cli.mjs relay --room vg-studio --port 9100

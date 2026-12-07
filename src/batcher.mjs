@@ -28,6 +28,9 @@ export function sampleBatcher({ stream, mapId, map, k = 10, redundant = 0, irreg
     flush,
     // A new map takes effect from the next frame; what is held goes out under the old one first.
     setMap(mapId2, map2) { flush(); tail = []; id = mapId2; m = map2; },
+    // A new stream id (after a relay's clash HELLO): what is held goes out under the old one, nothing repeats into the new.
+    setStream(s) { flush(); tail = []; stream = s; },
+    get stream() { return stream; },
     get nextSeq() { return nextSeq; },
   };
 }
@@ -46,6 +49,8 @@ export function eventSender({ stream, mapId, redundant = 0, send }) {
       send(encode(frame), frame);
       tail = redundant ? all.slice(-redundant) : [];
     },
+    setStream(s) { tail = []; stream = s; },
+    get stream() { return stream; },
     get nextSeq() { return nextSeq; },
   };
 }

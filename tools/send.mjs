@@ -4,10 +4,11 @@
 // A UDP sender of test signals. Pings the receiver for the clock, sends CLOCK, prints the receiver's REPORTs.
 // --loss drops that per cent of data frames before they leave (for testing); --gate adds an events stream (stream + 1).
 // --redundant without a number repeats a whole batch. Without --stream the id is random (PROTOCOL.md 2); events go twice.
+// A relay's clash HELLO (role 4) for one of its ids makes it pick new random ids and send its maps again.
 import dgram from 'node:dgram';
 import { parseArgs, hostPort, ms } from './args.mjs';
 import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, GATE, samplesMap, eventsMap, sampleBatcher, eventSender,
-  clockEstimator, nowUs, SIGNALS, prng } from '../src/index.mjs';
+  clockEstimator, nowUs, SIGNALS, prng, isClash, pickStreamId } from '../src/index.mjs';
 
 const o = parseArgs(process.argv.slice(2), { to: '127.0.0.1:9100', rate: 1000, channels: 4, batch: 10, redundant: 0,
   loss: 0, signals: 'ramp,sine,square', gate: false, format: 'f32', irregular: false, name: 'test', stream: 0,
@@ -18,7 +19,8 @@ const sigs = String(o.signals).split(',');
 const chans = Array.from({ length: o.channels }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1, ...(sigs[i % sigs.length] === 'square' ? { interp: 'hold' } : {}) }));
 const map = samplesMap({ name: o.name, rate: o.rate, format: o.format, channels: chans });
 const gateMap = eventsMap({ name: o.name, channels: ['gate'] });
-const STREAM = o.stream || 1 + Math.floor(Math.random() * 65534), GATE_STREAM = STREAM + 1;
+let STREAM = o.stream || 1 + Math.floor(Math.random() * 65534), GATE_STREAM = STREAM + 1;
+const clashes = [];   // { from, to } per clash HELLO acted on
 const rnd = prng(o.seed), sock = dgram.createSocket('udp4');
 const count = { frames: 0, dropped: 0, samples: 0, events: 0, bytes: 0 };
 const reports = new Map();
@@ -49,6 +51,15 @@ sock.on('message', (msg) => {
   const f = r.frame;
   if (f.type === PONG) { const first = !best; best = est.pong(f, t3); if (first) sendClock(); }
   else if (f.type === REPORT) reports.set(f.stream, f);
+  else if (isClash(f, [STREAM, GATE_STREAM])) {
+    // The gate stream stays at id + 1, so the new id is never 65535 and never lands either stream on an old one.
+    const from = STREAM;
+    STREAM = pickStreamId([from - 1, from, from + 1, 65535]); GATE_STREAM = STREAM + 1;
+    batcher.setStream(STREAM); gates.setStream(GATE_STREAM);
+    clashes.push({ from, to: STREAM });
+    if (!o.quiet) console.log(`send: stream id ${from} clashed at the relay${f.name ? ` (room ${f.name})` : ''}, now ${STREAM}`);
+    sendMaps();
+  }
 });
 const est = clockEstimator();
 
@@ -89,7 +100,7 @@ function finish() {
   setTimeout(() => {
     if (!o.quiet) status();
     if (o.json) console.log(JSON.stringify({ ...count, rate: o.rate, channels: o.channels, batch: o.batch, redundant: o.redundant,
-      loss: o.loss, clock: best, report: reports.get(STREAM) ?? null }));
+      loss: o.loss, stream: STREAM, clashes, clock: best, report: reports.get(STREAM) ?? null }));
     sock.close();
   }, 700);
 }

@@ -71,6 +71,8 @@ and the offset source per stream, and sends REPORTs back.
   passes **every defined `core` trace** and decodes every SAMPLES, MAP and CLOCK vector.
 - Optional, each on top of core: **events** (every `events` trace), MIDI (the MIDI vectors), clock exchange, report,
   redundancy (the R vectors), relay, serial.
+- A sender behind a relay handles HELLO role 4 (`hello-clash`): new random id, MAP again. A relay refuses the later
+  source on an id and tells it (PROTOCOL.md 2); reference `src/clash.mjs` and `tools/relay.mjs`.
 
 ## The vectors (PROTOCOL.md 8)
 

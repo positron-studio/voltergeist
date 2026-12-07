@@ -40,7 +40,7 @@ What was run, and where. Dates are 2026-12-07 unless given.
 | part | tested |
 | --- | --- |
 | protocol | draft v1, may change; golden vectors in `vectors/` |
-| JS library and tools | `npm test`: 372 pass |
+| JS library and tools | `npm test`: 377 pass |
 | C header | 8,892 checks and 38 behavioural traces, in a container ([c/README.md](c/README.md)) |
 | browser pages | headless Chrome through the relay (`node web/check.mjs`) |
 | VCV Rack plugin | Linux in containers; VCV Rack 2.6.6 on macOS (Apple silicon): 0 lost. Not run on Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |

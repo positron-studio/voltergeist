@@ -48,6 +48,7 @@ import { sampleBatcher, eventSender } from '../src/batcher.mjs';
 import { clockEstimator, nowUs } from '../src/clock.mjs';
 import { SIGNALS } from '../src/signals.mjs';
 import { midiParser } from '../src/midi-encode.mjs';
+import { isClash, pickStreamId } from '../src/clash.mjs';
 import { socketUrl, midiAccess, remember } from './common.mjs';
 
 const form = document.getElementById('f'), out = document.getElementById('out'), go = document.getElementById('go');
@@ -77,7 +78,8 @@ function show(rows) { out.replaceChildren(...rows.map(([k, v]) => { const tr = d
 
 function start() {
   const p = Object.fromEntries(new FormData(form)), num = (k) => Number(p[k]);
-  const midi = p.source === 'midi', rate = num('rate'), stream = num('stream'), evStream = stream + 1, midich = num('midich');
+  const midi = p.source === 'midi', rate = num('rate'), midich = num('midich');
+  let stream = num('stream'), evStream = stream + 1;
   const sigs = p.signals.split(',').map((s) => s.trim());
   // MIDI channels appear as controllers are first moved; each change of the channel list is a new map id.
   const chans = midi ? [] : Array.from({ length: num('channels') }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1 }));
@@ -87,7 +89,7 @@ function start() {
   const ws = new WebSocket(socketUrl(q));
   ws.binaryType = 'arraybuffer';
   const est = clockEstimator();
-  const st = { frames: 0, samples: 0, events: 0, midiIn: 0, best: null, report: null, state: 'connecting', url: ws.url };
+  const st = { frames: 0, samples: 0, events: 0, midiIn: 0, best: null, report: null, state: 'connecting', url: ws.url, clashes: [] };
   const send = (b) => { if (ws.readyState === 1) ws.send(b); };
   const batcher = sampleBatcher({ stream, mapId, map: map ?? samplesMap({ name: p.name, rate, channels: ['none'] }), k: num('batch'), redundant: num('redundant'),
     send: (b, f) => { st.frames++; st.samples += f.values.length - f.redundant; send(b); } });
@@ -137,6 +139,14 @@ function start() {
     // A relay echoes this page's own frames and carries other pages' answers; only answers for this stream count.
     if (r.frame.type === PONG && r.frame.stream === stream) { const first = !st.best; st.best = est.pong(r.frame, t3); if (first) sendClock(); }
     else if (r.frame.type === REPORT && r.frame.stream === stream) st.report = r.frame;
+    // A relay's clash HELLO (PROTOCOL.md 2, 5.1): another source had this id first, so take new ones and send the maps again.
+    else if (isClash(r.frame, [stream, evStream])) {
+      const from = stream;
+      stream = pickStreamId([from - 1, from, from + 1, 65535]); evStream = stream + 1;
+      batcher.setStream(stream); notes.setStream(evStream);
+      form.elements.stream.value = stream; st.clashes.push({ from, to: stream }); st.report = null;
+      sendMap(); sendClock();
+    }
   };
   const timers = [];
   ws.onopen = () => {
@@ -158,7 +168,7 @@ function start() {
         const r = st.report;
         show([['state', st.state], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
           ...(midi ? [['MIDI messages in', st.midiIn], ['channels', chans.map((c) => c.name).join(' ') || '-'], ['notes sent', st.events]] : []),
-          ['frames sent', st.frames], ['samples sent', st.samples],
+          ['stream id', st.clashes.length ? `${stream} (was ${st.clashes.at(-1).from}, a clash at the relay)` : stream], ['frames sent', st.frames], ['samples sent', st.samples],
           ['clock offset, ms', st.best ? (st.best.offset / 1000).toFixed(3) : '-'], ['round trip, ms', st.best ? (st.best.rtt / 1000).toFixed(3) : '-'],
           ['receiver: lost', r ? r.lost : '-'], ['receiver: recovered', r ? r.recovered : '-'], ['receiver: late', r ? r.late : '-'],
           ['receiver: jitter, ms', r ? (r.jitter / 1000).toFixed(2) : '-']]);
@@ -166,7 +176,7 @@ function start() {
   };
   ws.onclose = () => { st.state = 'closed'; };
   // The test hook: feed MIDI bytes as if from a port, and read what was sent.
-  window.__vg = { st, midiIn, stream, evStream, get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; } };
+  window.__vg = { st, midiIn, get stream() { return stream; }, get evStream() { return evStream; }, get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; } };
   return { listen, stop() { timers.forEach(clearInterval); batcher.flush(); if (port) port.onmidimessage = null; ws.close(); } };
 }
 

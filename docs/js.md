@@ -268,6 +268,8 @@ If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs 
   `REPORT`. Formats `F32`, `I16`, `I24`. Event kinds `GATE`, `TRIGGER`, `NOTE_ON`, `NOTE_OFF`.
 - **Maps:** `samplesMap`, `eventsMap`, `validateMap`, `toUnit`, `fromUnit`.
 - **Sending:** `sampleBatcher` (`push(values, clock)`, a frame every k samples), `eventSender`, `SIGNALS`, `prng`.
+- **Clashes:** on a relay's HELLO of role 4 for one of its ids (`isClash(frame, ids)`), a sender takes a new id
+  (`pickStreamId`), calls `setStream` on its batcher and sends its map again. `clashGuard` is the relay's side.
 - **Clock:** `nowUs`, `clockEstimator`.
 - **Receiving:** `createReceiver`, `samplePlayout`, `eventPlayout`, `streamStats` (the counts a REPORT carries).
 - **Limits:** `channelLimit`, `parseLimits`, `limitsFor`.

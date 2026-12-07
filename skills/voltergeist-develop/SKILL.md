@@ -96,7 +96,7 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
 
 (The two links above now land on `c/README.md`'s short build section and on `vcv.md` in this folder.)
 
-- `npm test`: **371 pass** (RUN, 12 s). Must stay green; update the count in `README.md` and `site-src/status.html` when it moves.
+- `npm test`: **377 pass** (RUN, 12 s). Must stay green; update the count in `README.md` when it moves.
 - `node web/check.mjs [--only local|bridge|relay]`: headless Chrome, muted, temp profile removed; `relay` uses the
   public relay, so prefer `--only local` and `--only bridge` while iterating.
 - `node test/e2e/osc.mjs [--receiver oscdump|pd] [--sabotage all]`: `receive --osc` into liblo `oscdump` 0.31 and

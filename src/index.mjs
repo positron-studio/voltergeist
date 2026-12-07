@@ -12,3 +12,4 @@ export * from './stream.mjs';
 export * from './signals.mjs';
 export * from './limit.mjs';
 export * from './midi-encode.mjs';
+export * from './clash.mjs';
