@@ -32,6 +32,16 @@ Written 2026-12-07. Asked: *"plan npm release"*. Nothing is published yet. Every
 5. **Change the "nothing is published on npm" lines** in README.md, the home page integrations table, docs/cli.md, docs/js.md and the skills. They become `npm install voltergeist` and `npx voltergeist <tool>`.
 6. **Add a CHANGELOG.md** with 0.1.0 as its first entry.
 
+## Done 2026-12-07
+
+- **package.json:** description, keywords, homepage, bugs; exports `.`, `./midi`, `./mcp4728`; `src/wasm.mjs` left out of `files`; CHANGELOG.md in.
+- **CHANGELOG.md** with 0.1.0.
+- **`scripts/pack-check.mjs`** (`npm run pack-check`): the check below, run on this Mac: 39 files, 109 KB; installed from the tarball; `--help` lists the tools; send into receive 5,003 received, 0 lost; 91 exports, `voltergeist/midi` and `voltergeist/mcp4728` load; 13 modules from `src/index.mjs` with no `node:` or package import. The browser check is an import walk, not a bundler (a native bundler may not run on every machine), and it is pointed once at `src/midi.mjs` to prove it can fail.
+- **`.github/workflows/publish.yml`**: on a tag `v*`, the tag must match the version, then `npm test`, the pack check, `npm publish --provenance --access public`.
+- **LICENSE and the site footer:** "Copyright (c) 2026 voltergeist authors".
+
+Held until the package is on npm, because they would be false before: the "nothing on npm" lines in README.md line 17, docs/cli.md lines 3 and 6, docs/js.md lines 3 and 4, site-src/home.html (the CLI row), and `.claude/skills/voltergeist-use/SKILL.md` line 8. They become `npm install voltergeist` and `npx voltergeist <tool>`.
+
 ## The check before each publish
 
 Automated in the workflow, and run once by hand before the first tag:

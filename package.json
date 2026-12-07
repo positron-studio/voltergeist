@@ -1,16 +1,58 @@
 {
   "name": "voltergeist",
   "version": "0.1.0",
-  "description": "Timestamped control voltage and events over UDP, WebSocket and serial: wire format, JS library, tools",
-  "type": "module",
+  "description": "Control voltage and timed events over the network, USB or serial, on a shared clock: the protocol, a JS library and command line tools",
+  "keywords": [
+    "cv",
+    "control-voltage",
+    "modular",
+    "eurorack",
+    "midi",
+    "osc",
+    "udp",
+    "websocket",
+    "synthesizer",
+    "vcv-rack"
+  ],
+  "homepage": "https://voltergeist.positron.studio/",
+  "bugs": {
+    "url": "https://github.com/positron-studio/voltergeist/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/positron-studio/voltergeist.git"
+  },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/positron-studio/voltergeist.git" },
-  "engines": { "node": ">=22" },
-  "exports": { ".": "./src/index.mjs" },
-  "bin": { "voltergeist": "tools/cli.mjs" },
-  "files": ["src/", "tools/", "web/*.html", "web/common.mjs", "web/serial.mjs", "web/serve.mjs", "vectors/*.json", "c/voltergeist.h", "PROTOCOL.md", "LICENSE"],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./midi": "./src/midi.mjs",
+    "./mcp4728": "./src/mcp4728.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "voltergeist": "tools/cli.mjs"
+  },
+  "files": [
+    "src/",
+    "!src/wasm.mjs",
+    "tools/",
+    "web/*.html",
+    "web/common.mjs",
+    "web/serial.mjs",
+    "web/serve.mjs",
+    "vectors/*.json",
+    "c/voltergeist.h",
+    "PROTOCOL.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "vectors": "node vectors/make.mjs"
+    "vectors": "node vectors/make.mjs",
+    "pack-check": "node scripts/pack-check.mjs"
   }
 }
