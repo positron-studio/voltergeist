@@ -1,6 +1,6 @@
-/* vgrx: a voltergeist receiver for Linux (a Raspberry Pi) that drives an MCP4728 through /dev/i2c-N.
+/* vgrx: a voltergeist receiver for Linux (a Raspberry Pi) that drives an MCP4728, or GP8413 boards, through /dev/i2c-N.
  * UDP in, PING answered with PONG, CLOCK applied, REPORT back once a second, playout a fixed delay later through
- * c/trace-rx.h (the receiver the 38 traces run through), one Multi-Write per update at a capped rate.
+ * c/trace-rx.h (the receiver the 38 traces run through), one write per board per update at a capped rate.
  * No allocation after start: everything is static. Build: firmware/linux/Makefile. Usage: vgrx --help. */
 #define _GNU_SOURCE /* ppoll */
 #define VOLTERGEIST_IMPLEMENTATION
@@ -25,15 +25,21 @@
 #include <unistd.h>
 
 #define DACS 4
+#define GPS 8 /* GP8413 boards: one per address, 0x58 to 0x5F */
 #define WINDOW 65536 /* seqs remembered per stream for loss and repeats, as src/stats.mjs */
 
 static const char *USAGE =
   "vgrx [--port 9100] [--host 0.0.0.0] [--delay 20] [--rate 1000] [--mode hold|interpolate] [--event-late 10]\n"
   "     [--mcp4728 bus=1,addr=0x60,ref=vdd|2.048|4.096,channels=0-3,min=,max=,stream=]\n"
+  "     [--gp8413 bus=1,addr=0x58,range=10|5,channels=0-1,write=pair|each,min=,max=,stream=] (once per board)\n"
   "     [--i2c-dry] [--i2c-log file] [--seconds 0] [--quiet]\n"
-  "A UDP receiver that writes a samples stream to an MCP4728 with one Multi-Write per update.\n"
+  "A UDP receiver that writes a samples stream to an MCP4728 with one Multi-Write per update, or to GP8413 boards\n"
+  "(DFRobot DFR1073, 2 channels, 15 bit, 0 to 10 V) with one write per board per update.\n"
+  "--gp8413 again adds a board: addr defaults to the next address and channels to the next two source channels.\n"
+  "A GP8413 channel whose map unit is V gets volts as they are (clamped to the range); others map min..max to it.\n"
   "--delay ms of playout delay, --rate the most DAC updates a second, --event-late ms an event may be late and fire.\n"
-  "--i2c-dry opens no device and counts each write as done; --i2c-log appends each write as '<us> <hex>'.\n"
+  "--i2c-dry opens no device and counts each write as done; --i2c-log appends each write as '<us> <hex>'\n"
+  "(a GP8413 write as '<us> @<addr> <hex>').\n"
   "Prints a status line once a second, and a 'vgrx done' line with the totals at the end.\n";
 
 /* ---- options ---- */
@@ -47,14 +53,24 @@ static struct {
 
 static void die(const char *m) { fprintf(stderr, "vgrx: %s\n", m); exit(2); }
 
-static int parse_channels(const char *s, int *out) { /* '0-3', '2,3,0,1' or '1' */
+/* One GP8413 board (DFRobot DFR1073): two outputs, VOUT0 and VOUT1, each fed by one source channel. */
+typedef struct {
+  int bus, range, nch, ch[2], each, has_min, has_max, has_stream, fd, range_ok, sent_valid;
+  double min, max;
+  unsigned addr, stream;
+  uint16_t sent[2], want[2];
+} gp_board;
+static gp_board gp[GPS];
+static int ngp, has_mcp;
+
+static int parse_channels(const char *s, int *out, int most) { /* '0-3', '2,3,0,1' or '1' */
   int n = 0;
   while (*s) {
     char *end;
     long a = strtol(s, &end, 10), b = a;
     if (end == s) return -1;
     if (*end == '-') { s = end + 1; b = strtol(s, &end, 10); if (end == s) return -1; }
-    for (; a <= b; a++) { if (n == DACS || a < 0 || a >= TR_CH) return -1; out[n++] = (int)a; }
+    for (; a <= b; a++) { if (n == most || a < 0 || a >= TR_CH) return -1; out[n++] = (int)a; }
     s = end;
     if (*s == ',') s++; else if (*s) return -1;
   }
@@ -79,7 +95,7 @@ static void parse_mcp(const char *s) {
       else if (!strcmp(v, "2.048")) { opt.vref = 1; opt.gain = 0; }
       else if (!strcmp(v, "4.096")) { opt.vref = 1; opt.gain = 1; }
       else die("--mcp4728 ref is vdd, 2.048 or 4.096");
-    } else if (!strcmp(p, "channels")) { if ((opt.nch = parse_channels(v, opt.ch)) < 1) die("--mcp4728 channels: up to four source channels 0 to 7"); }
+    } else if (!strcmp(p, "channels")) { if ((opt.nch = parse_channels(v, opt.ch, DACS)) < 1) die("--mcp4728 channels: up to four source channels 0 to 7"); }
     else if (!strcmp(p, "min")) { opt.min = atof(v); opt.has_min = 1; }
     else if (!strcmp(p, "max")) { opt.max = atof(v); opt.has_max = 1; }
     else if (!strcmp(p, "stream")) { opt.stream = (unsigned)strtoul(v, NULL, 0); opt.has_stream = 1; }
@@ -87,6 +103,44 @@ static void parse_mcp(const char *s) {
     else { fprintf(stderr, "vgrx: --mcp4728: unknown option %s\n", p); exit(2); }
   }
   if (opt.addr < 0x60 || opt.addr > 0x67) die("--mcp4728 addr is 0x60 to 0x67");
+}
+
+/* 'bus=1,addr=0x58,range=10,channels=0-1': one board. A board left without addr or channels takes the address after
+ * the previous board's and the next two source channels, so '--gp8413 addr=0x58 --gp8413 addr=0x59' gives 0-1, 2-3. */
+static void parse_gp(const char *s) {
+  char buf[256], *p, *q;
+  gp_board *b;
+  int i;
+  if (ngp == GPS) die("--gp8413: at most 8 boards, one per address 0x58 to 0x5F");
+  b = &gp[ngp];
+  memset(b, 0, sizeof *b);
+  b->bus = ngp ? gp[ngp - 1].bus : 1;
+  b->addr = ngp ? gp[ngp - 1].addr + 1 : 0x58;
+  b->range = 10; b->nch = 2; b->ch[0] = 2 * ngp; b->ch[1] = 2 * ngp + 1; b->fd = -1;
+  if (strlen(s) >= sizeof buf) die("--gp8413 too long");
+  strcpy(buf, s);
+  for (p = buf; p && *p; p = q) {
+    char *eq = strchr(p, '='), *v;
+    if (!eq) die("--gp8413 takes key=value pairs");
+    *eq = 0; v = eq + 1;
+    for (q = v; (q = strchr(q, ',')); q++) { char *k = q + 1; while (*k >= 'a' && *k <= 'z') k++; if (*k == '=' && k > q + 1) break; }
+    if (q) *q++ = 0;
+    if (!strcmp(p, "bus")) b->bus = atoi(v);
+    else if (!strcmp(p, "addr")) b->addr = (unsigned)strtoul(v, NULL, 0);
+    else if (!strcmp(p, "range")) { b->range = atoi(v); if (b->range != 5 && b->range != 10) die("--gp8413 range is 5 or 10 (volts)"); }
+    else if (!strcmp(p, "channels")) { if ((b->nch = parse_channels(v, b->ch, 2)) < 1) die("--gp8413 channels: one or two source channels 0 to 7, for VOUT0 and VOUT1"); }
+    else if (!strcmp(p, "write")) { if (strcmp(v, "pair") && strcmp(v, "each")) die("--gp8413 write is pair or each"); b->each = !strcmp(v, "each"); }
+    else if (!strcmp(p, "min")) { b->min = atof(v); b->has_min = 1; }
+    else if (!strcmp(p, "max")) { b->max = atof(v); b->has_max = 1; }
+    else if (!strcmp(p, "stream")) { b->stream = (unsigned)strtoul(v, NULL, 0); b->has_stream = 1; }
+    else if (!strcmp(p, "rate")) opt.rate = atoi(v);
+    else { fprintf(stderr, "vgrx: --gp8413: unknown option %s\n", p); exit(2); }
+  }
+  if (b->addr < 0x58 || b->addr > 0x5f) die("--gp8413 addr is 0x58 to 0x5F");
+  if (b->ch[b->nch - 1] >= TR_CH) die("--gp8413: no source channels left for this board, give channels=");
+  if (b->bus < 0 || b->bus > 99) die("--gp8413 bus is 0 to 99");
+  for (i = 0; i < ngp; i++) if (gp[i].bus == b->bus && gp[i].addr == b->addr) die("--gp8413: two boards on one address");
+  ngp++;
 }
 
 static void parse_args(int argc, char **argv) {
@@ -101,7 +155,8 @@ static void parse_args(int argc, char **argv) {
     else if (!strcmp(a, "--rate")) opt.rate = atoi(TAKE);
     else if (!strcmp(a, "--event-late")) opt.event_late_ms = atof(TAKE);
     else if (!strcmp(a, "--mode")) { const char *m = TAKE; if (strcmp(m, "hold") && strcmp(m, "interpolate")) die("--mode is hold or interpolate"); opt.interpolate = !strcmp(m, "interpolate"); }
-    else if (!strcmp(a, "--mcp4728")) { if (v && v[0] != '-') parse_mcp(TAKE); }
+    else if (!strcmp(a, "--mcp4728")) { has_mcp = 1; if (v && v[0] != '-') parse_mcp(TAKE); }
+    else if (!strcmp(a, "--gp8413")) parse_gp(v && v[0] != '-' ? TAKE : "");
     else if (!strcmp(a, "--i2c-dry")) opt.dry = 1;
     else if (!strcmp(a, "--i2c-log")) opt.log = TAKE;
     else if (!strcmp(a, "--seconds")) opt.seconds = atof(TAKE);
@@ -109,6 +164,7 @@ static void parse_args(int argc, char **argv) {
     else { fprintf(stderr, "vgrx: unknown flag %s\n%s", a, USAGE); exit(2); }
 #undef TAKE
   }
+  if (has_mcp && ngp) die("--mcp4728 and --gp8413 together: one kind of DAC a run");
   if (opt.port < 1 || opt.port > 65535) die("--port is 1 to 65535");
   if (opt.rate < 1 || opt.rate > 20000) die("--rate is 1 to 20000 updates a second");
   if (!(opt.delay_ms >= 0 && opt.delay_ms <= 10000)) die("--delay is 0 to 10000 ms");
@@ -133,6 +189,7 @@ typedef struct {
   uint32_t late, late_fired, recovered;
   uint8_t seen[WINDOW / 8];
   struct sockaddr_in peer;
+  unsigned char unit_v[TR_CH]; /* the map gives this channel unit "V" */
 } stats;
 static stats st[TR_STREAMS];
 
@@ -144,6 +201,62 @@ static stats *stats_of(uint16_t id) {
   }
   return NULL;
 }
+static stats *stats_find(uint16_t id) {
+  unsigned i;
+  for (i = 0; i < TR_STREAMS; i++) if (st[i].used && st[i].id == id) return &st[i];
+  return NULL;
+}
+
+/* The map JSON is validated by vg_decode before this runs, so a small scanner is enough: skip one value. */
+static const uint8_t *js_ws(const uint8_t *p, const uint8_t *e) { while (p < e && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++; return p; }
+static const uint8_t *js_skip(const uint8_t *p, const uint8_t *e) {
+  int depth = 0;
+  do {
+    if (p >= e) return e;
+    if (*p == '"') { for (p++; p < e && *p != '"'; p++) if (*p == '\\' && p + 1 < e) p++; if (p < e) p++; }
+    else if (*p == '{' || *p == '[') { depth++; p++; }
+    else if (*p == '}' || *p == ']') { depth--; p++; }
+    else if (depth && (*p == ',' || *p == ':' || *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
+    else { while (p < e && *p != ',' && *p != '}' && *p != ']' && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') p++; }
+  } while (depth > 0);
+  return p;
+}
+/* The value of key in the object at p, or NULL. */
+static const uint8_t *js_key(const uint8_t *p, const uint8_t *e, const char *key) {
+  size_t kl = strlen(key);
+  p = js_ws(p, e);
+  if (p >= e || *p != '{') return NULL;
+  for (p++;;) {
+    const uint8_t *k;
+    int match;
+    p = js_ws(p, e);
+    if (p >= e || *p != '"') return NULL;
+    k = p + 1; p = js_skip(p, e);
+    match = p > k && (size_t)(p - 1 - k) == kl && !memcmp(k, key, kl); /* raw bytes, escapes as written */
+    p = js_ws(p, e);
+    if (p >= e || *p != ':') return NULL;
+    p = js_ws(p + 1, e);
+    if (match) return p;
+    p = js_ws(js_skip(p, e), e);
+    if (p >= e || *p != ',') return NULL;
+    p++;
+  }
+}
+/* Which channels of a samples map have unit "V", as VoltergeistRX does (plugins/vcv/src/core/core.cpp, unitV). */
+static void map_units(const uint8_t *json, size_t len, unsigned char *unit_v) {
+  const uint8_t *e = json + len, *p = js_key(json, e, "channels");
+  unsigned c;
+  memset(unit_v, 0, TR_CH);
+  if (!p || *p != '[') return;
+  p = js_ws(p + 1, e);
+  for (c = 0; p < e && *p != ']'; c++) {
+    const uint8_t *u = *p == '{' ? js_key(p, e, "unit") : NULL;
+    if (c < TR_CH) unit_v[c] = u && e - u >= 3 && u[0] == '"' && u[1] == 'V' && u[2] == '"';
+    p = js_ws(js_skip(p, e), e);
+    if (p < e && *p == ',') p = js_ws(p + 1, e);
+  }
+}
+
 static int64_t st_extend(const stats *s, uint32_t seq) {
   int64_t cyc, best = -1, c;
   if (!s->any) return 4294967296LL + seq;
@@ -239,7 +352,7 @@ static void count_frame(const vg_frame *f, double arrival, const struct sockaddr
 
 static int i2c_fd = -1;
 static FILE *i2c_log;
-static struct { uint64_t writes, errors, ticks, events, overruns; int last_errno; } dac;
+static struct { uint64_t writes, errors, ticks, events, overruns, ranges; int last_errno; } dac;
 static uint16_t sent[DACS], want[DACS]; /* last written, last computed */
 static int sent_valid;
 
@@ -254,10 +367,12 @@ static unsigned dac_code(double x, double min, double max) {
 #endif
 }
 
-static int i2c_write(const uint8_t *b, size_t len, double now) {
+/* One write to addr on fd. tag: log as '<us> @<addr> <hex>' (GP8413), else '<us> <hex>' (MCP4728, as before). */
+static int i2c_write_to(int fd, unsigned addr, int tag, const uint8_t *b, size_t len, double now) {
   if (i2c_log) {
     size_t i;
     fprintf(i2c_log, "%.0f", now);
+    if (tag) fprintf(i2c_log, " @%02x", addr);
     for (i = 0; i < len; i++) fprintf(i2c_log, " %02x", b[i]);
     fputc('\n', i2c_log);
   }
@@ -265,20 +380,97 @@ static int i2c_write(const uint8_t *b, size_t len, double now) {
   {
     struct i2c_msg m;
     struct i2c_rdwr_ioctl_data d;
-    m.addr = (uint16_t)opt.addr; m.flags = 0; m.len = (uint16_t)len; m.buf = (uint8_t *)b;
+    m.addr = (uint16_t)addr; m.flags = 0; m.len = (uint16_t)len; m.buf = (uint8_t *)b;
     d.msgs = &m; d.nmsgs = 1;
-    if (ioctl(i2c_fd, I2C_RDWR, &d) == 1) return 1;
+    if (ioctl(fd, I2C_RDWR, &d) == 1) return 1;
     dac.last_errno = errno;
     return 0;
   }
 }
+static int i2c_write(const uint8_t *b, size_t len, double now) { return i2c_write_to(i2c_fd, opt.addr, 0, b, len, now); }
+
+/* GP8413, from DFRobot_GP8XXX (github.com/DFRobot/DFRobot_GP8XXX at 0fcd909, DFRobot_GP8XXX.cpp and .h):
+ * - range: register 0x01 (GP8XXX_CONFIG_CURRENT_REG >> 1, .h:61, .cpp:26 and :30), one byte 0x00 for 0 to 5 V or
+ *   0x11 for 0 to 10 V (.cpp:23 and :29).
+ * - a code: 15 bit (RESOLUTION_15_BIT 0x7FFF, .h:59; the GP8413 default, .h:224), clamped (.cpp:39 to 40),
+ *   shifted left by one (.cpp:45), sent low byte then high byte (.cpp:66).
+ * - VOUT0 at register 0x02 (.cpp:68), VOUT1 at 0x04 (GP8XXX_CONFIG_CURRENT_REG << 1, .cpp:70). Both: 4 bytes from
+ *   0x02 (.cpp:72), so the chip steps from 0x02 to 0x04 in one transfer. The library sends the same code twice there;
+ *   two different codes in that one transfer (write=pair) is INFERRED from the layout, write=each is the library's
+ *   own two single channel writes.
+ * - writeRegister (.cpp:76 to 90) is one plain transfer: address, register, data. store() (.cpp:92) is a bit banged
+ *   sequence that saves to the chip's memory; vgrx never sends it. */
+static unsigned gp_code(double x, double min, double max) { /* dacCode's map onto 0..32767 */
+  double t = max == min ? 0 : (x - min) / (max - min);
+  if (t >= 1) return 32767;
+  return t > 0 ? (unsigned)(t * 32767 + 0.5) : 0;
+}
+static size_t gp_data(uint8_t reg, const uint16_t *codes, int n, uint8_t *out) {
+  int i;
+  out[0] = reg;
+  for (i = 0; i < n; i++) {
+#ifdef VGRX_SABOTAGE_GP_SHIFT
+    unsigned v = codes[i]; /* not shifted: the known-values test must catch it */
+#else
+    unsigned v = (unsigned)codes[i] << 1;
+#endif
+    out[1 + 2 * i] = (uint8_t)(v & 0xff); out[2 + 2 * i] = (uint8_t)(v >> 8);
+  }
+  return 1 + 2 * (size_t)n;
+}
 
 /* The samples stream the DAC follows: stream= when given, else the first samples stream playing. */
-static tr_stream *dac_stream(void) {
+static tr_stream *stream_for(int has_stream, unsigned stream) {
   unsigned i;
-  if (opt.has_stream) { tr_stream *t = stream_of((uint16_t)opt.stream, 0); return t && t->play_live ? t : NULL; }
+  if (has_stream) { tr_stream *t = stream_of((uint16_t)stream, 0); return t && t->play_live ? t : NULL; }
   for (i = 0; i < TR_STREAMS; i++) if (rx.s[i].used && rx.s[i].play_live) return &rx.s[i];
   return NULL;
+}
+static tr_stream *dac_stream(void) { return ngp ? stream_for(gp[0].has_stream, gp[0].stream) : stream_for(opt.has_stream, opt.stream); }
+
+/* Each board: its codes from its stream, then, when any changed, the range once and one data write (or two). */
+static void tick_gp(double now) {
+  tr_stream *seen[GPS];
+  double vals[GPS][TR_CH];
+  int nv[GPS], k, ns = 0, i, c;
+  for (i = 0; i < ngp; i++) {
+    gp_board *b = &gp[i];
+    tr_stream *t = stream_for(b->has_stream, b->stream);
+    stats *su;
+    uint16_t codes[2] = { 0, 0 };
+    uint8_t buf[5];
+    int changed = !b->sent_valid, ok = 1;
+    if (!t) continue;
+    for (k = 0; k < ns && seen[k] != t; k++) {}
+    if (k == ns) { seen[ns] = t; tr_read(t->id, now, vals[ns], &nv[ns]); ns++; } /* one read per stream a tick */
+    if (nv[k] < 1) continue;
+    su = stats_find(t->id);
+    for (c = 0; c < b->nch; c++) {
+      int src = b->ch[c];
+      double lo, hi;
+      if (b->has_min || b->has_max) {
+        lo = b->has_min ? b->min : src < nv[k] && t->has_range[src] ? t->min[src] : -1;
+        hi = b->has_max ? b->max : src < nv[k] && t->has_range[src] ? t->max[src] : 1;
+      } else if (su && src < nv[k] && su->unit_v[src]) { lo = 0; hi = b->range; } /* volts as they are */
+      else { lo = src < nv[k] && t->has_range[src] ? t->min[src] : -1; hi = src < nv[k] && t->has_range[src] ? t->max[src] : 1; }
+      codes[c] = (uint16_t)gp_code(src < nv[k] ? vals[k][src] : lo, lo, hi);
+      if (codes[c] != b->sent[c]) changed = 1;
+    }
+#ifdef VGRX_SABOTAGE_GP_SWAP
+    if (b->nch == 2) { uint16_t x = codes[0]; codes[0] = codes[1]; codes[1] = x; } /* the known-values test must catch it */
+#endif
+    memcpy(b->want, codes, sizeof codes);
+    if (!changed) continue;
+    if (!b->range_ok) {
+      buf[0] = 0x01; buf[1] = b->range == 10 ? 0x11 : 0x00;
+      if (!i2c_write_to(b->fd, b->addr, 1, buf, 2, now)) { dac.errors++; continue; }
+      b->range_ok = 1; dac.ranges++;
+    }
+    if (b->nch == 2 && !b->each) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(0x02, codes, 2, buf), now);
+    else for (c = 0; c < b->nch && ok; c++) ok = i2c_write_to(b->fd, b->addr, 1, buf, gp_data(c ? 0x04 : 0x02, &codes[c], 1, buf), now);
+    if (ok) { memcpy(b->sent, codes, sizeof codes); b->sent_valid = 1; dac.writes++; }
+    else { dac.errors++; b->range_ok = 0; } /* a board that went away may come back at its power-on range */
+  }
 }
 
 static void tick(double now) {
@@ -292,6 +484,7 @@ static void tick(double now) {
   dac.ticks++;
   for (i = 0; i < TR_STREAMS; i++) /* events drain, so their buffers never fill; gates have no pin on this receiver */
     if (rx.s[i].used && rx.s[i].ev_live) dac.events += tr_due(rx.s[i].id, now, due);
+  if (ngp) { tick_gp(now); return; }
   if (!(t = dac_stream())) return;
   tr_read(t->id, now, v, &n);
   if (n < 1) return;
@@ -349,6 +542,7 @@ static void on_datagram(size_t len, const struct sockaddr_in *from, double arriv
   {
     const char *what = tr_handle(inbuf, len, arrival);
     if (!strcmp(what, "data") || !strcmp(what, "map")) count_frame(&f, arrival, from);
+    if (!strcmp(what, "map")) { stats *s = stats_find(f.stream); if (s) map_units(f.u.map.json, f.u.map.len, s->unit_v); }
     else if (!strncmp(what, "reject", 6)) net.rejected++;
   }
 }
@@ -378,6 +572,7 @@ int main(int argc, char **argv) {
   struct sigaction sa;
   double start, next_tick, next_second, period;
   uint64_t w0 = 0, e0 = 0, f0 = 0;
+  int i;
   parse_args(argc, argv);
 
   memset(&cfg, 0, sizeof cfg); /* createReceiver's defaults in src/receiver.mjs, with this build's buffer sizes */
@@ -388,10 +583,18 @@ int main(int argc, char **argv) {
   tr_reset(&cfg);
 
   if (opt.log && !(i2c_log = fopen(opt.log, "a"))) { perror("vgrx: --i2c-log"); return 2; }
-  if (!opt.dry) {
+  if (!opt.dry && !ngp) {
     char dev[32];
     snprintf(dev, sizeof dev, "/dev/i2c-%d", opt.bus);
     if ((i2c_fd = open(dev, O_RDWR)) < 0) { fprintf(stderr, "vgrx: %s: %s (enable I2C, or add the user to the i2c group)\n", dev, strerror(errno)); return 2; }
+  }
+  for (i = 0; i < ngp && !opt.dry; i++) { /* one descriptor per bus, shared by the boards on it */
+    char dev[32];
+    int j;
+    for (j = 0; j < i && gp[j].bus != gp[i].bus; j++) {}
+    if (j < i) { gp[i].fd = gp[j].fd; continue; }
+    snprintf(dev, sizeof dev, "/dev/i2c-%d", gp[i].bus);
+    if ((gp[i].fd = open(dev, O_RDWR)) < 0) { fprintf(stderr, "vgrx: %s: %s (enable I2C, or add the user to the i2c group)\n", dev, strerror(errno)); return 2; }
   }
   if ((sock = socket(AF_INET, SOCK_DGRAM, 0)) < 0) { perror("vgrx: socket"); return 2; }
   memset(&a, 0, sizeof a);
@@ -402,9 +605,18 @@ int main(int argc, char **argv) {
   sa.sa_handler = on_signal;
   sigaction(SIGINT, &sa, NULL); sigaction(SIGTERM, &sa, NULL);
 
-  if (!opt.quiet)
+  if (!opt.quiet && !ngp)
     printf("vgrx: udp %s:%d, delay %g ms, %s, %d updates/s, mcp4728 %s bus %d addr 0x%02x, %d channels\n", opt.host, opt.port,
            opt.delay_ms, opt.interpolate ? "interpolate" : "hold", opt.rate, opt.dry ? "dry" : "on", opt.bus, opt.addr, opt.nch);
+  if (!opt.quiet && ngp) {
+    printf("vgrx: udp %s:%d, delay %g ms, %s, %d updates/s, gp8413 %s\n", opt.host, opt.port, opt.delay_ms,
+           opt.interpolate ? "interpolate" : "hold", opt.rate, opt.dry ? "dry" : "on");
+    for (i = 0; i < ngp; i++) {
+      printf("vgrx: gp8413 bus %d addr 0x%02x, 0 to %d V, VOUT0 from channel %d", gp[i].bus, gp[i].addr, gp[i].range, gp[i].ch[0]);
+      if (gp[i].nch > 1) printf(", VOUT1 from channel %d, %s", gp[i].ch[1], gp[i].each ? "one write a channel" : "one write a board");
+      putchar('\n');
+    }
+  }
   fflush(stdout);
   period = 1e6 / opt.rate;
   start = now_us(); next_tick = start + period; next_second = start + 1e6;
@@ -437,12 +649,17 @@ int main(int argc, char **argv) {
       reports();
       totals(&lost, &late, &ns);
       if (!opt.quiet) {
+        char cs[8 * GPS * 16 + 64];
+        size_t at = 0;
+        if (!ngp) snprintf(cs, sizeof cs, "%u %u %u %u", want[0], want[1], want[2], want[3]);
+        else for (i = 0, cs[0] = 0; i < ngp; i++)
+          at += (size_t)snprintf(cs + at, sizeof cs - at, gp[i].nch > 1 ? "%s%02x:%u,%u" : "%s%02x:%u", i ? " " : "", gp[i].addr, gp[i].want[0], gp[i].want[1]);
         printf("vgrx %.0f s: %u streams, %llu frames/s, lost %lld, late %llu, writes %llu/s, i2c errors %llu/s (%llu total%s%s), "
-               "rejected %llu, events %llu, codes %u %u %u %u\n",
+               "rejected %llu, events %llu, codes %s\n",
                (now - start) / 1e6, ns, (unsigned long long)(net.frames - f0), (long long)lost, (unsigned long long)late,
                (unsigned long long)(dac.writes - w0), (unsigned long long)(dac.errors - e0), (unsigned long long)dac.errors,
                dac.last_errno ? ", " : "", dac.last_errno ? strerror(dac.last_errno) : "", (unsigned long long)net.rejected,
-               (unsigned long long)dac.events, want[0], want[1], want[2], want[3]);
+               (unsigned long long)dac.events, cs);
         fflush(stdout);
       }
       w0 = dac.writes; e0 = dac.errors; f0 = net.frames;
@@ -457,14 +674,17 @@ int main(int argc, char **argv) {
     if (t) tr_probe(t->id, held);
     totals(&lost, &late, &ns);
     printf("vgrx done seconds=%.1f streams=%u frames=%llu rejected=%llu pings=%llu clocks=%llu lost=%lld late=%llu "
-           "writes=%llu i2cerr=%llu events=%llu ticks=%llu overruns=%llu held=%d\n",
+           "writes=%llu i2cerr=%llu events=%llu ticks=%llu overruns=%llu held=%d",
            (now_us() - start) / 1e6, ns, (unsigned long long)net.frames, (unsigned long long)net.rejected,
            (unsigned long long)net.pings, (unsigned long long)net.clocks, (long long)lost, (unsigned long long)late,
            (unsigned long long)dac.writes, (unsigned long long)dac.errors, (unsigned long long)dac.events,
            (unsigned long long)dac.ticks, (unsigned long long)dac.overruns, held[2]);
+    if (ngp) printf(" ranges=%llu", (unsigned long long)dac.ranges);
+    putchar('\n');
   }
   if (i2c_log) fclose(i2c_log);
   if (i2c_fd >= 0) close(i2c_fd);
+  for (i = 0; i < ngp; i++) { int j; for (j = 0; j < i && gp[j].fd != gp[i].fd; j++) {} if (j == i && gp[i].fd >= 0) close(gp[i].fd); }
   close(sock);
   return 0;
 }

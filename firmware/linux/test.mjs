@@ -5,10 +5,12 @@
 //     sine spanning the range, about one write per update while the ramp moves;
 //   known: a sender here holds four known values on four ranges; the last write must be multiWrite(dacCode(...));
 //   loss: send.mjs --loss 5 must show up as lost > 0, so the lost count can fail.
+//   gp known: three GP8413 boards hold six known values; every write must be the bytes DFRobot_GP8XXX would send.
+//   gp stream: send.mjs into two GP8413 boards: 0 lost, the range set once a board, codes moving, about one write per update.
 // Exits 1 on any failed check. Runs on Linux only (a container or the Pi), never on the managed Mac.
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,7 +105,77 @@ async function lossRun() {
   check(d.lost > 0, `loss: send --loss 5 shows as lost ${d.lost}`);
 }
 
-try { await streamRun(); await knownRun(); await lossRun(); }
+// GP8413 (DFRobot DFR1073). The bytes DFRobot_GP8XXX.cpp sends (github.com/DFRobot/DFRobot_GP8XXX at 0fcd909):
+// setDACOutRange writes register 0x01 with 0x11 (10 V) or 0x00 (5 V); setDACOutVoltage clamps to 0x7FFF, shifts the
+// 15 bit code left by one and sendData writes it low byte first at 0x02 (VOUT0), 0x04 (VOUT1), or 4 bytes at 0x02 (both).
+const gpLog = (log) => (existsSync(log) ? readFileSync(log, 'utf8') : '').trim().split('\n').filter(Boolean).map((l) => l.split(' ').slice(1).join(' '));
+const gpCode = (x, min, max) => { const t = (x - min) / (max - min); return t >= 1 ? 32767 : t > 0 ? Math.round(t * 32767) : 0; };
+
+async function gpKnownRun() {
+  port++;
+  const log = join(dir, 'gp-known.log');
+  // Unit V passes volts through: 0, 2.5, 5, 10 V on 0 to 10 V boards, 2.5 V on a 0 to 5 V board. Channel 5 is in mV
+  // with min -5 and max 5, so its range maps onto the board's full scale.
+  const chans = [0, 2.5, 5, 10].map((v, i) => ({ name: `v${i}`, unit: 'V', min: 0, max: 10 }));
+  chans.push({ name: 'v4', unit: 'V', min: 0, max: 10 }, { name: 'mv', unit: 'mV', min: -5, max: 5 });
+  const values = [0, 2.5, 5, 10, 2.5, 5];
+  const want = [ // written out by hand from the library code above, not computed by vgrx's formula
+    '@58 01 11', '@58 02 00 00 00 40',  // 0 V: code 0; 2.5 V: 8192, << 1 = 0x4000
+    '@59 01 11', '@59 02 00 80 fe ff',  // 5 V: 16384, << 1 = 0x8000; 10 V: 32767, << 1 = 0xfffe
+    '@5a 01 00', '@5a 02 00 80', '@5a 04 fe ff', // 0 to 5 V, write=each: 2.5 V is 16384; 5 of -5..5 is 32767
+  ];
+  check(gpCode(2.5, 0, 10) === 8192 && gpCode(5, 0, 10) === 16384 && gpCode(10, 0, 10) === 32767 && gpCode(2.5, 0, 5) === 16384,
+    'gp known: the expected codes are 0, 8192, 16384, 32767, and 16384 for 2.5 V on 0 to 5 V');
+  const map = samplesMap({ name: 'gp', rate: 1000, channels: chans });
+  const rx = vgrx(log, 3, ['--gp8413', 'addr=0x58', '--gp8413', 'addr=0x59', '--gp8413', 'addr=0x5a,range=5,channels=4-5,write=each']);
+  await pause(300);
+  const sock = dgram.createSocket('udp4'), send = (b) => sock.send(b, port, '127.0.0.1');
+  const b = sampleBatcher({ stream: 78, mapId: 1, map, k: 10, send });
+  send(encode({ type: MAP, stream: 78, seq: 0, clock: nowUs(), map: 1, json: map }));
+  const t0 = nowUs();
+  for (let i = 0; i < 1500; i++) {
+    while (nowUs() < t0 + i * 1000) await pause(1);
+    b.push(values, t0 + i * 1000);
+  }
+  b.flush();
+  sock.close();
+  const r = await rx, d = done(r.out), w = gpLog(log);
+  console.log(`gp known: ${r.out.trim()}`);
+  check(d.lost === 0 && d.late === 0, `gp known: lost ${d.lost}, late ${d.late}`);
+  check(JSON.stringify(w) === JSON.stringify(want), `gp known: writes ${w.join(' | ')}, want ${want.join(' | ')}`);
+  check(d.ranges === 3 && d.writes === 3, `gp known: ${d.ranges} range writes and ${d.writes} updates for three boards holding still`);
+}
+
+async function gpStreamRun() {
+  port++;
+  const log = join(dir, 'gp-stream.log');
+  const rx = vgrx(log, SECS + 2, ['--gp8413', 'bus=1,addr=0x58,range=10,channels=0-1', '--gp8413', 'addr=0x59']);
+  await pause(300);
+  const tx = await run(process.execPath, [join(REPO, 'tools/send.mjs'), '--to', `127.0.0.1:${port}`, '--seconds', String(SECS),
+    '--signals', 'ramp,sine,square,off', '--quiet', '--json']);
+  const r = await rx, d = done(r.out), sent = JSON.parse(tx.out.trim().split('\n').pop());
+  console.log(`gp stream: ${r.out.trim()}`);
+  check(r.code === 0 && d.frames > 0, `gp stream: vgrx ran and took ${d.frames} frames`);
+  check(d.lost === 0 && d.rejected === 0 && (d.late === 0 || (d.overruns > 0 && d.late <= sent.samples / 50)),
+    `gp stream: lost ${d.lost}, rejected ${d.rejected}, late ${d.late} with ${d.overruns} tick overruns`);
+  const w = gpLog(log).map((l) => l.split(' ')), at = (a) => w.filter((x) => x[0] === a);
+  const ranges = w.filter((x) => x[1] === '01'), data = w.filter((x) => x[1] === '02');
+  check(ranges.length === 2 && ranges.every((x) => x[2] === '11') && w.length === ranges.length + data.length && data.every((x) => x.length === 6),
+    `gp stream: ${ranges.length} range writes (0x11, 10 V), ${data.length} data writes, each 0x02 and four bytes`);
+  check(at('@58')[0]?.[1] === '01' && at('@59')[0]?.[1] === '01', 'gp stream: each board gets its range before its first code');
+  const code = (x, k) => (parseInt(x[3 + 2 * k], 16) << 8 | parseInt(x[2 + 2 * k], 16)) >> 1;
+  const a = data.filter((x) => x[0] === '@58'), b = data.filter((x) => x[0] === '@59');
+  // send.mjs's channels are unit V from 0 to 1, so on a 10 V board they span codes 0 to 3277 (1 V).
+  const ramp = a.map((x) => code(x, 0)), sine = a.map((x) => code(x, 1)), sq = new Set(b.map((x) => code(x, 0)));
+  check(a.length > SECS * 900, `gp stream: ${(a.length / SECS).toFixed(0)} writes a second to 0x58 while the ramp moves (cap 1000)`);
+  check(new Set(ramp).size > 500 && Math.max(...ramp) > 3200 && Math.max(...ramp) <= 3277 && Math.min(...sine) < 50 && Math.max(...sine) > 3200,
+    `gp stream: ramp ${new Set(ramp).size} distinct codes up to ${Math.max(...ramp)}, sine ${Math.min(...sine)} to ${Math.max(...sine)} (1 V is 3277)`);
+  check(sq.size === 2 && sq.has(0) && sq.has(3277) && b.every((x) => code(x, 1) === 0) && b.length < a.length / 10,
+    `gp stream: 0x59 square only ${[...sq].join(' and ')}, off always 0, ${b.length} writes (only on change)`);
+  check(d.writes === data.length, `gp stream: vgrx counted ${d.writes} updates, the log has ${data.length}`);
+}
+
+try { await streamRun(); await knownRun(); await lossRun(); await gpKnownRun(); await gpStreamRun(); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(failed ? `${failed} checks failed` : 'all checks passed');
 process.exit(failed ? 1 : 0);

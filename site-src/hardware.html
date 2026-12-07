@@ -7,6 +7,7 @@
 <thead><tr><th>path</th><th>link in</th><th>outputs</th><th>state</th></tr></thead>
 <tbody>
 <tr><td><a href="#pi">Raspberry Pi + MCP4728</a> (main)</td><td>network</td><td>4, 12 bit, 0 to 3.3 V</td><td>C receiver runs on a Pi 4, DAC not wired</td></tr>
+<tr><td><a href="#gp8413">Raspberry Pi + GP8413</a></td><td>network</td><td>2 a board, 15 bit, 0 to 10 V</td><td>two boards ordered, vgrx ready, not wired</td></tr>
 <tr><td><a href="#pico">Pico 2 W + MCP4728</a></td><td>USB cable</td><td>4, 12 bit, 0 to 3.3 V, and 4 gates</td><td>firmware measured over USB, DAC not wired</td></tr>
 <tr><td><a href="#ready">Pi + a ready-made interface</a></td><td>network</td><td>8, ±10 V</td><td>researched, not bought</td></tr>
 <tr><td><a href="#build">Pi + LTC2668 board</a></td><td>network</td><td>16, 16 bit, ±10 V</td><td>schematic drawn, not built</td></tr>
@@ -95,6 +96,38 @@
 <pre data-lang="sh"><code>cd firmware/linux &amp;&amp; make
 ./vgrx --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3</code></pre>
 <p><code>node tools/receive.mjs</code> takes the same <code>--mcp4728</code> options and runs too, at about a fifth of the rate.</p>
+
+<h3 id="gp8413">0 to 10 V: GP8413 boards (on order)</h3>
+<p>Two DFRobot GP8413 boards (DFR1073) were ordered on 2026-12-07 for Eurorack levels with no op-amp stage. The MCP4728 stays for bench tests. Nothing is wired yet, so no voltage has been measured.</p>
+<ul>
+<li>2 channels a board, VOUT0 and VOUT1.</li>
+<li>15 bit: 32,768 steps, about 0.3 mV each over 0 to 10 V.</li>
+<li>Range 0 to 5 V or 0 to 10 V, set by vgrx before its first write.</li>
+<li>Supply 3.3 to 5 V.</li>
+<li>Addresses 0x58 to 0x5F, set by DIP switches. Two boards give 4 channels.</li>
+</ul>
+<p>Wiring, written before the boards arrived:</p>
+<div class="table"><table>
+<thead><tr><th>Pi header pin</th><th>board pin</th></tr></thead>
+<tbody>
+<tr><td>1, 3V3</td><td>VCC (+)</td></tr>
+<tr><td>6, GND</td><td>GND (-)</td></tr>
+<tr><td>3, SDA (GPIO 2)</td><td>SDA (D)</td></tr>
+<tr><td>5, SCL (GPIO 3)</td><td>SCL (C)</td></tr>
+</tbody></table></div>
+<p>Each output goes to a 3.5 mm jack through a screw-terminal jack, so nothing is soldered:</p>
+<ul>
+<li>VOUT0 or VOUT1 to the tip</li>
+<li>the output GND to the sleeve</li>
+</ul>
+<p>Set the second board's address switch to 0x59. Both boards share the four wires. Check they answer with <code>i2cdetect -y 1</code> (<code>58</code> and <code>59</code> in the grid), then:</p>
+<pre data-lang="sh"><code>./vgrx --port 9100 --gp8413 addr=0x58,range=10,channels=0-1 --gp8413 addr=0x59,channels=2-3</code></pre>
+<p>A channel whose unit is V gets its volts as they are. Any other channel maps its min and max onto 0 to 10 V.</p>
+<p>Tested without a board on 2026-12-07:</p>
+<ul>
+<li>known values in a container: 0, 2.5, 5 and 10 V give the bytes DFRobot's library sends</li>
+<li>a Pi 4 with nothing at 0x58 and 0x59, fed from a Mac on the LAN: 0 lost, 0 late, every write refused, as expected</li>
+</ul>
 
 <h2 id="pico">Pico 2 W + MCP4728</h2>
 <p>A cable receiver with no network: a browser page sends frames over USB, and the Pico runs the C core itself.</p>

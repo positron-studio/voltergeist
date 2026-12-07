@@ -29,6 +29,14 @@ The owner cannot solder, the budget is tight, and changes to the vintage instrum
 **Or a minimal Eurorack (section 2b)**: about the same money (about 192 €), less certain as a first test. Buy the Pro-1
 first and a Eurorack case later as its home; the case is where the op-amp stage, an FH-2 and later voltergeist hardware go.
 
+## Ordered
+
+- **MCP4728** (Electrokit EKM016), ordered 2026-12-06: the bench board. 0 to 3.3 V, so it needs an op-amp stage for
+  Eurorack levels.
+- **Two DFRobot GP8413 boards** (DFR1073), ordered 2026-12-07 from a Polish shop, cable included: 0 to 10 V with no
+  op-amp stage, two channels each, so four with both. `vgrx --gp8413` drives them (tested without a board, see
+  `skills/voltergeist-develop/hardware.md`, "The GP8413 boards"). Wiring: `site-src/hardware.html`, "0 to 10 V".
+
 ## 1. The bench test
 
 ### What is on the desk

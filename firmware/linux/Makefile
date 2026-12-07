@@ -1,6 +1,6 @@
-# vgrx: the Linux receiver for an MCP4728 on /dev/i2c-N. make: the strict build. make asan: ASan and UBSan (not on a
-# Pi 4 kernel, whose 39 bit address space ASan cannot map: use make ubsan there). make sabotage: dac_code truncates,
-# which test.mjs must catch. make test: build, then node test.mjs (needs node; run in a container, never on the Mac).
+# vgrx: the Linux receiver for an MCP4728, or GP8413 boards, on /dev/i2c-N. make: the strict build. make asan: ASan and UBSan (not on a
+# Pi 4 kernel, whose 39 bit address space ASan cannot map: use make ubsan there). make sabotage: dac_code truncates; make sabotage-gp:
+# a GP8413 build with the code not shifted, and one with the two channels swapped. test.mjs must catch all three. make test: build, then node test.mjs (needs node; run in a container, never on the Mac).
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Wpedantic -Werror -O2
 SAN = -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g -O1
@@ -18,14 +18,21 @@ vgrx-ubsan: $(SRC)
 vgrx-sabotage: $(SRC)
 	$(CC) $(CFLAGS) -DVGRX_SABOTAGE_ROUND -o $@ vgrx.c
 
+vgrx-sabotage-shift: $(SRC)
+	$(CC) $(CFLAGS) -DVGRX_SABOTAGE_GP_SHIFT -o $@ vgrx.c
+
+vgrx-sabotage-swap: $(SRC)
+	$(CC) $(CFLAGS) -DVGRX_SABOTAGE_GP_SWAP -o $@ vgrx.c
+
 asan: vgrx-asan
 ubsan: vgrx-ubsan
 sabotage: vgrx-sabotage
+sabotage-gp: vgrx-sabotage-shift vgrx-sabotage-swap
 
 test: vgrx
 	node test.mjs ./vgrx
 
 clean:
-	rm -f vgrx vgrx-asan vgrx-ubsan vgrx-sabotage
+	rm -f vgrx vgrx-asan vgrx-ubsan vgrx-sabotage vgrx-sabotage-shift vgrx-sabotage-swap
 
-.PHONY: asan ubsan sabotage test clean
+.PHONY: asan ubsan sabotage sabotage-gp test clean

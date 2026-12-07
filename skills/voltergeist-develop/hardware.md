@@ -16,6 +16,7 @@ has been measured. Everything else on this page is a plan with its wiring writte
 | --- | --- | --- |
 | Pico 2 W cable receiver (`firmware/pico/`) | firmware flashed and run on a real Pico 2 W: 0 lost, 0 late over USB from a Pi 4 and from Chrome; I2C writes fail as expected with no board attached | `firmware/pico/README.md`, recipe `firmware/pico/recipe.md` |
 | `firmware/linux/vgrx` on a Pi 4 (the Pi path) | runs; 1,000 Multi-Writes a second at 2.9 % of one core, no chip attached | "The Pi receiver in C" below |
+| `firmware/linux/vgrx --gp8413` (two GP8413 boards, 0 to 10 V) | runs on a Pi 4 with no board attached; boards ordered 2026-12-07 | "The GP8413 boards" below |
 | `tools/receive.mjs --mcp4728` on a Pi 4 | runs; about 213 to 236 `i2ctransfer` writes a second with no chip attached | `notebook/measurements.md` |
 | VCV Rack module (software voltages) | tested on Linux | `plugins/vcv/README.md` |
 
@@ -104,6 +105,86 @@ The late samples came from the Mac and the network: `vgrx` counted 0 tick overru
 0 late. What is still untested: a real MCP4728 answering, and its voltages.
 
 The flags: `node tools/receive.mjs --help`, and `docs/cli.md`.
+
+## The GP8413 boards
+
+Two DFRobot GP8413 boards (DFR1073) ordered 2026-12-07, for 0 to 10 V with no op-amp stage. Not arrived, not wired, no
+voltage measured. The MCP4728 stays for bench tests.
+
+The chip (DFRobot wiki for DFR1073):
+
+- 2 channels, VOUT0 and VOUT1, 15 bit (0 to 32767).
+- Range 0 to 5 V or 0 to 10 V, set by a register.
+- Supply 3.3 to 5 V.
+- I2C address 0x58 to 0x5F from three DIP switches A2 A1 A0 (the table in the library's `GP8413outputData.ino`).
+- Board pins: `+`, `-`, `C` (SCL), `D` (SDA) on the I2C side. VOUT0, VOUT1, GND on the output side.
+
+### The register protocol, as read
+
+From `DFRobot/DFRobot_GP8XXX` at commit `0fcd909` (2025-09-17). The comment above `gp_code` in `vgrx.c` cites the
+same lines.
+
+| what | bytes after the address | source |
+| --- | --- | --- |
+| range 0 to 10 V | `01 11` | `.cpp:29` to `:30`, register `GP8XXX_CONFIG_CURRENT_REG >> 1` (`.h:61`) |
+| range 0 to 5 V | `01 00` | `.cpp:23` to `:26` |
+| VOUT0 | `02 lo hi` | `.cpp:66` to `:68` |
+| VOUT1 | `04 lo hi` | `.cpp:70`, register `0x02 << 1` |
+| both | `02 lo0 hi0 lo1 hi1` | `.cpp:72`, 4 bytes from 0x02 |
+
+- The code is clamped to 0x7FFF (`.cpp:39` to `:40`) and shifted left by one (`.cpp:45`). 15 bit is the GP8413
+  default (`.h:224`). Then it goes low byte first.
+- `writeRegister` (`.cpp:76` to `:90`) is one plain I2C write: address, register, data.
+- `store()` (`.cpp:92`) bit-bangs a sequence that saves the output in the chip. vgrx never sends it.
+- The library only ever sends the same code twice in the 4 byte form. Two different codes in it is INFERRED from the
+  layout. `write=each` sends the library's own two single channel writes instead, in case `pair` turns out wrong.
+
+### The flag
+
+`vgrx --gp8413 bus=1,addr=0x58,range=10,channels=0-1,write=pair,min=,max=,stream=`, once per board:
+
+- `addr` defaults to the previous board's plus one, starting at 0x58. Only 0x58 to 0x5F is accepted.
+- `channels` defaults to the next two source channels, so `--gp8413 addr=0x58 --gp8413 addr=0x59` gives 0-1 and 2-3.
+  One channel feeds VOUT0 only.
+- `range` is 10 (default) or 5. It is written before the board's first data write, and again after any failed write.
+- A channel whose map `unit` is `"V"` gets its volts as they are, clamped to the range. That is VoltergeistRX's rule
+  (`plugins/vcv/src/core/core.cpp`, `unitV`). vgrx reads the unit from the MAP JSON itself, since `vg_map_channel_t`
+  has no unit field.
+- Any other channel maps the map's min and max (or `min=` and `max=`) onto the full scale, rounded and clamped as
+  `dacCode`. A `min=` or `max=` overrides the unit too.
+- At most `--rate` updates a second. A board is written only when one of its codes changed.
+- `--mcp4728` with `--gp8413` is refused: one kind of DAC a run.
+- `--i2c-log` writes a GP8413 write as `<us> @58 02 00 40 ...`. MCP4728 lines are unchanged.
+- The `vgrx done` line gains `ranges=` (range writes that succeeded) when a GP8413 is configured.
+
+### Tests
+
+`test.mjs` adds two runs. RUN 2026-12-07 in `vgr-build`, plain and under ASan plus UBSan, and on the Pi plain and
+under UBSan:
+
+- gp known: three boards. 0, 2.5, 5 and 10 V (unit V) on two 0 to 10 V boards. On a 0 to 5 V board with
+  `write=each`, 2.5 V and an mV channel at its max. The log must be these bytes, written by hand from the library:
+  `@58 01 11`, `@58 02 00 00 00 40`, `@59 01 11`, `@59 02 00 80 fe ff`, `@5a 01 00`, `@5a 02 00 80`, `@5a 04 fe ff`.
+- gp stream: `send.mjs` into two boards for 8 s. 0 lost, one range write a board before its first code, about 980
+  writes a second to 0x58. The ramp and sine span 0 to 3277 (1 V: `send.mjs` channels are unit V from 0 to 1).
+  0x59's square is only 0 and 3277, its off channel always 0, written only on change.
+
+Sabotage (`make sabotage-gp`), both caught:
+
+- `vgrx-sabotage-shift` (code not shifted): `@58 02 00 00 00 20` against `00 40`, and the stream checks fail.
+- `vgrx-sabotage-swap` (VOUT0 and VOUT1 swapped): `@58 02 00 40 00 00`, and the stream checks fail.
+
+On the Pi 4 (2026-12-07), `send.mjs` from the M2 Mac for 10 s at 1 kHz into `--gp8413 addr=0x58 --gp8413 addr=0x59`,
+with nothing at either address (`i2cdetect -y 1` showed only the OLED at 0x3c):
+
+- 0 lost, 0 late, codes moving on 0x58.
+- Every write NACKed (`Input/output error`), 2,000 a second: with no board, each update retries the range write on
+  both boards.
+- No other address was written.
+
+Not tested: a board answering, the 0 to 10 V range taking effect, and `write=pair` with two different codes. Check
+those first with a meter when the boards arrive. Two boards at 1,000 updates a second come close to the bus time at
+100 kHz. The Pi here runs at 400 kHz.
 
 ## Research
 

@@ -71,7 +71,8 @@ sabotage build fails the known-values check):
 ```sh
 docker run --rm vg-e2e cat /usr/local/bin/node > /tmp/node && chmod +x /tmp/node
 docker run --rm -v "$PWD":/repo:ro -v /tmp/node:/nb/node:ro vgr-build sh -c 'cp -rp /repo /tmp/r; cd /tmp/r/firmware/linux \
-  && make && make asan CC=clang && make sabotage && /nb/node test.mjs ./vgrx && /nb/node test.mjs ./vgrx-asan; /nb/node test.mjs ./vgrx-sabotage'
+  && make && make asan CC=clang && make sabotage sabotage-gp && /nb/node test.mjs ./vgrx && /nb/node test.mjs ./vgrx-asan; \
+  for s in sabotage sabotage-shift sabotage-swap; do /nb/node test.mjs ./vgrx-$s; done'   # each sabotage must exit 1
 ```
 
 On the Pi: `make && make ubsan` (ASan cannot run there). Detail and the Pi numbers: `hardware.md` here.
