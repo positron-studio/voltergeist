@@ -1,6 +1,6 @@
 ---
 name: voltergeist-use
-description: 'Load before wiring a studio with voltergeist (laptop, Raspberry Pi, VCV Rack, a browser, a MIDI host such as Ableton Live): picking the tool or page for a job, running send, receive, measure, bridge or relay, choosing a relay room, reading the output lines, or debugging "nothing arrives".'
+description: 'Load before connecting gear with voltergeist (laptop, Raspberry Pi, VCV Rack, a browser, a MIDI host such as Ableton Live): picking the tool or page for a job, running send, receive, measure, bridge or relay, choosing a relay room, reading the output lines, or debugging "nothing arrives".'
 ---
 
 # Using voltergeist in a studio
