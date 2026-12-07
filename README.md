@@ -43,7 +43,7 @@ reports.
 | C header | 8,892 checks and 38 behavioural traces, in a container ([c/README.md](c/README.md)) |
 | VCV Rack plugin | tested on Linux; run in VCV Rack Free 2.6.6 on macOS (Apple silicon), 2026-12-07; not run on Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |
 | OSC out | run into liblo oscdump and headless Pure Data in a Linux container (`node test/e2e/osc.mjs`), and into Max 9.2.1 and TouchDesigner 2025.33500 on macOS, 2026-12-07 |
-| MIDI out | run into a virtual ALSA port on a Pi 4, read back with `aseqdump` (`node test/e2e/midi.mjs`, 2026-12-07); the ramp step back in 3 of 9 runs was the check misreading a wrap, now fixed. Run into Ableton Live 11 on a Mac over IAC (2026-12-07): every gate note played with `--midi-rate 100`; at the default 500 notes stuck in 5 of 6 runs. 14 bit CC into Live and hardware devices not run |
+| MIDI out | run into a virtual ALSA port on a Pi 4, read back with `aseqdump` (`node test/e2e/midi.mjs`, 2026-12-07); the ramp step back in 3 of 9 runs was the check misreading a wrap, now fixed. Run into Ableton Live 11 on a Mac over IAC (2026-12-07): every gate note played with `--midi-rate 100`; at the default 500 notes stuck in 5 of 6 runs. A Live knob mapped as Absolute (14-bit) read all 16,384 steps; plain Absolute gave 128. Hardware devices not run |
 | Pi receiver for the DAC | `firmware/linux/vgrx`, a C program: 1,000 Multi-Writes a second at 2.9 % of a Pi 4 core, no DAC wired ([hardware/README.md](hardware/README.md)) |
 | Pico firmware, DAC | experimental: 0 lost over USB, no DAC wired ([firmware/pico/README.md](firmware/pico/README.md), [hardware/README.md](hardware/README.md)) |
 | several receivers on one stream | not supported: one receiver per relay room |

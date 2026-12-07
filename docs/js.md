@@ -258,8 +258,9 @@ known stream, with no MIDI port and no Live.
 4. In Live: Settings, Link Tempo MIDI, turn **Remote** on for *IAC Driver (Bus 1)*. Map a knob with Cmd+M while
    **learn** is on for one channel on the receive page.
 
-Channel 1 goes out as 14 bit CC 1 and 33, channel 2 on CC 2 and 34, on MIDI channel 1. If the knob moves in coarse steps,
-set that row to *CC 7-bit*. MIDI needs a secure page (https or 127.0.0.1).
+Channel 1 goes out as 14 bit CC 1 and 33, channel 2 on CC 2 and 34, on MIDI channel 1. In Live's mapping list set the
+mode to *Absolute (14-bit)*: with `receive --midi-cmd` that mode was measured at 16,384 steps ([CLI](cli.md#receive)).
+If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs a secure page (https or 127.0.0.1).
 
 ## Exports
 

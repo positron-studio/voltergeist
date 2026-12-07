@@ -152,8 +152,20 @@ sound read through a Core Audio tap of Live with silence before as the control:
 - with the default 500 a second cap (about 350 pairs a second on each of 3 moving channels, 2,100 CC messages a second):
   16 in each time, but a note was left sounding in 5 of 6 runs, so a note off was lost between IAC and Live
 - with the track's monitoring off, 16 in and 0 played, so the sound check can fail
-- 14 bit CC into Live was not measured: a 14 bit mapping in the set needs Remote on for the IAC input in Live's
-  MIDI preferences, which was off
+- with the track's Pan mapped to CC 1 as well, 16 in, 16 played, 2 runs of 2, while the CC stream moved the knob
+
+14 bit CC into Live, the same day: Remote on for the IAC input, the track's Pan mapped to CC 1 on MIDI channel 1, read
+back over AbletonOSC:
+
+- mapping mode **Absolute (14-bit)** takes CC 1 and CC 33 as one value: 0, 1, 2, 3, 8191, 8192, 8193, 8194, 16382 and
+  16383 sent one at a time read back as exactly those values, so 16,384 steps over the whole range
+- a slow ramp (0 to 16,383 in 10 s) moves the knob from one end to the other, with 223 of 233 reads on the 14 bit grid
+  and 11 on the 7 bit one
+- mapped as plain Absolute, the same ramp moves in 7 bit steps (1/127 of the range), every read on the 7 bit grid
+- mapped to CC 20, which nothing sends, the knob does not move, so the check can fail
+- through `send` and `receive` (default map, `--midi-rate 100`) the knob follows the 1 Hz ramp in 14 bit values
+- in the set file (`.als`) the mode is `<ControllerMapMode Value="5" />`; plain Absolute is 0
+- AbletonOSC answers about 10 times a second, so the reads are 100 ms apart
 
 So into Live over IAC, keep `--midi-rate` at 100 or lower. macOS has no MIDI device file, so on a Mac use `--midi-cmd` with
 a program that writes to CoreMIDI, or the browser receive page with Web MIDI
