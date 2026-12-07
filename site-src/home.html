@@ -34,15 +34,15 @@
 
 <section id="integrations" aria-labelledby="integrations-h">
 <h2 id="integrations-h">Integrations</h2>
-<p>Ways in for building, testing and connecting what you already have, each with what is really there.</p>
+<p>Ways in from what you already use.</p>
 <div class="table"><table class="compare">
-<thead><tr><th>Integration</th><th>What exists</th><th>Limits</th></tr></thead>
+<thead><tr><th>Integration</th><th>What it does</th><th>Tested with</th></tr></thead>
 <tbody>
-<tr><td><a href="/vcv/">VCV</a></td><td>voltergeist RX and TX modules for VCV Rack 2.</td><td>Tested on Linux, and run in Rack on macOS (Apple silicon, 2026-12-07). Not yet run on Windows.</td></tr>
-<tr><td><a href="/cli/">CLI</a></td><td>Five tools: send, receive, measure, bridge and relay.</td><td>Run from a clone with Node 22 or newer.</td></tr>
-<tr><td><a href="/js/">JS</a></td><td>The library for Node 22 and the browser, no dependencies, and the browser Send and Receive pages.</td><td>No npm package: import it from a clone.</td></tr>
-<tr><td>MIDI</td><td>MIDI frames carry any MIDI message on the shared clock. Out: <code>receive --midi</code> sends each channel as a 14 bit CC pair, pitch bend or NRPN to a Linux MIDI device or any program; the browser Receive page sends CC or pitch bend to a Web MIDI port. In: the Send page takes a MIDI input.</td><td>Run into a virtual MIDI port on a Pi, and into Ableton Live on a Mac: every note played, and a knob mapped as Absolute (14-bit) reads all 16,384 steps. Not yet run into a hardware device.</td></tr>
-<tr><td>OSC</td><td><code>receive --osc</code> sends each channel as <code>/&lt;stream&gt;/&lt;channel&gt;</code>, at up to 200 Hz.</td><td>Out only, no OSC input. Run into Pure Data 0.53 and liblo oscdump on Linux, and into Max 9.2 and TouchDesigner 2025 on macOS (2026-12-07).</td></tr>
+<tr><td><a href="/vcv/">VCV</a></td><td>RX and TX modules for VCV Rack 2</td><td>Linux, macOS</td></tr>
+<tr><td><a href="/cli/">CLI</a></td><td>Send, receive, measure, bridge and relay from a terminal</td><td>Linux, macOS, Raspberry Pi</td></tr>
+<tr><td><a href="/js/">JS</a></td><td>The library for Node and the browser, and the Send and Receive pages</td><td>Node 22, Chrome</td></tr>
+<tr><td>MIDI</td><td>Each channel out as a 14 bit CC pair, notes from gates</td><td>Ableton Live, ALSA</td></tr>
+<tr><td>OSC</td><td>Each channel out as <code>/&lt;stream&gt;/&lt;channel&gt;</code></td><td>Max, TouchDesigner, Pure Data</td></tr>
 </tbody></table></div>
 </section>
 
