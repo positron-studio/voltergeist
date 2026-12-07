@@ -6,7 +6,8 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 export const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[`*_"'()[\],.:;!?/\\]/g, '')
   .trim().replace(/\s+/g, '-').replace(/[^a-z0-9À-ɏ-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'section';
 
-// opts.link(href) maps a link or image target to the site's path; opts.code(text) may return a href for an inline code span.
+// opts.link(href) maps a link or image target to the site's path; opts.code(text) may return a href for an inline code span;
+// opts.highlight(lang, text) returns a fenced block's HTML.
 export function inline(src, opts = {}) {
   const keep = [];
   const hold = (html) => `\u0000${keep.push(html) - 1}\u0000`;
@@ -40,7 +41,8 @@ function blocks(lines, opts, out) {
       const fence = m[2], body = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(fence); i++) body.push(lines[i].slice(Math.min(m[1].length, indentOf(lines[i]))));
       i++;
-      html.push(`<pre${m[3] ? ` data-lang="${esc(m[3])}"` : ''}><code>${esc(body.join('\n'))}</code></pre>`);
+      const code = body.join('\n');
+      html.push(`<pre${m[3] ? ` data-lang="${esc(m[3])}"` : ''}><code>${opts.highlight ? opts.highlight(m[3], code) : esc(code)}</code></pre>`);
       continue;
     }
     if ((m = /^(#{1,6}) +(.*?)#*\s*$/.exec(l))) {

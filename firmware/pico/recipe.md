@@ -5,7 +5,7 @@ clock and writes four channels to an MCP4728 DAC, with four gate outputs. No net
 
 **State:** the firmware runs on a real Pico 2 W. Measured 2026-12-06 from Chrome on the studio Mac: 887 frames,
 **0 lost, 0 late**, round trip **0.59 ms**. **No DAC has been wired yet**, so the Pico reports `i2c=error` and no voltage
-has been measured (`firmware/pico/README.md`).
+has been measured (`README.md`). Experimental: the website does not offer this.
 
 ## Prerequisites
 
@@ -15,12 +15,12 @@ has been measured (`firmware/pico/README.md`).
 
 ## Setup
 
-1. Download the firmware from https://voltergeist.positron.studio/pico/ (`voltergeist-rx.uf2`).
+1. Build the firmware (`README.md`, Build): it lands in `build/voltergeist-rx.uf2`.
 2. Hold BOOTSEL on the Pico and plug it in; a drive called `RP2350` appears. Copy the `.uf2` onto it. The Pico
    reboots and its LED blinks once a second.
-3. Wire the DAC if you have one: `hardware/README.md` has the table (3V3, GND, GP4 to SDA, GP5 to SCL).
-4. Open https://voltergeist.positron.studio/tools/serial in Chrome, press **Connect Pico** and pick
-   "voltergeist receiver".
+3. Wire the DAC if you have one: `../../hardware/README.md` has the table (3V3, GND, GP4 to SDA, GP5 to SCL).
+4. From the clone, `node web/serve.mjs`, open http://127.0.0.1:8091/web/serial.html in Chrome, press **Connect Pico**
+   and pick "voltergeist receiver".
 5. Leave Source on **test signal** and press **Start**.
 
 ## Expected result
@@ -44,4 +44,4 @@ DAC writes climbing (not yet seen on hardware).
 
 ## Source
 
-`firmware/pico/` (firmware, host test, build in a container), `web/serial.html`.
+This folder (firmware, host test, build in a container), `../../web/serial.html`.

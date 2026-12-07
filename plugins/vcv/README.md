@@ -2,7 +2,7 @@
 
 **Status:** both modules tested on Linux in containers and in VCV Rack Free 2.6.6 for Linux, headless (below). **Not
 yet run in Rack on macOS or Windows**: the mac and win builds are offered for download but have not been loaded in
-Rack. The recipe: `docs/examples/vcv.md`.
+Rack. Recipes, including a browser into RX and TX into a browser: [Start](../../docs/start.md#vcv-rack).
 
 Two VCV Rack 2 modules in one plugin, `voltergeist`:
 
@@ -59,15 +59,9 @@ last bit on the same PONGs). Only a PONG that answers one of its own last 16 pin
 
 ### Trying it
 
-- **Into an RX in the same Rack:** add both, leave TX at `127.0.0.1:9100`, patch an LFO into TX's CV 1. Within a second
-  TX shows `clk` and `lost 0  late 0`, RX's LINK and CLOCK go green and its CV 1 follows the LFO 40 ms later.
-- **Into a Raspberry Pi** (`docs/examples/pi.md`): on the Pi `node tools/receive.mjs --port 9100 --delay 40`; in TX's menu
-  set the destination to `<pi address>:9100`. The Pi prints each stream (named after TX's stream name) and TX shows the
-  Pi's REPORT. Add `--osc host:port` or `--mcp4728` on the Pi to go on to OSC or a DAC.
-- **Into the browser:** run `node tools/relay.mjs --room <name> --port 9100` beside Rack, leave TX at
-  `127.0.0.1:9100`, and open `web/receive.html` in the same room. The receive page's PONG and REPORT come back to TX
-  through the bridge. The other way, a browser into RX: `node tools/relay.mjs --room <name> --port 9200 --to
-  127.0.0.1:9100`.
+Into an RX in the same Rack: add both, leave TX at `127.0.0.1:9100`, patch an LFO into TX's CV 1. Within a second
+TX shows `clk` and `lost 0  late 0`, RX's LINK and CLOCK go green and its CV 1 follows the LFO 40 ms later. Into
+a browser, or a browser into RX, through a relay room: [Start](../../docs/start.md#vcv-rack).
 
 ## Install
 
@@ -87,7 +81,7 @@ they are removed or Rack quits ("voltergeist rx: ..." and "voltergeist tx: ...")
 The plugin RX replaces in our tests (trowaSoft cvOSCcv) crashed Rack under load and at patch load, from unlocked queue
 reads on the audio thread and a module list walked without its lock. Both modules follow the opposite rules:
 
-- One network thread per module owns the socket and encodes or decodes with the C99 core (`c/voltergeist.h`); it never
+- One network thread per module owns the socket and encodes or decodes with the C core (`c/voltergeist.h`); it never
   touches the module, the engine, expanders or ports.
 - RX: frames reach the audio thread through a fixed 512-slot lock-free single-producer single-consumer ring. TX: the
   audio thread pushes fixed-size sample and gate records into a 4096-slot ring of the same kind (one second at 4 kHz).

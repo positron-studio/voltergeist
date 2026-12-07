@@ -16,10 +16,17 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans); overflow-wrap: break-word; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
-code, pre, .num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+code, pre, .num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 code { font-size: 0.88em; overflow-wrap: anywhere; color: var(--fg); }
 pre { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
 pre code { font-size: inherit; overflow-wrap: normal; }
+/* Code colours, set at build time (build.mjs): comments and the $ prompt dim, strings and numbers muted. The accent is for links. */
+pre code { color: var(--fg2); }
+pre .c { color: var(--dim); }
+pre .p { color: var(--dim2); user-select: none; }
+pre .s { color: var(--ok); }
+pre .n { color: var(--warn); }
+pre .k { color: var(--fg); font-weight: 600; }
 img { max-width: 100%; height: auto; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0; }
 strong, b { color: var(--fg); font-weight: 600; }
@@ -108,10 +115,7 @@ td:last-child, th:last-child { padding-right: 0; }
 .pictures img { display: block; border: 1px solid var(--line); border-radius: var(--r); background: #fff; }
 .pictures figcaption { font-size: 12px; color: var(--dim); margin-top: 4px; }
 
-.cards { list-style: none; padding: 0; display: grid; gap: 8px; }
 .room { color: var(--fg); }
-.tool-list { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 6px; }
-.tool-list .tool { font-weight: 600; }
 
 /* Controls */
 button { font: 600 14px/1 var(--mono); padding: 10px 18px; border-radius: var(--r); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
@@ -120,7 +124,7 @@ select { font: 13px var(--mono); background: var(--card2); color: var(--fg); bor
 input[type="range"] { accent-color: var(--accent); width: 120px; margin: 0; }
 label { font: 12px/1.4 var(--mono); color: var(--fg2); }
 
-/* The live relay demo, on /tools/ */
+/* The live relay demo, on /start/ */
 .live { border: 1px solid var(--line2); border-radius: var(--r); padding: 16px; margin: 0 0 32px; background: var(--card); }
 .live h2 { margin: 0 0 6px; font-size: 18px; }
 .live p { font-size: 14px; max-width: var(--read); }
@@ -144,14 +148,8 @@ label { font: 12px/1.4 var(--mono); color: var(--fg2); }
 .home section { border-top: 1px solid var(--line); padding: 28px 0; }
 .home h2 { margin: 0 0 10px; }
 .home section > p { max-width: 820px; }
-.home .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; }
-.home .grid > * { min-width: 0; }
 .links { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 0; font: 14px/1.4 var(--mono); }
-.box { border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); padding: 16px; }
-.box b { display: block; margin: 0 0 6px; }
-.box p { font-size: 14px; }
 .note { font-size: 14px; color: var(--dim); }
-.status-line { font-size: 13px; color: var(--fg2); border-left: 2px solid var(--warn); padding-left: 10px; margin: 0 0 14px; }
 
 /* Diagrams take the palette through classes. */
 .diagram { width: 100%; height: auto; display: block; }
@@ -173,10 +171,6 @@ svg .wire.held { stroke: var(--warn); stroke-dasharray: 3 3; }
 svg .deadline { stroke: var(--warn); stroke-width: 2; }
 svg .lateness { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 2; }
 svg .legend { fill: var(--dim); font-size: 10px; }
-svg .node.hw { stroke-dasharray: 4 3; }
-svg .zone { fill: none; stroke: var(--line2); }
-svg .zone-label { fill: var(--dim); font-size: 10px; letter-spacing: 0.08em; }
-svg .warn { fill: var(--warn); font-size: 10px; }
 
 /* The timing model */
 .model { border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; background: var(--card); margin: 16px 0 14px; }
@@ -192,20 +186,13 @@ svg .warn { fill: var(--warn); font-size: 10px; }
 .model .result { font: 13px var(--mono); color: var(--ok); }
 .model .result.miss { color: var(--warn); }
 
-.path { margin: 16px 0 14px; max-width: 820px; }
-.path .scroll { overflow-x: auto; }
-.path svg { min-width: 520px; }
-.path figcaption { font-size: 13px; color: var(--dim); margin: 8px 0 0; }
 
 .compare { width: 100%; }
 .compare td:first-child, .compare th:first-child { padding-left: 10px; }
 .compare td:first-child { font-weight: 600; color: var(--fg); min-width: 120px; }
-.compare tr.us td { background: var(--card2); color: var(--fg); }
-.compare tr.us td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 
 @media (max-width: 720px) {
   .top, main, .foot { padding-left: 16px; padding-right: 16px; }
-  .home .grid { grid-template-columns: 1fr; gap: 20px; }
   .home h1 { margin-top: 28px; }
   .home .intro { font-size: 17px; }
   .model .bar { gap: 8px 16px; }
@@ -213,7 +200,5 @@ svg .warn { fill: var(--warn); font-size: 10px; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
-.path .path-v { display: none; max-width: 300px; margin: 0 auto; }
-@media (max-width: 640px) { .path .path-h { display: none; } .path .path-v { display: block; min-width: 0; } }
 h1, h2, h3, th, td, figcaption { text-wrap: balance; }
 p, li { text-wrap: pretty; }

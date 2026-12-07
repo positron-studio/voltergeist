@@ -20,102 +20,41 @@
 </div>
 </div>
 <p>The receiver schedules samples by their timestamps. A larger playback delay gives late packets more time to arrive. A sample whose packet misses its deadline is not played; the output holds the last value until the next sample that arrived in time, as the receiver does in its default hold mode.</p>
-<p class="note">The jitter pattern is fixed, so the same settings always draw the same picture. A real connection through a relay: <a href="/tools/#live">the live demo on the Tools page</a>.</p>
+<p class="note">The jitter pattern is fixed, so the same settings always draw the same picture. A real connection through a relay: <a href="/start/#live">the live demo on Start</a>.</p>
 <noscript><p class="note">With JavaScript off the picture shows the default settings, 100 ms jitter and 120 ms playback delay.</p></noscript>
 </section>
 <script type="module" src="/timing-model.mjs"></script>
 
-<section id="make" aria-labelledby="make-h">
-<h2 id="make-h">Control real hardware.</h2>
-<p>Generate CV in software. Send the values over a USB cable to a receiver running the C core, which hands them to a DAC that turns them into voltages for your equipment.</p>
-<figure class="path">
-<div class="scroll">
-<svg class="diagram path-h" viewBox="0 0 640 120" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
-<text class="zone-label" x="10" y="16">DIGITAL</text>
-<path class="zone" d="M10 24H446"/>
-<text class="zone-label" x="458" y="16">ANALOG</text>
-<path class="zone" d="M458 24H630"/>
-<path class="zone" d="M452 8V118" stroke-dasharray="3 3"/>
-<rect class="node" x="10" y="44" width="110" height="66" rx="4"/>
-<text x="65" y="72" text-anchor="middle">Software</text>
-<text class="muted" x="65" y="90" text-anchor="middle">browser, JS, C</text>
-<path class="wire" d="M120 77H196"/>
-<text class="muted" x="158" y="68" text-anchor="middle">USB serial</text>
-<rect class="node" x="196" y="44" width="124" height="66" rx="4"/>
-<text x="258" y="66" text-anchor="middle">Receiver</text>
-<text class="muted" x="258" y="83" text-anchor="middle">Pico 2 W</text>
-<text class="delay-label" x="258" y="99" text-anchor="middle">C core</text>
-<path class="wire" d="M320 77H384"/>
-<text class="muted" x="352" y="68" text-anchor="middle">I2C</text>
-<rect class="node hw" x="384" y="44" width="136" height="66" rx="4"/>
-<text x="452" y="66" text-anchor="middle">DAC</text>
-<text class="muted" x="452" y="83" text-anchor="middle">MCP4728, hardware</text>
-<text class="warn" x="452" y="99" text-anchor="middle">not wired yet</text>
-<path class="wire" d="M520 77H556"/>
-<rect class="node" x="556" y="44" width="74" height="66" rx="4"/>
-<text x="593" y="72" text-anchor="middle">CV out</text>
-<text class="muted" x="593" y="90" text-anchor="middle">0 to 3.3 V</text>
-</svg>
-<svg class="diagram path-v" viewBox="0 0 300 384" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
-<text class="zone-label" x="10" y="16">DIGITAL</text>
-<rect class="node" x="70" y="28" width="160" height="54" rx="4"/>
-<text x="150" y="52" text-anchor="middle">Software</text>
-<text class="muted" x="150" y="70" text-anchor="middle">browser, JS, C</text>
-<path class="wire" d="M150 82V122"/>
-<text class="muted" x="160" y="106">USB serial</text>
-<rect class="node" x="70" y="122" width="160" height="66" rx="4"/>
-<text x="150" y="144" text-anchor="middle">Receiver</text>
-<text class="muted" x="150" y="161" text-anchor="middle">Pico 2 W</text>
-<text class="delay-label" x="150" y="177" text-anchor="middle">C core</text>
-<path class="wire" d="M150 188V222"/>
-<text class="muted" x="160" y="209">I2C</text>
-<path class="zone" d="M10 255H290" stroke-dasharray="3 3"/>
-<rect class="node hw" x="70" y="222" width="160" height="66" rx="4"/>
-<text x="150" y="244" text-anchor="middle">DAC</text>
-<text class="muted" x="150" y="261" text-anchor="middle">MCP4728, hardware</text>
-<text class="warn" x="150" y="277" text-anchor="middle">not wired yet</text>
-<text class="zone-label" x="10" y="305">ANALOG</text>
-<path class="wire" d="M150 288V320"/>
-<rect class="node" x="70" y="320" width="160" height="54" rx="4"/>
-<text x="150" y="344" text-anchor="middle">CV out</text>
-<text class="muted" x="150" y="362" text-anchor="middle">0 to 3.3 V</text>
-</svg>
-</div>
-</figure>
-<div class="links"><a href="/pico/">Pico firmware</a><a href="/hardware/">Hardware</a></div>
-</section>
-
 <section id="core" aria-labelledby="core-h">
 <h2 id="core-h">Portable C core.</h2>
-<p>Embed the protocol in firmware or native applications with the portable C implementation. JavaScript provides a companion implementation for browsers and development tools. Both speak the same wire format.</p>
-<div class="links"><a href="/start/">Quickstart</a><a href="/c/">C implementation</a><a href="/spec/">Wire format</a></div>
+<p>Embed the protocol in firmware or native applications with the portable C implementation. JavaScript provides a companion implementation for browsers and development tools. Both pass the same golden vectors.</p>
+<div class="links"><a href="/c/">C</a><a href="/js/">JS</a><a href="/protocol/">Protocol</a></div>
 </section>
 
 <section id="why" aria-labelledby="why-h">
 <h2 id="why-h">Why a new protocol?</h2>
 <p>Imagine sending a 1 kHz modulation stream to a remote DAC. You need to describe not only the voltage values, but also their spacing in time, channel identity and what the receiver should do when data arrives late. Many standards can carry control signals, and each is the right choice for some jobs.</p>
 <div class="table"><table class="compare">
-<thead><tr><th>Protocol</th><th>When it is sufficient</th><th>Why voltergeist may be useful</th></tr></thead>
+<thead><tr><th>Protocol</th><th>Main features</th><th>Issues with CV</th></tr></thead>
 <tbody>
-<tr><td>MIDI 1.0</td><td>Notes, controllers and clock between instruments, understood almost everywhere.</td><td>Sampled multichannel streams with timestamps and a defined playback at the receiver.</td></tr>
-<tr><td>MIDI 2.0</td><td>Notes and controllers at 32-bit resolution, with jitter-reduction timestamps.</td><td>A convention for regular sample streams and what a receiver plays when data is late.</td></tr>
-<tr><td>OSC</td><td>Addressed control messages between creative software, including timed bundles.</td><td>Agreed sample batching, sequence numbers and receiver behavior, the same in every implementation.</td></tr>
-<tr><td>RTP</td><td>Timestamped media streams on IP networks, with an established ecosystem. A credible alternative.</td><td>A CV payload with receiver rules, and links that are not IP, such as USB serial to a microcontroller.</td></tr>
-<tr><td>RTCP</td><td>Reception reports and clock mapping alongside an RTP stream.</td><td>Clock sync and reception reports in the same protocol as the values, on any link.</td></tr>
-<tr><td>USB Audio</td><td>Direct multichannel CV from one computer through a DC-coupled audio interface.</td><td>Small custom receivers, timed gate and note events, and links other than one USB cable.</td></tr>
-<tr><td>Network audio</td><td>Continuous signals between machines with established clocking.</td><td>Potentially a smaller, control-specific implementation that fits a microcontroller.</td></tr>
-<tr><td>DMX512</td><td>Lighting control: channel values repeated as state on one cable.</td><td>The higher sample rates and sample-level playback timing that CV modulation needs.</td></tr>
+<tr><td>MIDI 1.0</td><td>Notes, controllers and clock between instruments, understood almost everywhere.</td><td>7 bit controllers (14 bit only as CC pairs), and no timestamps: a value plays when it arrives.</td></tr>
+<tr><td>MIDI 2.0</td><td>Notes and controllers at 32-bit resolution, with jitter-reduction timestamps.</td><td>Values are events, not a sampled stream: no sample rate, and no rule for what plays when data is late.</td></tr>
+<tr><td>OSC</td><td>Addressed messages between creative software, with timed bundles and any number type.</td><td>No agreed batching, numbering or playout: each pair of programs settles timing and loss its own way.</td></tr>
+<tr><td>RTP</td><td>Timestamped media streams on IP networks, with an established ecosystem. A credible alternative.</td><td>No CV payload or receiver rules defined, and it needs IP: not a USB serial link to a microcontroller.</td></tr>
+<tr><td>RTCP</td><td>Reception reports and clock mapping alongside an RTP stream.</td><td>Comes only with RTP, as a separate stream beside the values.</td></tr>
+<tr><td>USB Audio</td><td>Many channels at audio rates from one computer, sample-accurate.</td><td>Needs a DC-coupled interface for CV, and reaches only as far as one USB cable.</td></tr>
+<tr><td>Network audio</td><td>Continuous signals between machines with established clocking.</td><td>Built for audio rates and channel counts: heavy for a microcontroller, and no gates or notes as events.</td></tr>
+<tr><td>DMX512</td><td>Lighting control: channel values repeated as state on one cable.</td><td>8 bit values, about 44 updates a second for a full universe, and no sample timing.</td></tr>
 <tr><td>Art-Net</td><td>DMX512 universes over IP for lighting.</td><td>As DMX512.</td></tr>
 <tr><td>sACN</td><td>DMX512 universes over IP, with priorities and multicast.</td><td>As DMX512.</td></tr>
-<tr><td>Ableton Link</td><td>Shared tempo and phase between music applications on a network.</td><td>Arbitrary sampled signals, not only musical synchronization.</td></tr>
-<tr class="us"><td>Voltergeist</td><td>Timestamped CV sample batches and events over USB, serial or a network, with a portable C core.</td><td>Still needs a receiver with a DAC and a calibrated analog stage. None is wired yet.</td></tr>
+<tr><td>Ableton Link</td><td>Shared tempo and phase between music applications on a network.</td><td>Tempo and phase only: no channel values.</td></tr>
 </tbody></table></div>
-<p>If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need voltergeist. Use MIDI and OSC where they already work; a MIDI bridge and OSC output exist, not yet tested in a DAW or in Max. MIDI can also travel inside voltergeist: MIDI frames carry the messages timestamped on the same clock as the CV, so notes and modulation stay aligned at the receiver. RTP is a close architectural relative; voltergeist uses its own framing to support small embedded endpoints and non-IP links as well. More in <a href="/why/">Why</a>.</p>
+<p>If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need voltergeist. MIDI can also travel inside voltergeist: MIDI frames carry the messages on the same clock as the CV, so notes and modulation stay aligned at the receiver. RTP is a close relative; voltergeist uses its own framing so that small embedded receivers and links that are not IP work too. A hardware receiver with a DAC is not built yet. More in <a href="/why/">Why</a>.</p>
 </section>
 
 <section id="tools" aria-labelledby="tools-h">
 <h2 id="tools-h">Tools for development and testing.</h2>
 <p>Generate, inspect and route signals without physical hardware. Use MIDI bridges and VCV Rack to integrate existing musical workflows. The VCV Rack plugin has a receiver and a sender module, tested on Linux only. The MIDI bridge is not yet tested in a DAW.</p>
-<div class="links"><a href="/tools/">Browser tools</a><a href="/vcv/">VCV Rack</a><a href="/start/">CLI and quickstart</a><a href="/examples/">Examples</a></div>
+<div class="links"><a href="/start/">Start</a><a href="/cli/">CLI</a><a href="/vcv/">VCV Rack</a></div>
 </section>
 </div>

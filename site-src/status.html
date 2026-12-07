@@ -1,36 +1,20 @@
 <article class="doc">
 <h1>Status</h1>
-<p class="lede-small">Draft v1, MIT licensed, a research project rather than a product. What exists, what backs it, and how to get it.</p>
-
-<h2 id="status">Status and limitations</h2>
+<p class="lede-small">Draft v1, MIT licensed, a research project rather than a product.</p>
 <div class="table"><table class="status">
 <thead><tr><th>part</th><th>state</th><th>evidence</th></tr></thead>
 <tbody>
-<tr><td>wire format</td><td>draft v1, may change</td><td><a href="/spec/">spec</a>, <a href="/vectors/">golden vectors</a></td></tr>
-<tr><td>JS library and tools</td><td>implemented, tested</td><td>296 tests in <code>npm test</code>, all passing on 2026-12-06 (<a href="/develop/#tests">Develop</a>)</td></tr>
-<tr><td>browser pages via the relay</td><td>implemented, tested</td><td>52 checks in headless Chrome, real relay traffic (<a href="/examples/relay/">recipe</a>)</td></tr>
+<tr><td>protocol</td><td>draft v1, may change</td><td><a href="/protocol/">protocol</a>, <a href="/vectors/">golden vectors</a></td></tr>
+<tr><td>JS library and tools</td><td>implemented, tested</td><td>296 tests in <code>npm test</code>, all passing on 2026-12-06 (<a href="/js/#tests">JS</a>)</td></tr>
+<tr><td>browser pages via the relay</td><td>implemented, tested</td><td>52 checks in headless Chrome, real relay traffic (<a href="/start/#browser-to-browser">recipe</a>)</td></tr>
 <tr><td>C header</td><td>implemented, tested</td><td>8,892 checks in a container (<a href="/c/">C</a>)</td></tr>
-<tr><td>VCV Rack module</td><td>tested on Linux</td><td>unit, stress and headless Rack runs; not run on macOS or Windows (<a href="/vcv/">VCV</a>)</td></tr>
-<tr><td>Pico 2 W firmware</td><td>runs on a real Pico</td><td>0 lost over USB; no DAC wired, no voltage measured (<a href="/pico/">Pico</a>)</td></tr>
-<tr><td>DAC outputs (MCP4728)</td><td>code tested, never wired</td><td><a href="/hardware/">Hardware</a></td></tr>
-<tr><td>other hardware designs</td><td>research, not built</td><td><a href="/hardware/">Hardware</a></td></tr>
+<tr><td>VCV Rack modules</td><td>tested on Linux</td><td>unit, stress and headless Rack runs; not run on macOS or Windows (<a href="/vcv/">VCV</a>)</td></tr>
+<tr><td>hardware receiver with a DAC</td><td>not built</td><td>DAC code unit tested, never wired; no voltage measured</td></tr>
 <tr><td>OSC and MIDI out</td><td>implemented, unit tested</td><td>no run into a host or a device recorded</td></tr>
 <tr><td>several receivers on one stream</td><td>not supported</td><td>one receiver per room</td></tr>
 <tr><td>authentication, encryption</td><td>none</td><td>use a trusted network, or a room nobody else knows</td></tr>
-<tr><td>npm package, releases</td><td>none</td><td>clone the repository</td></tr>
-</tbody></table></div>
-
-<h2 id="use">Install and integrate</h2>
-<div class="table"><table>
-<thead><tr><th>to</th><th>use</th><th>get it</th></tr></thead>
-<tbody>
-<tr><td>Send and receive from a terminal</td><td>Node 22, <code>tools/send.mjs</code>, <code>tools/receive.mjs</code></td><td>clone the repository: <a href="/start/">Quickstart</a></td></tr>
-<tr><td>Write your own sender or receiver in JavaScript</td><td><code>src/index.mjs</code>, Node and browser, no dependencies</td><td>clone; no npm package yet: <a href="/develop/">Develop</a></td></tr>
-<tr><td>Embed it in a plugin or a microcontroller</td><td>one C header, no allocation</td><td><a href="/c/">C</a>, {{header}}</td></tr>
-<tr><td>Drive a Pico 2 W over USB</td><td>firmware and a browser page</td><td><a href="/pico/">Pico</a>, {{uf2}}</td></tr>
-<tr><td>Receive in VCV Rack</td><td>a Rack 2 module</td><td><a href="/vcv/">VCV</a>{{vcv}}</td></tr>
-<tr><td>Implement it yourself</td><td>the wire format and golden frames</td><td><a href="/spec/">Spec</a>, <a href="/vectors/">Vectors</a></td></tr>
+<tr><td>npm package, releases</td><td>none published</td><td>clone the repository</td></tr>
 </tbody></table></div>
 <p>Measurements with their dates and machines, studio notes and hardware research are in the
-<a href="/notebook/">engineering notebook</a>. Why a new format and not RTP, OSC or MIDI: <a href="/why/">Why</a>.</p>
+<a href="/notebook/">engineering notebook</a>.</p>
 </article>

@@ -21,27 +21,25 @@ mkdirSync(OUT, { recursive: true });
 
 const GITHUB = 'https://github.com/positron-studio/voltergeist';
 
-// The header: four sections and GitHub. Every page belongs to one section, which the header marks as current.
+// The header: five sections and GitHub. Every page belongs to one section, which the header marks as current.
 const SECTIONS = [
-  { id: 'tools', nav: 'Tools', href: '/tools/' },
-  { id: 'examples', nav: 'Examples', href: '/examples/' },
-  { id: 'develop', nav: 'Develop', href: '/develop/' },
+  { id: 'start', nav: 'Start', href: '/start/' },
+  { id: 'cli', nav: 'CLI', href: '/cli/' },
+  { id: 'js', nav: 'JS', href: '/js/' },
+  { id: 'c', nav: 'C', href: '/c/' },
   { id: 'protocol', nav: 'Protocol', href: '/protocol/' },
 ];
 
-// The pages made from Markdown. A page whose file is missing is left out. Every route that ever existed keeps answering.
+// The pages made from Markdown. A page whose file is missing is left out. The Pico firmware, the hardware notes and
+// the WebAssembly build stay in the repository and are not rendered: they are experimental.
 const mdIn = (dir) => (has(dir) ? readdirSync(join(ROOT, dir)).filter((n) => n.endsWith('.md') && n !== 'README.md').sort() : []);
 const DOCS = [
-  { src: 'README.md', path: 'start', section: 'develop', title: 'Start' },
-  { src: 'docs/develop.md', path: 'develop', section: 'develop' },
-  { src: 'c/README.md', path: 'c', section: 'develop' },
-  { src: 'docs/examples.md', path: 'examples', section: 'examples' },
-  ...mdIn('docs/examples').map((n) => ({ src: `docs/examples/${n}`, path: `examples/${n.slice(0, -3)}`, section: 'examples' })),
-  { src: 'hardware/README.md', path: 'hardware', section: 'examples' },
-  { src: 'firmware/pico/README.md', path: 'pico', section: 'examples' },
-  { src: 'plugins/vcv/README.md', path: 'vcv', section: 'examples' },
-  { src: 'web/README.md', path: 'tools', section: 'tools' },
-  { src: 'SPEC.md', path: 'spec', section: 'protocol' },
+  { src: 'docs/start.md', path: 'start', section: 'start' },
+  { src: 'docs/cli.md', path: 'cli', section: 'cli' },
+  { src: 'docs/js.md', path: 'js', section: 'js' },
+  { src: 'c/README.md', path: 'c', section: 'c' },
+  { src: 'plugins/vcv/README.md', path: 'vcv', section: 'start' },
+  { src: 'SPEC.md', path: 'protocol', section: 'protocol', title: 'Protocol' },
   { src: 'WHY.md', path: 'why', section: 'protocol' },
   { src: 'notebook/README.md', path: 'notebook', section: 'notebook' },
   ...mdIn('notebook').map((n) => ({ src: `notebook/${n}`, path: `notebook/${n.slice(0, -3)}`, section: 'notebook' })),
@@ -52,7 +50,6 @@ const DOCS = [
 const vcvPlugins = has('plugins/vcv/README.md') && has('plugins/vcv/dist') ? readdirSync(join(ROOT, 'plugins/vcv/dist')).filter((n) => n.endsWith('.vcvplugin')) : [];
 const DOWNLOADS = [
   { from: 'c/voltergeist.h', to: 'c/voltergeist.h', page: 'c', what: 'the C core, one header' },
-  { from: 'firmware/pico/build/voltergeist-rx.uf2', to: 'pico/voltergeist-rx.uf2', page: 'pico', what: 'the firmware for a Pico 2 W, to copy onto its RP2350 drive' },
   ...vcvPlugins.map((n) => ({ from: `plugins/vcv/dist/${n}`, to: `vcv/${n}`, page: 'vcv', what: 'the VCV Rack plugin' })),
   ...readdirSync(join(ROOT, 'vectors')).filter((n) => n.endsWith('.json')).sort().map((n) => ({ from: `vectors/${n}`, to: `vectors/${n}`, page: 'vectors', what: '' })),
 ].filter((d) => has(d.from));
@@ -62,14 +59,16 @@ const PICTURES = [...['plugins/vcv/panel.png', 'plugins/vcv/panel-tx.png'].filte
 // Build outputs and local caches: never linked to GitHub, where they do not exist.
 const IGNORED = ['site/', 'firmware/pico/build', 'firmware/.cache', 'plugins/vcv/dist', 'plugins/vcv/build', 'node_modules', '.wrangler'];
 
-// Repository path to site path, for links in the Markdown and for inline code that names a file.
-const TOOLS = ['serial', 'send', 'receive'];
+// The browser pages the site serves, at /send and /receive. web/serial.html (the Pico cable) stays in the repository.
+const PAGES = ['send', 'receive'];
+// Repository path to site path, for links in the Markdown and for inline code that names a file. Files that left
+// docs/ in the 2026-12-07 restructure still map to their new home, for the notebook's links.
 const SITE = new Map([
   ...DOCS.map((d) => [d.src, `/${d.path}/`]),
-  ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k && k !== 'web/'),
-  ['docs/examples/', '/examples/'], ['docs/', '/develop/'],
-  ...TOOLS.map((t) => [`web/${t}.html`, `/tools/${t}`]),
-  ['web/', '/tools/'], ['vectors/', '/vectors/'], ['LICENSE', '/licence.txt'],
+  ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k),
+  ['docs/examples.md', '/start/'], ['docs/develop.md', '/cli/'],
+  ...PAGES.map((t) => [`web/${t}.html`, `/${t}`]),
+  ['vectors/', '/vectors/'], ['LICENSE', '/licence.txt'],
   ...DOWNLOADS.map((d) => [d.from, `/${d.to}`]),
   ...PICTURES.map((p) => [p, `/${p}`]),
 ]);
@@ -91,8 +90,35 @@ const resolver = (src) => {
       return hit ? hit + (hash ? `#${hash}` : '') : u;
     },
     code: (c) => (/^[\w./-]+$/.test(c) && c.includes('.') || c.endsWith('/') ? look(c) : null),
+    highlight,
   };
 };
+
+// Syntax colours for fenced js, c and sh blocks, at build time: comments, strings, numbers, keywords, and in sh the
+// $ prompt. One regular expression per language; whatever it does not match is plain text.
+const KW = {
+  js: 'const|let|var|function|return|if|else|for|of|in|while|import|from|export|new|await|async|true|false|null|undefined|typeof|break|continue|throw|try|catch',
+  c: 'int|unsigned|char|float|double|void|const|static|struct|return|if|else|for|while|break|continue|sizeof|size_t|uint8_t|uint16_t|uint32_t|int32_t|NULL',
+};
+const LEX = {
+  js: new RegExp(String.raw`(\/\/[^\n]*|\/\*[^]*?\*\/)|('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\x60(?:\\.|[^\x60\\])*\x60)|\b(0x[\da-f]+|\d[\d_]*(?:\.\d+)?(?:e[+-]?\d+)?)\b|\b(${KW.js})\b`, 'gi'),
+  c: new RegExp(String.raw`(\/\/[^\n]*|\/\*[^]*?\*\/|^\s*#[^\n]*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\b(0x[\da-f]+|\d+(?:\.\d+)?f?)\b|\b(${KW.c})\b`, 'gim'),
+  sh: /((?:^|(?<=\s))#[^\n]*)|('[^'\n]*'|"(?:\\.|[^"\\\n])*")|(^\$ )/gm,
+};
+LEX.mjs = LEX.js;
+function highlight(lang, code) {
+  const re = LEX[lang];
+  if (!re) return esc(code);
+  const cls = lang === 'sh' ? ['c', 's', 'p'] : ['c', 's', 'n', 'k'];
+  let out = '', at = 0;
+  for (const m of code.matchAll(re)) {
+    const k = m.slice(1).findIndex((g) => g !== undefined);
+    if (k < 0 || !m[0]) continue;
+    out += esc(code.slice(at, m.index)) + `<span class="${cls[k]}">${esc(m[0])}</span>`;
+    at = m.index + m[0].length;
+  }
+  return out + esc(code.slice(at));
+}
 
 // One template for every page.
 const template = readFileSync(join(SRC, 'template.html'), 'utf8');
@@ -134,59 +160,55 @@ const withToc = (article, contents) => (contents
   : article);
 
 const DESCRIPTIONS = {
-  start: 'Run a voltergeist sender and receiver in two terminals, and what is tested.',
-  develop: 'The voltergeist JavaScript library, the command line tools and their flags, and the tests.',
-  examples: 'Recipes for voltergeist that have been run, and what each one has not been tested on.',
-  'examples/relay': 'A test signal from one browser to another through positron\'s relay.',
-  'examples/pi': 'A laptop sending 8 channels at 1 kHz to a Raspberry Pi over UDP.',
-  'examples/pico': 'Chrome driving a Pico 2 W over a USB cable.',
-  'examples/vcv': 'A voltergeist stream as CV and gates in VCV Rack.',
-  'examples/vcv-browser': 'VCV Rack and a browser page through a relay room, both ways, with tools/relay.mjs.',
-  'examples/live': 'A voltergeist stream as 14 bit MIDI into Ableton Live through Web MIDI. Not yet tested in Live.',
-  spec: 'The voltergeist wire format, draft v1.',
+  start: 'Try voltergeist in the browser, then recipes for a browser, VCV Rack, a Raspberry Pi and Ableton Live.',
+  cli: 'The voltergeist command line tools: send, receive, measure, bridge and relay, with their help and real output.',
+  js: 'The voltergeist JavaScript library by task, with examples that were run and what they print.',
+  protocol: 'The voltergeist protocol, draft v1: frames, maps, clocks and playout.',
   why: 'Why voltergeist and not RTP, OSC or MIDI, in one table.',
-  hardware: 'What turns voltergeist samples into voltages, and what has been built.',
-  pico: 'The Pico 2 W cable receiver firmware: build, tests, flashing and wiring.',
-  vcv: 'The voltergeist module for VCV Rack.',
-  c: 'The voltergeist wire format in one C header.',
-  tools: 'Browser pages that send, receive and drive a Pico, with nothing to install.',
+  vcv: 'The voltergeist modules for VCV Rack.',
+  c: 'The voltergeist protocol in one C header.',
   notebook: 'Measurements, studio notes and hardware research behind voltergeist.',
 };
 
-// The tools index: three links that share one random relay room, made in the page so each visitor gets their own.
-const toolsIntro = `<section class="tools-links" aria-labelledby="open-h"><h2 id="open-h">Open the pages</h2>
-<p>Networked, not simulated: Send and Receive below join positron's relay <code>wss://ws.positron.studio</code> in the room
-<code class="room" id="room">vg-...</code>, picked at random for you. Open Receive on one device and Send on another (copy the
-address: the room is in it), or both in two windows.</p><ul class="tool-list">
-<li><a class="tool" data-tool="send" href="/tools/send">Send</a> <span class="mute">a test signal or a MIDI input</span></li>
-<li><a class="tool" data-tool="receive" href="/tools/receive">Receive</a> <span class="mute">see it play out, and send it to a MIDI output</span></li>
-<li><a class="tool" data-tool="serial" href="/tools/serial">Pico cable</a> <span class="mute">to a Pico 2 W on USB; Chrome or Edge on a desktop</span></li>
-</ul>
+// /start/: the live relay demo on top, then the recipes. Every link to /send or /receive on the page gets one random
+// relay room, made in the page so each visitor gets their own.
+const startIntro = `${readFileSync(join(SRC, 'live.html'), 'utf8')}
+<p class="note">The Send and Receive links on this page share the relay room <code class="room" id="room">vg-...</code>,
+picked at random for you. Copy a page's address to another device: the room is in it.</p>
 <script type="module">
 const room = 'vg-' + Math.random().toString(36).slice(2, 8);
 document.getElementById('room').textContent = room;
-for (const a of document.querySelectorAll('a.tool')) {
-  const q = new URLSearchParams({ relay: 'wss://ws.positron.studio', room });
-  if (a.dataset.tool !== 'serial') a.href = '/tools/' + a.dataset.tool + '?' + q;
+for (const a of document.querySelectorAll('a[href="/send"], a[href="/receive"]')) {
+  a.href = a.getAttribute('href') + '?' + new URLSearchParams({ relay: 'wss://ws.positron.studio', room });
 }
-</script></section>
-${readFileSync(join(SRC, 'live.html'), 'utf8')}`;
+</script>`;
+// /protocol/: a short orientation above SPEC.md.
+const protocolIntro = readFileSync(join(SRC, 'protocol.html'), 'utf8');
+
+// c/README.md's WebAssembly section stays in the repository; the site says it in one line (the browser build is experimental).
+const WASM_LINE = '## WebAssembly\n\nThe same C is also built and tested as WebAssembly, a third check on a 32 bit target with no libc.\n\n';
+const sourceOf = (d) => {
+  const text = read(d.src);
+  if (d.path === 'c') return text.replace(/^## WebAssembly\n[^]*?(?=^## )/m, WASM_LINE);
+  return text;
+};
 
 for (const d of DOCS) {
   const r = resolver(d.src);
-  const md = markdown(read(d.src), r);
+  const md = markdown(sourceOf(d), r);
   let extra = '';
   if (d.path === 'notebook/hardware-research') {
     extra = `<h2 id="pictures">Pictures</h2><div class="pictures">${PICTURES.filter((p) => p.startsWith("hardware/")).map((p) => `<figure><a href="/${p}"><img src="/${p}" alt="${esc(p.split('/').pop())}" loading="lazy"></a><figcaption><code>${esc(p)}</code></figcaption></figure>`).join('')}</div>`;
     md.headings.push({ level: 2, id: 'pictures', html: 'Pictures' });
   }
   const title = d.title ?? md.title.replace(/<[^>]+>/g, '');
+  const intro = d.path === 'start' ? startIntro : d.path === 'protocol' ? protocolIntro : '';
   const article = `<article class="doc"><h1>${d.title ? esc(d.title) : md.title}</h1>
-${d.section === 'notebook' && d.path !== 'notebook' ? '<p class="crumb"><a href="/notebook/">Engineering notebook</a></p>' : ''}${d.path.startsWith('examples/') ? '<p class="crumb"><a href="/examples/">Examples</a></p>' : ''}<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
-${d.path === 'tools' ? toolsIntro : ''}${downloadBox(d.path)}
+${d.section === 'notebook' && d.path !== 'notebook' ? '<p class="crumb"><a href="/notebook/">Engineering notebook</a></p>' : ''}<p class="from">Source: <a href="${GITHUB}/blob/main/${esc(d.src)}"><code>${esc(d.src)}</code></a> in the repository.</p>
+${intro}${downloadBox(d.path)}
 ${md.html}
 ${extra}</article>`;
-  const heads = d.path === 'tools' ? [{ level: 2, id: 'open-h', html: 'Open the pages' }, { level: 2, id: 'live', html: 'A live connection' }, ...md.headings] : md.headings;
+  const heads = intro ? [...headingsOf(intro), ...md.headings] : md.headings;
   const body = withToc(article, toc(heads));
   page({ path: d.path, title, description: DESCRIPTIONS[d.path] ?? title, body, here: d.section });
 }
@@ -198,7 +220,7 @@ ${extra}</article>`;
   const body = `<article class="doc"><h1>Vectors</h1>
 <p>The golden vectors any implementation checks itself against, as JSON. <code>valid.json</code> holds frames that decode to
 exactly the frame given, <code>skip.json</code> frames of an unknown type that a reader skips, <code>reject.json</code>
-frames a reader must reject. The rules for using them are in <a href="/spec/#8-conformance">the spec, section 8</a>.</p>
+frames a reader must reject. The rules for using them: <a href="/protocol/#8-conformance">protocol section 8</a>.</p>
 <div class="table"><table><thead><tr><th>file</th><th style="text-align:right">entries</th><th style="text-align:right">size</th></tr></thead><tbody>
 ${files.map((d, k) => `<tr><td><a href="/${d.to}" download>${esc(d.to.split('/').pop())}</a></td><td class="num" style="text-align:right">${counts[k] ?? '-'}</td><td class="num" style="text-align:right">${kb(statSync(join(ROOT, d.from)).size)}</td></tr>`).join('')}
 </tbody></table></div>
@@ -206,24 +228,14 @@ ${downloadBox('vectors').replace('<h2>Download</h2>', '<h2>SHA-256</h2>')}</arti
   page({ path: 'vectors', title: 'Vectors', description: 'The voltergeist golden vectors as JSON files.', body, here: 'protocol' });
 }
 
-// The home page and the protocol page, written as HTML in site-src/ with the diagrams put in at build time.
-const dl = (d, label) => (d ? `<a href="/${d.to}" download>${label}</a> (${kb(statSync(join(ROOT, d.from)).size)})` : '');
+// The home page and the status page, written as HTML in site-src/ with the timing model drawn in at build time.
 {
-  const uf2 = DOWNLOADS.find((d) => d.to.endsWith('.uf2'));
-  const header = DOWNLOADS.find((d) => d.to === 'c/voltergeist.h');
-  const vcv = DOWNLOADS.filter((d) => d.page === 'vcv');
-  // The timing model's default picture, drawn here so the page shows it with JavaScript off.
   const { draw, DEFAULTS } = await import('./site-src/timing-model.mjs');
   const timing = draw(DEFAULTS);
   const home = readFileSync(join(SRC, 'home.html'), 'utf8').replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
-  const status = readFileSync(join(SRC, 'status.html'), 'utf8')
-    .replace('{{uf2}}', uf2 ? dl(uf2, 'firmware') : 'built in a container')
-    .replace('{{header}}', header ? dl(header, 'voltergeist.h') : '')
-    .replace('{{vcv}}', vcv.length ? `, ${vcv.length} builds to download` : '');
-  page({ path: 'status', title: 'Status', description: 'What exists in voltergeist, what backs it, and how to get it.', body: withToc(status, toc(headingsOf(status))), here: '' });
-  const proto = readFileSync(join(SRC, 'protocol.html'), 'utf8').replace('{{timing}}', readFileSync(join(SRC, 'timing.html'), 'utf8'));
-  page({ path: 'protocol', title: 'Protocol', description: 'The voltergeist protocol in brief: streams, a map, a clock, one frame, timing and transports.', body: withToc(proto, toc(headingsOf(proto))), here: 'protocol' });
+  const status = readFileSync(join(SRC, 'status.html'), 'utf8');
+  page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
 }
 
 // 404.
@@ -235,33 +247,32 @@ copy('LICENSE', 'licence.txt');
 for (const d of DOWNLOADS) copy(d.from, d.to);
 for (const p of PICTURES) copy(p, p);
 
-// web/ goes to /tools/, so the pages' '../src/...' imports land on /src/. One line of common.mjs changes at copy time: with
-// no ?relay a page on this static site has no /ws of its own, so it joins positron's relay in a random room (never the
-// shared default room, where a stray receive page would answer somebody else's clock pings).
-for (const t of TOOLS) copy(`web/${t}.html`, `tools/${t}.html`);
-copy('web/serial.mjs', 'tools/serial.mjs');
+// web/send.html and web/receive.html go to /send and /receive, so their '../src/...' imports land on /src/. One line of
+// common.mjs changes at copy time: with no ?relay a page on this static site has no /ws of its own, so it joins positron's
+// relay in a random room (never the shared default room, where a stray receive page would answer somebody else's clock pings).
+for (const t of PAGES) copy(`web/${t}.html`, `${t}.html`);
 {
   const from = "if (!relay) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;";
   const to = "if (!relay) return `wss://ws.positron.studio/room/vg-${Math.random().toString(36).slice(2, 8)}/ws`;";
   const src = read('web/common.mjs');
   if (!src.includes(from)) throw new Error(`web/common.mjs no longer has the line ${from}: update the copy-time patch in build.mjs`);
-  write('tools/common.mjs', src.replace(from, to));
+  write('common.mjs', src.replace(from, to));
 }
 
 // The library: every src/ module the pages and the demo import, followed through their own imports. None may import node:.
+// A path is resolved as a URL would be: '../src/x' from a page at the root lands on /src/x.
 {
   const seen = new Set(), queue = [];
   const scan = (file, text) => {
     for (const m of text.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)) {
       const spec = m[1];
       if (spec.startsWith('node:')) throw new Error(`${file} imports ${spec}: not browser safe`);
-      const target = posix.normalize(posix.join(posix.dirname(file), spec));
+      const target = posix.normalize(posix.join(posix.dirname(file), spec)).replace(/^(\.\.\/)+/, '');
       if (target.startsWith('src/') && !seen.has(target)) { seen.add(target); queue.push(target); }
     }
   };
-  for (const t of TOOLS) scan(`tools/${t}.html`, read(`web/${t}.html`));
-  scan('tools/serial.mjs', read('web/serial.mjs'));
-  scan('tools/common.mjs', read('web/common.mjs'));
+  for (const t of PAGES) scan(`${t}.html`, read(`web/${t}.html`));
+  scan('common.mjs', read('web/common.mjs'));
   scan('demo.mjs', readFileSync(join(SRC, 'demo.mjs'), 'utf8'));
   while (queue.length) { const f = queue.shift(); scan(f, read(f)); copy(f, f); }
   console.log(`src modules copied: ${[...seen].sort().join(' ')}`);

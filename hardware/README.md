@@ -8,7 +8,7 @@ has been measured. Everything else on this page is a plan with its wiring writte
 
 | build | state | where |
 | --- | --- | --- |
-| Pico 2 W cable receiver (`firmware/pico/`) | firmware flashed and run on a real Pico 2 W: 0 lost, 0 late over USB from a Pi 4 and from Chrome; I2C writes fail as expected with no board attached | `firmware/pico/README.md`, recipe `docs/examples/pico.md` |
+| Pico 2 W cable receiver (`firmware/pico/`) | firmware flashed and run on a real Pico 2 W: 0 lost, 0 late over USB from a Pi 4 and from Chrome; I2C writes fail as expected with no board attached | `firmware/pico/README.md`, recipe `firmware/pico/recipe.md` |
 | `tools/receive.mjs --mcp4728` on a Pi 4 | runs; about 236 `i2ctransfer` writes a second with no chip attached | `notebook/measurements.md` |
 | VCV Rack module (software voltages) | tested on Linux | `plugins/vcv/README.md` |
 
@@ -56,7 +56,7 @@ The Qwiic connector carries the same four wires. Enable I2C (`sudo raspi-config`
 node tools/receive.mjs --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3
 ```
 
-The flags are in `docs/develop.md`.
+The flags: `node tools/receive.mjs --help`, and `docs/cli.md`.
 
 ## Research
 

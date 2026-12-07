@@ -1,0 +1,239 @@
+# JS
+
+`src/index.mjs` is the library for Node 22 or newer and the browser, with no dependencies. There is no published npm
+package: import it by path from a clone. Each example below was saved in the clone's root and run with `node` on
+2026-12-07 (macOS, Node 25.9); the output under it is what it printed.
+
+## Decode a frame
+
+`encode` turns a frame object into bytes and `decode` turns bytes back into `{ ok, frame }` or `{ ok: false, error }`.
+
+```js
+import { encode, decode, SAMPLES, F32 } from './src/index.mjs';
+
+// Two samples of three channels, 1 ms apart (the rate comes from the stream's MAP).
+const bytes = encode({ type: SAMPLES, stream: 7, seq: 100, clock: 1_000_000, map: 1,
+  channels: 3, format: F32, values: [[0.5, -1, 0.25], [0.5, -0.5, 0.125]] });
+console.log(bytes.length, 'bytes:', Buffer.from(bytes.subarray(0, 16)).toString('hex'));
+
+const r = decode(bytes);
+console.log(r.ok, r.frame);
+console.log(decode(bytes.subarray(0, 20)));   // cut short: rejected, with the reason
+```
+
+```text
+48 bytes: 10010700640000000000000080842e41
+true {
+  type: 1,
+  stream: 7,
+  seq: 100,
+  clock: 1000000,
+  channels: 3,
+  format: 1,
+  map: 1,
+  redundant: 0,
+  values: [ [ 0.5, -1, 0.25 ], [ 0.5, -0.5, 0.125 ] ]
+}
+{ ok: false, error: 'short' }
+```
+
+## Send samples over UDP
+
+`docs/minimal-send.mjs`: one channel, `cutoff`, 0 to 5 V, 100 samples a second. A MAP says what the channel is,
+and `sampleBatcher` stamps and packs the samples.
+
+```js
+// The smallest sender: one channel, a slow sine, 100 samples a second over UDP to tools/receive.mjs.
+// node docs/minimal-send.mjs [host:port]   (default 127.0.0.1:9100)
+import dgram from 'node:dgram';
+import { encode, MAP, samplesMap, sampleBatcher, nowUs } from '../src/index.mjs';
+
+const [host, port] = (process.argv[2] ?? '127.0.0.1:9100').split(':');
+const sock = dgram.createSocket('udp4');
+const send = (bytes) => sock.send(bytes, Number(port), host);
+
+// What the channel means, sent once a second so a receiver that starts later still learns it.
+const stream = 7, mapId = 1;
+const map = samplesMap({ name: 'knob', rate: 100, channels: [{ name: 'cutoff', unit: 'V', min: 0, max: 5 }] });
+const sendMap = () => send(encode({ type: MAP, stream, seq: batcher.nextSeq, clock: nowUs(), map: mapId, json: map }));
+
+// k is samples per frame: 1 sends each sample at once, a larger k saves bytes and adds (k - 1) periods of delay.
+const batcher = sampleBatcher({ stream, mapId, map, k: 1, send });
+sendMap();
+setInterval(sendMap, 1000);
+
+// Each sample is stamped with the time it stands for: t0 plus i periods of 10 ms.
+const t0 = nowUs();
+let i = 0;
+setInterval(() => {
+  for (; t0 + i * 10000 <= nowUs(); i++) batcher.push([2.5 + 2.5 * Math.sin(i / 100)], t0 + i * 10000);
+}, 5);
+```
+
+```sh
+$ node tools/receive.mjs --port 39212           # terminal 1
+$ node docs/minimal-send.mjs 127.0.0.1:39212    # terminal 2
+```
+
+```text
+receive: udp 0.0.0.0:39212, delay 20 ms, hold
+127.0.0.1:58513 stream 7 knob (samples): 82 frames, 82 received, 0 lost, 0 recovered, 0 late, 0 fired late, jitter 2.18 ms, offset 0.743 ms (transit), ok 4.282
+127.0.0.1:58513 stream 7 knob (samples): 182 frames, 182 received, 0 lost, 0 recovered, 0 late, 0 fired late, jitter 1.67 ms, offset 0.743 ms (transit), ok 4.938
+```
+
+`(transit)`: this sender does not answer for its clock, so the receiver guessed the offset from the fastest frame.
+`tools/send.mjs` sends PING and CLOCK, and its streams read `(clock)`.
+
+## Receive and play
+
+`createReceiver` takes decoded frames and plays each stream out a fixed delay after its clock. `read` gives the values
+due now, as an output would ask for them every tick.
+
+```js
+import dgram from 'node:dgram';
+import { decode, createReceiver, nowUs } from './src/index.mjs';
+
+const rx = createReceiver({ delay: 20_000 });          // play each sample 20 ms after its clock (microseconds)
+const sock = dgram.createSocket('udp4');
+sock.on('message', (msg, from) => {
+  const r = decode(new Uint8Array(msg));
+  if (r.ok) rx.handle(r.frame, nowUs(), `${from.address}:${from.port}`);
+});
+sock.bind(9100);
+
+setInterval(() => {                                    // an output would read this every tick
+  for (const s of rx.streams()) {
+    const out = rx.read(s.key, s.id, nowUs());
+    if (out?.values) console.log(s.id, out.names.join(','), out.state, out.values.map((v) => v.toFixed(3)).join(' '));
+  }
+}, 250);
+```
+
+With `node docs/minimal-send.mjs` running beside it:
+
+```text
+7 cutoff ok 2.875
+7 cutoff ok 3.478
+7 cutoff ok 4.018
+7 cutoff ok 4.462
+```
+
+The options, with their defaults (times in microseconds; the rules are in protocol section 6):
+
+```js
+createReceiver({ delay: 20000, mode: 'hold' /* or 'interpolate' */, eventLate: 10000, sysex: false,
+  limits: [] /* [{ ch, clamp, slew, start }] */, cap: 16384, eventCap: 4096, closeOnLoss: true,
+  stale: 3e6, forget: 60e6, fallback: 'hold' /* 'rest' or a value */, fallbacks: [] /* [{ ch, to, after }] */,
+  restartBack: 1e6, offsetSlew: 1000, offsetStep: 1e5 })
+```
+
+## Clock sync
+
+A sender learns the offset to the receiver's clock from PING and PONG, and tells the receiver in a CLOCK frame.
+`tools/receive.mjs` answers pings, so this runs against it.
+
+```js
+import dgram from 'node:dgram';
+import { encode, decode, PING, PONG, CLOCK, clockEstimator, nowUs } from './src/index.mjs';
+
+// Ask a receiver for its clock: PING out, PONG back, then tell it the offset in a CLOCK frame (SPEC.md 5).
+const sock = dgram.createSocket('udp4'), est = clockEstimator();
+const send = (f) => sock.send(encode({ stream: 7, seq: 0, clock: nowUs(), ...f }), 9100, '127.0.0.1');
+sock.on('message', (msg) => {
+  const t3 = nowUs(), r = decode(new Uint8Array(msg));
+  if (r.ok && r.frame.type === PONG) est.pong(r.frame, t3);
+});
+let n = 0;
+const timer = setInterval(() => {
+  if (n++ < 20) return send({ type: PING });
+  clearInterval(timer);
+  const best = est.best();
+  console.log(`offset ${(best.offset / 1000).toFixed(3)} ms, rtt ${(best.rtt / 1000).toFixed(3)} ms, from ${best.used} of ${best.n} pongs`);
+  send({ type: CLOCK, stream: 0, offset: best.offset, rtt: best.rtt });   // the receiver adds it to our clock
+  setTimeout(() => sock.close(), 50);
+}, 50);
+```
+
+```text
+offset 0.151 ms, rtt 1.337 ms, from 7 of 20 pongs
+```
+
+`clockEstimator` keeps the last 120 pongs and takes the median offset of the fastest third (protocol section 5.3).
+
+## MIDI frames
+
+MIDI messages ride a stream of their own, each timed on the same clock as the CV.
+
+```js
+import { encode, decode, MIDI, CLOCK, noteOn, noteOff, pitchBend, midi14, createReceiver } from './src/index.mjs';
+
+// A note and a 14 bit pitch bend, each timed by its offset in microseconds from the frame's clock.
+const bytes = encode({ type: MIDI, stream: 9, seq: 0, clock: 5_000_000, messages: [
+  { offset: 0, bytes: noteOn(0, 60, 100) },
+  { offset: 1_000, bytes: pitchBend(0, midi14(0.25)) },
+  { offset: 250_000, bytes: noteOff(0, 60) },
+] });
+const { frame } = decode(bytes);
+for (const m of frame.messages) console.log(frame.clock + m.offset, m.bytes.map((b) => b.toString(16).padStart(2, '0')).join(' '));
+
+// A receiver hands each message out delay after its clock. SysEx is dropped unless createReceiver({ sysex: true }).
+const rx = createReceiver({ delay: 20_000 });
+rx.handle({ type: CLOCK, stream: 0, offset: 0, rtt: 0 }, 5_000_000, 'a');   // the two clocks agree, here
+rx.handle(frame, 5_000_500, 'a');
+for (const t of [5_019_999, 5_021_000, 5_270_000]) console.log(t, rx.due('a', 9, t).map((e) => e.event.midi));
+```
+
+```text
+5000000 90 3c 64
+5001000 e0 7f 4f
+5250000 80 3c 00
+5019999 []
+5021000 [ [ 144, 60, 100 ], [ 224, 127, 79 ] ]
+5270000 [ [ 128, 60, 0 ] ]
+```
+
+## A receiver from SPEC.md alone
+
+`docs/minimal-receive.mjs` is a core receiver written from `SPEC.md` with no library, about 100 lines: SAMPLES and MAP
+over UDP, played out a fixed delay after their clock, every other type skipped. Its `parseFrame` is checked against
+every golden vector. Beside `node docs/minimal-send.mjs 127.0.0.1:39211`:
+
+```sh
+$ node docs/minimal-receive.mjs 39211
+```
+
+```text
+minimal-receive: udp 39211, delay 20 ms
+0.50 s  127.0.0.1:51518/7 knob  2.948
+0.75 s  127.0.0.1:51518/7 knob  3.542
+1.00 s  127.0.0.1:51518/7 knob  4.072
+1.25 s  127.0.0.1:51518/7 knob  4.504
+```
+
+## Exports
+
+- **Frames:** `encode`, `decode`; types `SAMPLES`, `EVENTS`, `MAP`, `MIDI`, `HELLO`, `PING`, `PONG`, `CLOCK`,
+  `REPORT`; formats `F32`, `I16`, `I24`; event kinds `GATE`, `TRIGGER`, `NOTE_ON`, `NOTE_OFF`.
+- **Maps:** `samplesMap`, `eventsMap`, `validateMap`, `toUnit`, `fromUnit`.
+- **Sending:** `sampleBatcher` (`push(values, clock)`, a frame every k samples), `eventSender`, `SIGNALS`, `prng`.
+- **Clock:** `nowUs`, `clockEstimator`.
+- **Receiving:** `createReceiver`, `samplePlayout`, `eventPlayout`, `streamStats` (the counts a REPORT carries).
+- **Limits:** `channelLimit`, `parseLimits`, `limitsFor`.
+- **Byte streams:** `encodeStream`, `streamReader` (length prefixed, for TCP or USB serial); `encodeCobs`,
+  `cobsReader`, `crc16` (for a raw UART).
+- **OSC:** `oscMessage`, `oscOut`, `oscName`.
+- **MIDI:** `noteOn`, `noteOff`, `cc14`, `cc7`, `pitchBend`, `nrpn`, `midi14`, the `...Unit` forms that take 0..1,
+  `midiParser`, `midiSplitter`, `checkMessage`.
+
+Node only, not in `index.mjs`: `src/midi.mjs` (MIDI out to a device file or a command) and `src/mcp4728.mjs` (an
+MCP4728 DAC over I2C).
+
+## Tests
+
+```sh
+$ npm test             # the library and the tools, about 12 s, no network
+$ node web/check.mjs   # the browser pages in headless Chrome: locally, through the bridge, through the relay
+```
+
+The C core and the VCV modules are built and tested in containers: [C](../c/README.md#build-and-test) and
+[VCV](../plugins/vcv/README.md#build). The website: `node build.mjs && node site-src/check.mjs`.

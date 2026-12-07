@@ -6,7 +6,7 @@ codes to an MCP4728 over I2C. Gates from EVENTS go to four GPIOs. No Pi, no netw
 
 **Status, 2026-12-06:** the firmware runs on a real Pico 2 W and received frames over USB with 0 lost and 0 late, from a
 Raspberry Pi 4 and from Chrome (the two "Measured" sections at the end). **No MCP4728 has been wired yet**, so no voltage has
-been measured. The step by step recipe is `docs/examples/pico.md`. The firmware was written and built before the Pico
+been measured. The step by step recipe is `recipe.md`. The firmware was written and built before the Pico
 was on the desk, so the sections between "Files" and "Flashing" were checked in a container and in headless Chrome.
 
 ## Files

@@ -1,7 +1,7 @@
 # voltergeist in C
 
-`voltergeist.h` is the wire format of `SPEC.md` in plain C99, one header, for plugin hosts (VCV Rack, Max, Pure Data,
-CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Pico, Daisy Seed, Teensy). The JavaScript in
+`voltergeist.h` is the protocol of `SPEC.md` in plain C, one header, for plugin hosts (VCV Rack, Max, Pure Data,
+CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Daisy Seed, Teensy). The JavaScript in
 `src/` stays the reference; both pass the same vectors in `vectors/`.
 
 - No allocation: the caller passes every buffer. No global state. No dependencies beyond `<stdint.h>`, `<stddef.h>`

@@ -83,7 +83,7 @@ for (const r of refs) {
 }
 
 // The downloads: each file the repository has must be in the site.
-const want = [['c/voltergeist.h', 'c/voltergeist.h'], ['firmware/pico/build/voltergeist-rx.uf2', 'pico/voltergeist-rx.uf2'],
+const want = [['c/voltergeist.h', 'c/voltergeist.h'],
   ...readdirSync(join(ROOT, 'vectors')).filter((n) => n.endsWith('.json')).map((n) => [`vectors/${n}`, `vectors/${n}`]),
   ...(existsSync(join(ROOT, 'plugins/vcv/README.md')) && existsSync(join(ROOT, 'plugins/vcv/dist')) ? readdirSync(join(ROOT, 'plugins/vcv/dist')).filter((n) => n.endsWith('.vcvplugin')).map((n) => [`plugins/vcv/dist/${n}`, `vcv/${n}`]) : [])];
 for (const [from, to] of want) {
