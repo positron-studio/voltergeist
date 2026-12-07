@@ -129,7 +129,10 @@ means nothing is sending to its `--port`. `udp out 0` with `from room` climbing 
 - **Ableton Live**: the MIDI bytes are checked by `node web/check.mjs` with no MIDI port; never run into Live.
 - **VCV Rack on macOS or Windows**: the plugin builds for both and has never been loaded in Rack there. Linux only.
 - **Rack through a relay end to end**: the relay was measured between UDP tools, not with Rack.
-- **OSC into Max, Pure Data or TouchDesigner**: unit tested; no run into a host is recorded.
+- **OSC into Max or TouchDesigner**: never run (they need the M1). Pure Data 0.53.1 and liblo `oscdump` 0.31 were run on
+  Linux in a container on 2026-12-07 (`node test/e2e/osc.mjs`); Pd on macOS was not.
+- **MIDI out of `receive --midi` into a port or device**: unit tested only. The Pi run with `aseqdump` was skipped on
+  2026-12-07 (the laptop VPN was up and ssh to the Pi timed out).
 - **MCP4728 DAC, Pico firmware**: experimental; no DAC has been wired, no voltage measured.
 - A phone as the sender: not tried.
 

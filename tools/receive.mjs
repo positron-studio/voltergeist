@@ -81,6 +81,7 @@ function tick() {
       if (midiSink && r.values && follows('midi', o['midi-stream'], s)) {
         midi ??= midiOut({ outputs: midiMap ?? defaultMidiMap(r.values.length), send: midiSink.send, rate: o['midi-rate'],
           events: { ch: o['midi-channel'], note: o['midi-note'] } });
+        if (!midiMap) midi.useOutputs(defaultMidiMap(r.values.length));
         midi.set(r.values, rangeOf(s));
       }
     } else if (s.map.kind === 'midi') {

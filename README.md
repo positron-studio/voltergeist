@@ -33,10 +33,12 @@ browser to browser and Ableton Live in [JS](docs/js.md#browser-pages), VCV Rack 
 | part | state |
 | --- | --- |
 | protocol | draft v1, may change; golden vectors in `vectors/` |
-| JS library and tools | `npm test`: 366 pass (2026-12-07) |
+| JS library and tools | `npm test`: 368 pass (2026-12-07) |
 | browser pages | tested in headless Chrome through the relay (`node web/check.mjs`) |
 | C header | 8,892 checks and 38 behavioural traces, in a container ([c/README.md](c/README.md)) |
 | VCV Rack plugin | tested on Linux; not run on macOS or Windows ([plugins/vcv/README.md](plugins/vcv/README.md)) |
+| OSC out | run into liblo oscdump and headless Pure Data in a Linux container, 2026-12-07 (`node test/e2e/osc.mjs`); not into Max or TouchDesigner |
+| MIDI out | unit tested; no run into a MIDI port or device recorded |
 | Pico firmware, DAC | experimental: 0 lost over USB, no DAC wired ([firmware/pico/README.md](firmware/pico/README.md), [hardware/README.md](hardware/README.md)) |
 | several receivers on one stream | not supported: one receiver per relay room |
 | authentication | none: a trusted network, or a relay room nobody else knows |

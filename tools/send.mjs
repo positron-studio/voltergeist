@@ -15,7 +15,7 @@ const o = parseArgs(process.argv.slice(2), { to: '127.0.0.1:9100', rate: 1000, c
 if (o.redundant === true) o.redundant = o.batch;
 const { host, port } = hostPort(o.to);
 const sigs = String(o.signals).split(',');
-const chans = Array.from({ length: o.channels }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1 }));
+const chans = Array.from({ length: o.channels }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1, ...(sigs[i % sigs.length] === 'square' ? { interp: 'hold' } : {}) }));
 const map = samplesMap({ name: o.name, rate: o.rate, format: o.format, channels: chans });
 const gateMap = eventsMap({ name: o.name, channels: ['gate'] });
 const STREAM = o.stream || 1 + Math.floor(Math.random() * 65534), GATE_STREAM = STREAM + 1;

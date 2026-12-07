@@ -47,3 +47,11 @@ test('steady mode sends every address every period, changed or not', () => {
   assert.equal(sent.length, 8);
   assert.equal(hex(sent.at(-1)).slice(-8), '40000000'); // 2.0, unchanged since the start
 });
+
+test('steady mode keeps its rate when the ticks land late', () => {
+  const sent = [];
+  const o = oscOut({ send: (b) => sent.push(b), steady: 100 });
+  o.value('/s/a', 1);
+  for (let t = 0; t < 1e6; t += 1100) o.tick(t); // a 1 ms timer that fires every 1.1 ms, for 1 s
+  assert.equal(sent.length, 100);
+});

@@ -48,7 +48,8 @@ export function oscOut({ send, rate = 200, steady = 0 }) {
       for (const [address, s] of slots) {
         if ((!steady && s.next === s.sent) || now - s.at < period) continue;
         send(oscMessage(address, 'f', [s.next]));
-        s.sent = s.next; s.at = now;
+        // Steady keeps its phase, so ticks that land late do not stretch every period (100 Hz read 91.6 Hz in oscdump).
+        s.sent = s.next; s.at = steady && now - s.at < 2 * period ? s.at + period : now;
       }
     },
     event(address, types, args) { send(oscMessage(address, types, args)); },

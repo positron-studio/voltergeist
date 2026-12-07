@@ -79,8 +79,12 @@ and each channel's current value. `late` counts samples that arrived after their
 fires and counts as `fired late`.
 
 **OSC:** `--osc 127.0.0.1:9000` sends every channel as `/<stream name>/<channel name> ,f` when it changes, at up to
-200 Hz; `--osc-steady 100` sends every channel every period. Gates arrive as `,f`, notes as `,if`. Unit tested; no run
-into Max, Pure Data or TouchDesigner is recorded.
+200 Hz; `--osc-steady 100` sends every channel every period. Gates arrive as `,f`, notes as `,if`. Run 2026-12-07 into
+liblo's `oscdump` 0.31 and headless Pure Data 0.53.1 (`netreceive -u -b` into `oscparse`) in a Linux container, from
+`send --gate`: `oscdump` printed `/test/ramp1 f 0.000904` and `/test/gate f 1.000000`, about 170 messages a second per
+changing channel with changes only and 100.0 a second with `--osc-steady 100`, a gate edge every 250 ms.
+`node test/e2e/osc.mjs` repeats it in Docker, after `docker build -t vg-e2e test/e2e`. Not run into Max or
+TouchDesigner.
 
 **MIDI:** `--midi /dev/snd/midiC1D0` writes raw MIDI to a Linux ALSA device; `--midi-cmd "<command>"` hands the bytes
 to any program that reads MIDI on stdin. By default channel i goes to 14 bit CC i + 1 and i + 33 on MIDI channel 1;

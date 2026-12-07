@@ -62,3 +62,12 @@ test('a device named Circuit is refused before it is opened; a missing device sa
   assert.throws(() => rawmidiSink('/dev/snd/by-name/Circuit'), /does not write to a device named Circuit/);
   assert.throws(() => rawmidiSink('/nonexistent/midiC9D9'), /no such device/);
 });
+
+test('a sink an events stream made first still gets the samples outputs', () => {
+  const s = sink(), out = midiOut({ outputs: [], send: s.send });
+  out.event({ kind: 1, value: 1, channel: 0 });
+  assert.equal(out.useOutputs(defaultMidiMap(2)), true);
+  assert.equal(out.useOutputs(defaultMidiMap(4)), false);
+  out.set([0.5, -0.5], () => ({ min: -1, max: 1 })); out.tick(0);
+  assert.ok(s.log.some((b) => b[0] === 0xb0), 'a CC went out');
+});

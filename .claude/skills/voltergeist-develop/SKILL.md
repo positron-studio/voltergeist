@@ -70,9 +70,14 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
 
 (The two links above now land on `c/README.md`'s short build section and on `vcv.md` in this folder.)
 
-- `npm test`: **366 pass** (RUN, 12 s). Must stay green; update the count in `README.md` and `site-src/status.html` when it moves.
+- `npm test`: **368 pass** (RUN, 12 s). Must stay green; update the count in `README.md` and `site-src/status.html` when it moves.
 - `node web/check.mjs [--only local|bridge|relay]`: headless Chrome, muted, temp profile removed; `relay` uses the
   public relay, so prefer `--only local` and `--only bridge` while iterating.
+- `node test/e2e/osc.mjs [--receiver oscdump|pd] [--sabotage all]`: `receive --osc` into liblo `oscdump` 0.31 and
+  headless Pure Data 0.53.1 in the `vg-e2e` image (`docker build -t vg-e2e test/e2e`; node 24 bookworm, apt
+  `liblo-tools puredata-core`). Checks addresses, type tags, ranges, the channel mapping, rate per address and gates
+  (RUN 2026-12-07: 4 runs ok; 12 sabotage cases, 6 per receiver, all CAUGHT). Not part of `npm test`. Pd 0.53
+  `oscparse` drops a `,d` argument, so Pd shows no type tags and a double arrives as no argument.
 - Vectors: `node vectors/make.mjs` (writes `valid.json`, `skip.json`, `reject.json`; RUN, idempotent: `39 valid, 3 skip,
   92 reject`), traces from `vectors/traces.mjs`.
 
@@ -118,7 +123,7 @@ gh auth switch --user <an account with push rights> && git push origin main; gh 
 - **"C"**, not "C99", in prose (the compiler flag `-std=c99` stays).
 - The headline is **"Control voltage over the network."**
 - Every claim of "works" carries what was run, where and when, and the untested parts are named (Live, VCV on macOS
-  or Windows, OSC into Max or Pd, the DAC).
+  or Windows, OSC into Max or TouchDesigner, MIDI out into a port, the DAC).
 - Maintainer detail (test matrices, sanitizer runs, measurements of internals) goes in this folder, not in a page a
   visitor reads.
 

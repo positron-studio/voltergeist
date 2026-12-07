@@ -83,6 +83,13 @@ export function midiOut({ outputs = [], send, rate = 500, events = { ch: 1, note
       out(Array.from(bytes));
       return bytes.length ? Uint8Array.from(bytes) : null;
     },
+    // Outputs for a sink first made by an events stream: receive.mjs makes one midiOut for whichever stream ticks first.
+    useOutputs(list) {
+      if (slots.length) return false;
+      list.forEach(checkOutput);
+      slots.push(...list.map((o) => ({ o, next: null, sent: null, at: -Infinity })));
+      return true;
+    },
     get messages() { return messages; },
   };
 }
