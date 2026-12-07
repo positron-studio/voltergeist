@@ -180,11 +180,11 @@ first sample slews from it, so a receiver that drives hardware never steps on it
 ## Build and test
 
 ```sh
-cd c && make test     # the vectors and the 38 behavioural traces, -std=c99 -Wall -Wextra -Wpedantic -Werror
+cd c && make test     # the vectors and the 39 behavioural traces, -std=c99 -Wall -Wextra -Wpedantic -Werror
 make example          # example.c, the smallest encode and decode
 ```
 
-8,892 checks and all 38 traces pass in an arm64 container (2026-12-06). The same C also builds as WebAssembly, a third
+8,892 checks and all 39 traces pass in an arm64 container (2026-12-07). The same C also builds as WebAssembly, a third
 check on a 32 bit target with no libc. That build is experimental and the pages use the JS library.
 
 ## Where it differs from the JS reference

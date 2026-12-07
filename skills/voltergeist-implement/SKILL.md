@@ -1,6 +1,6 @@
 ---
 name: voltergeist-implement
-description: 'Load before writing a voltergeist sender or receiver in another language or on a board (Python, Rust, C++, a microcontroller, a plugin host), before checking an implementation against the vectors and the 38 behavioural traces, or before claiming one conforms.'
+description: 'Load before writing a voltergeist sender or receiver in another language or on a board (Python, Rust, C++, a microcontroller, a plugin host), before checking an implementation against the vectors and the 39 behavioural traces, or before claiming one conforms.'
 ---
 
 # Implementing the protocol
@@ -88,9 +88,9 @@ encoder checked against itself). Counted 2026-12-07:
 Entries: valid `{ name, about, hex, frame, decodeOnly? }`, skip `{ name, about, hex, type }`, reject
 `{ name, about, hex, error }`. Hex is lowercase, no spaces.
 
-## The 38 traces (PROTOCOL.md 8.1)
+## The 39 traces (PROTOCOL.md 8.1)
 
-`vectors/traces.json`: 38 traces (35 defined, 3 limitation, 0 pending; 28 `core`, 10 `events`). Each is
+`vectors/traces.json`: 39 traces (36 defined, 3 limitation, 0 pending; 28 `core`, 11 `events`). Each is
 `{ name, status, profile, spec, about, config, steps }`. Configure your receiver from `config` (delay, mode,
 eventLate, bounds, closeOnLoss, stale, forget, fallbacks, limits, restartBack, offsetSlew, offsetStep; times in
 microseconds), then run `steps` in order on one virtual clock (`at`, microseconds, never decreasing):
@@ -105,8 +105,8 @@ microseconds), then run `steps` in order on one virtual clock (`at`, microsecond
 `test/trace-run.mjs` is the reference harness (`runTrace`, `compareStep`): copy its comparison rules exactly.
 
 - JS: `npm test` runs every trace through `src/receiver.mjs` (`test/traces.test.mjs`).
-- C: `cd c && make trace` through `c/trace.c` and `c/trace-rx.h` (RUN in a container 2026-12-07: `38 of 38 defined
-  and limitation traces pass (28 of 28 core) ... 363 steps, 0 failed`).
+- C: `cd c && make trace` through `c/trace.c` and `c/trace-rx.h` (RUN in a container 2026-12-07: `39 of 39 defined
+  and limitation traces pass (28 of 28 core) ... 373 steps, 0 failed`).
 - A new language: port `trace-run.mjs` and run it over `traces.json` in your own test suite.
 
 Matching the limitation traces says you behave as the reference does today. It is not required.

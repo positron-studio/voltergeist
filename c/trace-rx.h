@@ -460,8 +460,8 @@ static size_t tr_due(uint16_t id, double now, tr_out *out) {
   T = now - off - rx.cfg->delay;
   n = vg_events_due(&s->ev, T, evs, TR_OUT);
   if (rx.cfg->close_on_loss && s->kind == VG_KIND_EVENTS) {
-    for (i = 0; i < s->nmarks; i++) marks[nm++] = s->marks[i];
-    s->nmarks = 0;
+    for (i = 0; i < s->nmarks; i++) { if (s->marks[i] <= T) marks[nm++] = s->marks[i]; else s->marks[kept++] = s->marks[i]; }
+    s->nmarks = kept; kept = 0; /* a mark ahead of the playhead (after a clock step back) waits for it */
     for (i = 0; i < s->ngaps; i++) { if (s->gaps[i].at <= T) marks[nm++] = s->gaps[i].at; else s->gaps[kept++] = s->gaps[i]; }
     s->ngaps = kept;
     for (i = 1; i < nm; i++) { double x = marks[i]; for (j = i; j > 0 && marks[j - 1] > x; j--) marks[j] = marks[j - 1]; marks[j] = x; }

@@ -306,7 +306,9 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
       const T = now - off.value - delay;
       const out = st.events.due(T);
       if (!closeOnLoss || st.map?.kind !== 'events') return out;
-      const marks = st.marks; st.marks = [];
+      // A mark ahead of the playhead (after a clock step back, PROTOCOL.md 6.5) waits for it.
+      const marks = st.marks.filter((t) => t <= T);
+      st.marks = st.marks.filter((t) => t > T);
       st.gaps = st.gaps.filter((g) => (g.at <= T ? (marks.push(g.at), false) : true));
       marks.sort((a, b) => a - b);
       const res = [];

@@ -406,6 +406,18 @@ trace('clock-step-forward-at-once', 'defined', '6.5', 'the same applied at once:
   due(C0 + 40000, 9, [fired(C0 + 9000, 0, TRIGGER, 1)]),
 ], { offsetSlew: 0 });
 
+trace('lost-mark-after-clock-step', 'defined', '6.4, 6.5', 'a gate off arrives too late and is dropped, then CLOCK moves the offset by +150 ms at once: the playhead goes back behind the loss, and the gate closes only when the playhead reaches it again, before the gate on after it', [
+  ...start(eventsMap(9, 2)),
+  frame(C0 + 1000, events(9, 2, 0, C0, [ev(0, 1, GATE, 1)]), 'data'),
+  due(C0 + 21000, 9, [fired(C0, 1, GATE, 1)]),
+  frame(C0 + 40000, events(9, 2, 1, C0 + 5000, [ev(0, 1, GATE, 0)]), 'data'),
+  frame(C0 + 40500, clockFrame(150000), 'clock'),
+  frame(C0 + 41000, events(9, 2, 2, C0 + 8000, [ev(0, 1, GATE, 1)]), 'data'),
+  due(C0 + 100000, 9, []),
+  due(C0 + 180000, 9, [fired(C0 + 5000, 1, GATE, 0), fired(C0 + 8000, 1, GATE, 1)]),
+  due(C0 + 300000, 9, []),
+]);
+
 // PROTOCOL.md 2.1: no extension is critical.
 trace('unknown-critical-extension', 'defined', '2.1', 'a frame carrying extension type 1 (auth, layout undefined) and one carrying an unassigned type: both are played, because no extension is critical in v1', [
   ...start(samplesMap(7, 1)),

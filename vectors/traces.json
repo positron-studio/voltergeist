@@ -3479,6 +3479,105 @@
   ]
  },
  {
+  "name": "lost-mark-after-clock-step",
+  "status": "defined",
+  "profile": "events",
+  "spec": "6.4, 6.5",
+  "about": "a gate off arrives too late and is dropped, then CLOCK moves the offset by +150 ms at once: the playhead goes back behind the loss, and the gate closes only when the playhead reaches it again, before the gate on after it",
+  "config": {
+   "delay": 20000,
+   "mode": "hold",
+   "eventLate": 10000,
+   "maxPending": 64,
+   "cap": 1024,
+   "eventCap": 256,
+   "closeOnLoss": true,
+   "stale": 3000000,
+   "forget": 60000000,
+   "fallback": "hold",
+   "fallbacks": [],
+   "limits": [],
+   "restartBack": 1000000,
+   "offsetSlew": 1000,
+   "offsetStep": 100000
+  },
+  "steps": [
+   {
+    "at": 0,
+    "hex": "101300002a000000000000000000000000000000000000000000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 0,
+    "hex": "10030900000000000000000000000000020053007b226e616d65223a2265222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a226330227d2c7b226e616d65223a226331227d2c7b226e616d65223a226332227d5d7d",
+    "expect": "map"
+   },
+   {
+    "at": 1001000,
+    "hex": "10020900000000000000000080842e410100020000000000010100000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1021000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1000000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   },
+   {
+    "at": 1040000,
+    "hex": "10020900010000000000000090ab2e4101000200000000000101000000000000",
+    "expect": "data"
+   },
+   {
+    "at": 1040500,
+    "hex": "101300002b000000000000000000000000000000804f02410000000000005940",
+    "expect": "clock"
+   },
+   {
+    "at": 1041000,
+    "hex": "10020900020000000000000000c32e410100020000000000010100000000803f",
+    "expect": "data"
+   },
+   {
+    "at": 1100000,
+    "due": 9,
+    "expect": []
+   },
+   {
+    "at": 1180000,
+    "due": 9,
+    "expect": [
+     {
+      "t": 1005000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 0
+     },
+     {
+      "t": 1008000,
+      "channel": 1,
+      "kind": 1,
+      "note": 0,
+      "value": 1
+     }
+    ]
+   },
+   {
+    "at": 1300000,
+    "due": 9,
+    "expect": []
+   }
+  ]
+ },
+ {
   "name": "unknown-critical-extension",
   "status": "defined",
   "profile": "core",
@@ -3504,7 +3603,7 @@
   "steps": [
    {
     "at": 0,
-    "hex": "101300002a000000000000000000000000000000000000000000000000005940",
+    "hex": "101300002c000000000000000000000000000000000000000000000000005940",
     "expect": "clock"
    },
    {

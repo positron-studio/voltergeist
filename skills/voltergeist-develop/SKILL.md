@@ -24,7 +24,7 @@ Docker is up and these images exist locally (built 2026-12-06):
 
 Mount the repository read-only and work in a copy unless the job is to write build output.
 
-**C core** (RUN: `8892 passed, 0 failed`, then `38 of 38 ... 363 steps, 0 failed`):
+**C core** (RUN: `8892 passed, 0 failed`, then `39 of 39 ... 373 steps, 0 failed`):
 
 ```sh
 docker run --rm -v "$PWD":/repo:ro vgr-build sh -c 'cp -rp /repo/c /tmp/c && cp -rp /repo/vectors /tmp/vectors \
@@ -98,7 +98,7 @@ Moved verbatim from `docs/js.md` ("Tests") on 2026-12-07:
 
 (The two links above now land on `c/README.md`'s short build section and on `vcv.md` in this folder.)
 
-- `npm test`: **377 pass** (RUN, 12 s). Must stay green; update the count in `README.md` when it moves.
+- `npm test`: **379 pass** (RUN, 12 s). Must stay green; update the count in `README.md` when it moves.
 - `node web/check.mjs [--only local|bridge|relay]`: headless Chrome, muted, temp profile removed; `relay` uses the
   public relay, so prefer `--only local` and `--only bridge` while iterating.
 - `node test/e2e/osc.mjs [--receiver oscdump|pd] [--sabotage all]`: `receive --osc` into liblo `oscdump` 0.31 and

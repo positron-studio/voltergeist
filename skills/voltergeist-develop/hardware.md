@@ -72,7 +72,7 @@ cd firmware/linux && make
 `firmware/linux/vgrx.c` (with `Makefile` and `test.mjs`), added 2026-12-07:
 
 - UDP in, PING answered with PONG, CLOCK applied, a REPORT back to each stream's sender once a second.
-- Playout through `c/trace-rx.h`, the receiver the 38 traces run through, at `--delay` ms.
+- Playout through `c/trace-rx.h`, the receiver the 39 traces run through, at `--delay` ms.
 - One Multi-Write per update through the `I2C_RDWR` ioctl on `/dev/i2c-N`, at most `--rate` a second (default 1000),
   only when a code changed. A failed write is retried on the next update.
 - Codes as `dacCode` in `src/mcp4728.mjs`. Events are drained and counted; the Pi has no gate pins here.
@@ -82,7 +82,7 @@ cd firmware/linux && make
 - Everything is static; nothing is allocated after start.
 
 `trace-rx.h` remembered seqs in a list of 8,192 that it scanned per sample and stopped filling when full. It is now
-one bit per seq over the 65,536 window, so a receiver that runs for hours keeps dropping repeats. The 38 traces and
+one bit per seq over the 65,536 window, so a receiver that runs for hours keeps dropping repeats. The 39 traces and
 both sabotage builds read the same after the change (RUN 2026-12-07).
 
 `test.mjs` (RUN 2026-12-07, in `vgr-build` plain and under ASan plus UBSan, and on the Pi plain and under UBSan):

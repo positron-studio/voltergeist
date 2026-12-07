@@ -1034,7 +1034,7 @@ vectors of its formats byte for byte (section 8).
 - applies the stale and forget timeouts, fallbacks, restart and the offset slew (sections 6.3, 6.5)
 - when it drives hardware, applies limits of its own with start values (section 6.1)
 
-It conforms when it passes every defined trace whose profile is `core` (28 of the 38 in `vectors/traces.json`) and
+It conforms when it passes every defined trace whose profile is `core` (28 of the 39 in `vectors/traces.json`) and
 decodes every SAMPLES, MAP and CLOCK vector as section 8 says.
 
 Appendix A walks a core sender and the parts every receiver has, from this document alone.

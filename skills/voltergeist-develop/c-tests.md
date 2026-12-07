@@ -27,10 +27,10 @@ freeze decisions).
 `trace.c` runs the behavioural traces of PROTOCOL.md 8.1 through a small receiver (`trace-rx.h`) written from PROTOCOL.md on
 top of this header (streams, held frames, seq extension, map id 0, the MAP lifecycle, offsets and their slew, the late event rule,
 lost state, stale and forget timeouts, fallbacks, restart, receiver limits). That receiver is test code, not part of
-the header. On 2026-12-06 all 38 traces pass (35 defined, 3 limitation, 363 steps; 28 of them are core profile
+the header. On 2026-12-07 all 39 traces pass (36 defined, 3 limitation, 373 steps; 28 of them are core profile
 traces). Built with `-DTR_SABOTAGE` (the first seq in cycle 0) it fails `sequence-wrap-reordered-first`, and with
-`-DTR_SABOTAGE_LOSS` (never close lost state) it fails `lost-note-off`, `lost-gap-next-event` and
-`gate-closed-on-silence`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
+`-DTR_SABOTAGE_LOSS` (never close lost state) it fails `lost-note-off`, `lost-gap-next-event`,
+`gate-closed-on-silence` and `lost-mark-after-clock-step`, so the run can fail. A MAP's JSON is taken from the vector's bytes, so a
 `decodeOnly` vector (a key given twice) is checked as written. A MAP key given twice keeps its last value and a leading
 BOM gets no special treatment (a MAP starting with one is not JSON, a HELLO name keeps it), as PROTOCOL.md 4.3 and 5.1 say.
 
@@ -46,13 +46,13 @@ node c/wasm/run.mjs c/wasm/out/trace-sabotage.wasm   # exits 1: sequence-wrap-re
 ```
 
 - `wasm/out/*.wasm` (not committed): `test.c` and `trace.c` as wasm32-wasi, plus the two sabotage builds. Under Node
-  25 all 8892 checks and all 38 traces pass; `trace-sabotage.wasm` fails `sequence-wrap-reordered-first` and
-  `trace-sabotage-loss.wasm` fails the three lost state traces, as the native builds do.
+  25 all 8892 checks and all 39 traces pass (2026-12-07); `trace-sabotage.wasm` fails `sequence-wrap-reordered-first` and
+  `trace-sabotage-loss.wasm` fails the four lost state traces, as the native builds do.
 - `wasm/voltergeist.wasm`: `wasm/vg-wasm.c`, freestanding wasm32 with no imports and no libc (`wasm/include/string.h`
   and seven small functions stand in). It exports decode, encode for SAMPLES and EVENTS, `to_unit` and the trace
   receiver of `trace-rx.h`. `src/wasm.mjs` loads it in Node or a browser (`await loadWasm(urlOrBytes)`) and returns
   `decode` (the shape of `src/frame.mjs`), `encodeSamples`, `encodeEvents` and `createReceiver` (the options of
-  `src/receiver.mjs`). `test/wasm.test.mjs` runs the 38 traces, four sabotaged receivers and the frame vectors
+  `src/receiver.mjs`). `test/wasm.test.mjs` runs the 39 traces, four sabotaged receivers and the frame vectors
   through it, and skips when the file is not built. Limits: one receiver and one decoded frame per instance, at most
   8 channels, `cap` up to 2048 and `eventCap` up to 512, held frames up to 2048 bytes; it reserves 3.9 MB of memory.
 
