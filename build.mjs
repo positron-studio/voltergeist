@@ -21,7 +21,7 @@ mkdirSync(OUT, { recursive: true });
 
 const GITHUB = 'https://github.com/positron-studio/voltergeist';
 
-// The header: six sections and GitHub; the name goes home. Every page belongs to one section, which the header marks as current.
+// The header: seven sections and GitHub; the name goes home. Every page belongs to one section, which the header marks as current.
 const SECTIONS = [
   { id: 'c', nav: 'C', href: '/c/' },
   { id: 'js', nav: 'JS', href: '/js/' },
@@ -29,6 +29,7 @@ const SECTIONS = [
   { id: 'vcv', nav: 'VCV', href: '/vcv/' },
   { id: 'hardware', nav: 'Hardware', href: '/hardware/' },
   { id: 'protocol', nav: 'Protocol', href: '/protocol/' },
+  { id: 'skills', nav: 'Skills', href: '/skills/' },
 ];
 
 // The pages made from Markdown. A page whose file is missing is left out. The Pico firmware, the hardware notes, the
@@ -214,7 +215,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
   const status = readFileSync(join(SRC, 'status.html'), 'utf8');
   page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
-  page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: '' });
+  page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: 'skills' });
   page({ path: 'status', title: 'Status', description: 'What exists in voltergeist and what backs it.', body: status, here: '' });
 }
 
