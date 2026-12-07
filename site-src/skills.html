@@ -11,19 +11,19 @@
 <p>Claude Code loads them by itself in a clone of the repository. Any other agent can be told to read the file.</p>
 
 <h2 id="prompts">Prompts to start from</h2>
-<p>Paste one into your agent and replace the part in angle brackets.</p>
+<p>Paste one into your agent. Replace the part in angle brackets with your own task.</p>
 
 <h3 id="wire">Wire a studio</h3>
 <pre><code>Clone https://github.com/positron-studio/voltergeist and read
 .claude/skills/voltergeist-use/SKILL.md before doing anything else.
-Then: &lt;send the LFO from VCV Rack on this Mac to the Raspberry Pi at 192.168.1.20&gt;.
+Then: &lt;what you want to connect, in your own words&gt;.
 Tell me each command before you run it, and stop if something
 in the skill's failure table matches what you see.</code></pre>
 
 <h3 id="implement">Write your own receiver</h3>
 <pre><code>Clone https://github.com/positron-studio/voltergeist and read
 .claude/skills/voltergeist-implement/SKILL.md first.
-Write a voltergeist receiver in &lt;Rust / Python / C++ on an ESP32&gt;.
+Write a voltergeist receiver in &lt;your language, and your board if any&gt;.
 It is done when it decodes every file in vectors/ as expected
 and passes the behavioural traces, and when breaking one rule
 on purpose makes a check fail.</code></pre>
@@ -31,7 +31,7 @@ on purpose makes a check fail.</code></pre>
 <h3 id="develop">Change voltergeist itself</h3>
 <pre><code>Clone https://github.com/positron-studio/voltergeist and read
 .claude/skills/voltergeist-develop/SKILL.md first.
-Then: &lt;the change&gt;. Run npm test and the site check before you finish.</code></pre>
+Then: &lt;the change you want&gt;. Run npm test and the site check before you finish.</code></pre>
 
 <p class="note">An agent runs commands on your machine. Read what it proposes before you let it run, as you would a stranger's script.</p>
 </article>

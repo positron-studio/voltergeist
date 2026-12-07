@@ -207,3 +207,14 @@ svg .legend { fill: var(--dim); font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 h1, h2, h3, th, td, figcaption { text-wrap: balance; }
 p, li { text-wrap: pretty; }
+
+/* The hardware page's signal path: digital and analog zones, the DAC dashed as a separate part. */
+svg .node.hw { stroke-dasharray: 4 3; }
+svg .zone { fill: none; stroke: var(--line2); }
+svg .zone-label { fill: var(--dim); font-size: 10px; letter-spacing: 0.08em; }
+svg .warn { fill: var(--warn); font-size: 10px; }
+.path { margin: 16px 0 14px; max-width: 820px; }
+.path .scroll { overflow-x: auto; }
+.path svg { min-width: 520px; }
+.path .path-v { display: none; max-width: 300px; margin: 0 auto; }
+@media (max-width: 640px) { .path .path-h { display: none; } .path .path-v { display: block; min-width: 0; } }

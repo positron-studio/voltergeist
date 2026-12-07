@@ -1,0 +1,98 @@
+<article class="doc">
+<h1>Hardware</h1>
+<p class="status-line">Experimental. The firmware runs on a real Pico 2 W, but no DAC is wired yet, so no voltage has been measured.</p>
+<p>A receiver for real voltages is a small board running the C core, a DAC that turns numbers into voltages, and an output stage. This page is the one path being built.</p>
+<figure class="path">
+<div class="scroll">
+<svg class="diagram path-h" viewBox="0 0 640 120" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<text class="zone-label" x="10" y="16">DIGITAL</text>
+<path class="zone" d="M10 24H446"/>
+<text class="zone-label" x="458" y="16">ANALOG</text>
+<path class="zone" d="M458 24H630"/>
+<path class="zone" d="M452 8V118" stroke-dasharray="3 3"/>
+<rect class="node" x="10" y="44" width="110" height="66" rx="4"/>
+<text x="65" y="72" text-anchor="middle">Software</text>
+<text class="muted" x="65" y="90" text-anchor="middle">browser, JS, C</text>
+<path class="wire" d="M120 77H196"/>
+<text class="muted" x="158" y="68" text-anchor="middle">USB serial</text>
+<rect class="node" x="196" y="44" width="124" height="66" rx="4"/>
+<text x="258" y="66" text-anchor="middle">Receiver</text>
+<text class="muted" x="258" y="83" text-anchor="middle">Pico 2 W</text>
+<text class="delay-label" x="258" y="99" text-anchor="middle">C core</text>
+<path class="wire" d="M320 77H384"/>
+<text class="muted" x="352" y="68" text-anchor="middle">I2C</text>
+<rect class="node hw" x="384" y="44" width="136" height="66" rx="4"/>
+<text x="452" y="66" text-anchor="middle">DAC</text>
+<text class="muted" x="452" y="83" text-anchor="middle">MCP4728, hardware</text>
+<text class="warn" x="452" y="99" text-anchor="middle">not wired yet</text>
+<path class="wire" d="M520 77H556"/>
+<rect class="node" x="556" y="44" width="74" height="66" rx="4"/>
+<text x="593" y="72" text-anchor="middle">CV out</text>
+<text class="muted" x="593" y="90" text-anchor="middle">0 to 3.3 V</text>
+</svg>
+<svg class="diagram path-v" viewBox="0 0 300 384" role="img" aria-label="Hardware path. Digital: software sends frames over USB serial to a Pico 2 W receiver running the C core, which writes I2C to a DAC. Analog: the DAC, an MCP4728 that is not wired yet, gives CV out from 0 to 3.3 V.">
+<text class="zone-label" x="10" y="16">DIGITAL</text>
+<rect class="node" x="70" y="28" width="160" height="54" rx="4"/>
+<text x="150" y="52" text-anchor="middle">Software</text>
+<text class="muted" x="150" y="70" text-anchor="middle">browser, JS, C</text>
+<path class="wire" d="M150 82V122"/>
+<text class="muted" x="160" y="106">USB serial</text>
+<rect class="node" x="70" y="122" width="160" height="66" rx="4"/>
+<text x="150" y="144" text-anchor="middle">Receiver</text>
+<text class="muted" x="150" y="161" text-anchor="middle">Pico 2 W</text>
+<text class="delay-label" x="150" y="177" text-anchor="middle">C core</text>
+<path class="wire" d="M150 188V222"/>
+<text class="muted" x="160" y="209">I2C</text>
+<path class="zone" d="M10 255H290" stroke-dasharray="3 3"/>
+<rect class="node hw" x="70" y="222" width="160" height="66" rx="4"/>
+<text x="150" y="244" text-anchor="middle">DAC</text>
+<text class="muted" x="150" y="261" text-anchor="middle">MCP4728, hardware</text>
+<text class="warn" x="150" y="277" text-anchor="middle">not wired yet</text>
+<text class="zone-label" x="10" y="305">ANALOG</text>
+<path class="wire" d="M150 288V320"/>
+<rect class="node" x="70" y="320" width="160" height="54" rx="4"/>
+<text x="150" y="344" text-anchor="middle">CV out</text>
+<text class="muted" x="150" y="362" text-anchor="middle">0 to 3.3 V</text>
+</svg>
+</div>
+</figure>
+
+<h2 id="measured">What is measured</h2>
+<p>The Pico 2 W firmware, flashed and run on 2026-12-06, received frames over a USB cable:</p>
+<div class="table"><table>
+<thead><tr><th>sender</th><th>samples</th><th>lost, late</th><th>round trip</th></tr></thead>
+<tbody>
+<tr><td>a Raspberry Pi 4, 15 s at 1 kHz on 4 channels plus a gate</td><td class="num">14,992</td><td class="num">0, 0</td><td class="num">0.51 ms median</td></tr>
+<tr><td>Chrome on a Mac, through the browser serial page</td><td class="num">887 frames</td><td class="num">0, 0</td><td class="num">0.59 ms</td></tr>
+</tbody></table></div>
+<p>Every I2C write reported an error in both runs, as expected: no DAC board was attached.</p>
+
+<h2 id="dac">The DAC</h2>
+<ul>
+<li><strong>MCP4728:</strong> 4 channels, 12 bit, on I2C. That is 4,096 steps, about 0.8 mV each over 0 to 3.3 V.</li>
+<li><strong>Range:</strong> 0 V up to 3.3 V on the 3.3 V supply. Stay on 3.3 V: on 5 V the board's I2C pull-ups may put 5 V on the Pico's pins.</li>
+<li><strong>Eurorack levels</strong> (0 to 10 V, or ±5 V) need an op-amp stage after the DAC. None has been built.</li>
+<li><strong>Gates</strong> leave on four Pico pins at 3.3 V logic, not through the DAC.</li>
+</ul>
+
+<h2 id="wiring">Wiring to a Pico 2 W</h2>
+<p>Written before the board arrived, not yet wired.</p>
+<div class="table"><table>
+<thead><tr><th>Pico 2 W pin</th><th>signal</th><th>board pin</th></tr></thead>
+<tbody>
+<tr><td>36, 3V3 OUT</td><td>3.3 V supply, and the full scale with the VDD reference</td><td>VCC</td></tr>
+<tr><td>38 (or any GND)</td><td>ground</td><td>GND</td></tr>
+<tr><td>6, GP4</td><td>I2C0 SDA</td><td>SDA</td></tr>
+<tr><td>7, GP5</td><td>I2C0 SCL</td><td>SCL</td></tr>
+<tr><td>21, 22, 24, 25 (GP16 to GP19)</td><td>gates for event channels 0 to 3, 3.3 V logic</td><td>not on the board</td></tr>
+</tbody></table></div>
+<p>LDAC and RDY stay unconnected.</p>
+
+<h2 id="next">What comes next</h2>
+<ol>
+<li>Wire the MCP4728 board to the Pico.</li>
+<li>Measure the voltage accuracy, the timing and what the outputs do when the sender stops.</li>
+<li>Build an op-amp stage for Eurorack levels.</li>
+</ol>
+<p>The firmware, its build in a container, flashing and the full test record are in the repository: <a href="https://github.com/positron-studio/voltergeist/tree/main/firmware/pico">firmware/pico</a> and <a href="https://github.com/positron-studio/voltergeist/tree/main/hardware">hardware</a>.</p>
+</article>
