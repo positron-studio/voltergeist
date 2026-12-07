@@ -212,7 +212,11 @@ const dl = (d, label) => (d ? `<a href="/${d.to}" download>${label}</a> (${kb(st
   const uf2 = DOWNLOADS.find((d) => d.to.endsWith('.uf2'));
   const header = DOWNLOADS.find((d) => d.to === 'c/voltergeist.h');
   const vcv = DOWNLOADS.filter((d) => d.page === 'vcv');
-  page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: readFileSync(join(SRC, 'home.html'), 'utf8'), here: '' });
+  // The timing model's default picture, drawn here so the page shows it with JavaScript off.
+  const { draw, DEFAULTS } = await import('./site-src/timing-model.mjs');
+  const timing = draw(DEFAULTS);
+  const home = readFileSync(join(SRC, 'home.html'), 'utf8').replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result).replace('{{timing-miss}}', timing.late ? ' miss' : '');
+  page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over USB, serial or a network.', body: home, here: '' });
   const status = readFileSync(join(SRC, 'status.html'), 'utf8')
     .replace('{{uf2}}', uf2 ? dl(uf2, 'firmware') : 'built in a container')
     .replace('{{header}}', header ? dl(header, 'voltergeist.h') : '')
