@@ -1,6 +1,7 @@
-# On a tag v*: publishes voltergeist to npm with provenance through npm's trusted publishing (no token stored), unless
-# that version is on npm already, then makes the GitHub release with the C header attached. The release check installs
-# the tarball and uses it as a stranger would before anything is published.
+# On a tag v*: stages voltergeist on npm with provenance through npm's trusted publishing (no token stored), unless that
+# version is on npm already, then makes the GitHub release with the C header attached. The trusted publisher may only
+# stage: the version goes live when the owner approves it with 2FA (npmjs.com, Staged Packages, or npm stage approve).
+# The release check installs the tarball and uses it as a stranger would before anything is staged.
 name: publish
 on:
   push:
@@ -21,12 +22,13 @@ jobs:
       - name: the tag matches package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm test
-      # npm runs scripts/release-check.mjs first (prepublishOnly): pack, install, run, import, browser-safe.
-      - name: npm publish, unless this version is on npm already
+      # Pack, install, run, import, browser-safe. Explicit: prepublishOnly may not run for npm stage publish.
+      - run: npm run release-check
+      - name: npm stage publish, unless this version is on npm already
         run: |
           v=$(node -p "require('./package.json').version")
           if [ -n "$(npm view "voltergeist@$v" version 2>/dev/null)" ]; then echo "voltergeist@$v is on npm already"; exit 0; fi
-          npm publish --provenance --access public
+          npm stage publish --provenance --access public
       - name: the GitHub release, with c/voltergeist.h attached
         env:
           GH_TOKEN: ${{ github.token }}
