@@ -80,6 +80,38 @@ both peers on one machine.
 | audio as a modem | no | An audio cable is AC coupled and has no room for a frame format; carry CV as audio through a DC coupled interface instead |
 | RTP | no | voltergeist already has its own sequence numbers and clock; RTP around it adds 12 bytes and no behaviour |
 
+## MIDI SysEx and Bluetooth, noted 2026-12-08, not started
+
+Asked: *"Explain sysex. Other proto? Bt? Midi over bt?"*, then *"Can iphone be one? Or pico2?"*, then *"just add to plan
+for now"*. From the MIDI and Bluetooth specs, nothing run.
+
+**SysEx as a carrier.** `F0 7D <data> F7`: `7D` is the non-commercial maker id, data bytes are 7 bit, so every 7 bytes of
+a frame pack into 8 (about 14 % more). It rides any MIDI route (DIN, USB MIDI, a DAW port, BLE-MIDI, Web MIDI with the
+SysEx permission). DIN at 31,250 baud is about 3,125 bytes a second, roughly 400 samples a second for one channel.
+Worth it only when both ends speak voltergeist; standard gear already gets plain MIDI from `receive --midi`. Nothing
+goes to the Circuit untested. MIDI 2.0 UMP (SysEx8, Mixed Data Set) carries 8 bit data with no packing, over USB MIDI 2.0
+and Network MIDI 2.0, when gear supports it.
+
+**BLE-MIDI** is a standard (Apple, adopted by the MIDI Association): MIDI in BLE packets with millisecond timestamps,
+built into macOS, iOS, Android and Linux, partly Windows. Once paired it is an ordinary MIDI port. Connection intervals
+of 7.5 to 15 ms, so roughly 10 to 20 ms of latency; a few KB a second.
+
+Three ways, smallest first:
+
+1. **Plain MIDI out over a BLE-MIDI port, the iPhone as the instrument.** No code. Pair the iPhone with the M1
+   (Audio MIDI Setup, Bluetooth; on the phone GarageBand's Bluetooth MIDI Devices or a small app such as midimittr;
+   which side advertises, confirm on the devices). Then `receive --midi-cmd "midisend <port>"` on the M1 with
+   `send --gate` running: a note per gate in GarageBand. Measures what Bluetooth adds. Safari has no Web MIDI, so the
+   phone cannot run the Receive page's MIDI output.
+2. **The Pico 2 W as a BLE-MIDI device.** Its CYW43439 does BLE; the Pico SDK has BTstack, and open BLE-MIDI code for
+   the Pico W exists to port. It pairs with a phone or Mac like a Bluetooth synth and turns MIDI into its DAC outputs.
+3. **voltergeist frames over a custom BLE service**, Web Bluetooth in Chrome as the sender. Keeps the timing rules but
+   only our pages and firmware speak it. 20 to 244 bytes a notification.
+
+Before Bluetooth on the Pico, Wi-Fi UDP on the same chip is the cheaper step: voltergeist already speaks UDP everywhere,
+and the LAN round trip to the Pi measured 3 ms. Firmware builds in a container or on the M1 (this laptop kills locally
+compiled binaries). No DAC is wired yet, so outputs cannot be checked until the boards arrive.
+
 ## Not settled
 
 - Whether peer to peer beats the relay by as much as expected on real networks (two homes, a phone on 5G). The headless
