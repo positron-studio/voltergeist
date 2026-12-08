@@ -1,6 +1,6 @@
 {
   "name": "voltergeist",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Control voltage and timed events over the network, USB or serial, on a shared clock: the protocol, a JS library and command line tools",
   "keywords": [
     "cv",

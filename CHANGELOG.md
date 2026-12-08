@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+New features, no protocol change.
 
 - `relayRoom()`: the routing of a relay room for anyone writing a relay (sender to receivers, answers to the stream's
   owner so the clock stays end to end, the clash rule of PROTOCOL.md 2). Its first user is the keyed relay of the v2in
