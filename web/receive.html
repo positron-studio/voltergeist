@@ -54,6 +54,7 @@ import { createReceiver } from '../src/receiver.mjs';
 import { nowUs } from '../src/clock.mjs';
 import { cc14Unit as cc14, cc7, pitchBendUnit as pitchBend, noteOnUnit as noteOn, noteOffUnit as noteOff, to14, to7, sendable } from '../src/midi-encode.mjs';
 import { socketUrl, midiAccess, remember, perfMs } from './common.mjs';
+import { rtcCarrier } from './rtc.mjs';
 
 const $ = (s) => document.querySelector(s);
 const q = new URLSearchParams(location.search);
@@ -68,7 +69,7 @@ $('#cap').value = cap;
 $('#cap').oninput = (e) => { const v = Number(e.target.value); if (v > 0) cap = v; };
 
 // The test hook: every MIDI message this page produced, sent to a port or not.
-const vg = window.__vg = { conn, sent: [], last: {}, counts: {}, delayMs: DELAY_MS, get cap() { return cap; }, get output() { return out?.name ?? null; } };
+const vg = window.__vg = { get carrier() { return carrier(); }, get rtc() { return rtc ? { ...rtc.st } : null; }, conn, sent: [], last: {}, counts: {}, delayMs: DELAY_MS, get cap() { return cap; }, get output() { return out?.name ?? null; } };
 
 function emit(target, msgs, ts) {
   if (out) for (const m of msgs) { try { out.send(m, ts); } catch { /* port gone */ } }
@@ -139,15 +140,23 @@ function tick() {
   }
 }
 
+// ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames come peer to peer (web/rtc.mjs).
+const WANT_RTC = q.get('carrier') === 'webrtc' && !conn.url.includes(`//${location.host}/`);
+let rtc = null;
+const carrier = () => (rtc?.open ? 'webrtc' : 'relay');
+
 function connect() {
   conn.state = 'connecting';
   ws = new WebSocket(conn.url);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { conn.state = 'open'; };
+  rtc?.close();
+  rtc = WANT_RTC ? rtcCarrier({ ws, role: 'answer', onFrame: incoming }) : null;
+  ws.onopen = () => { conn.state = 'open'; rtc?.hello(); };
   ws.onclose = () => { conn.state = 'closed, retrying'; setTimeout(connect, 1000); };
-  ws.onmessage = (m) => {
-    if (typeof m.data === 'string') return;
-    const arrival = nowUs(), u8 = new Uint8Array(m.data);
+  ws.onmessage = (m) => { if (typeof m.data === 'string') rtc?.onSignal(m.data); else incoming(m.data); };
+}
+function incoming(data) {
+    const arrival = nowUs(), u8 = new Uint8Array(data);
     conn.messages++; conn.bytes += u8.length;
     const r = decode(u8);
     if (!r.ok) { conn.rejected[r.error] = (conn.rejected[r.error] ?? 0) + 1; return; }
@@ -157,9 +166,8 @@ function connect() {
     if (f.type === PING) { conn.pings++; send(encode({ type: PONG, stream: f.stream, seq: f.seq, clock: nowUs(), t0: f.clock, t1: arrival })); }
     else if (f.type === CLOCK || f.type === MAP) rx.handle(f, arrival, KEY);
     else if (f.type === SAMPLES || f.type === EVENTS) { rx.handle(f, arrival, KEY); age(f, arrival); }
-  };
 }
-const send = (b) => { if (ws?.readyState === 1) ws.send(b); };
+const send = (b) => { if (rtc?.open) rtc.send(b); else if (ws?.readyState === 1) ws.send(b); };
 
 // How old a frame's first sample or event is when it arrives, on the shared clock: the delay has to cover the worst of it.
 const ages = new Map();
@@ -246,7 +254,7 @@ function buildView(s) {
   return { sec, rows, sig: s.mapId + JSON.stringify(s.map), facts: sec.querySelector('.facts') };
 }
 function render() {
-  facts($('#conn'), [['connection', conn.state], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
+  facts($('#conn'), [['connection', conn.state], ['carrier', rtc && !rtc.open ? `relay (webrtc ${rtc.st.state})` : carrier()], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
     ['kB', (conn.bytes / 1024).toFixed(1)], ['rejected', Object.values(conn.rejected).reduce((a, b) => a + b, 0)], ['MIDI', conn.midi], ['output', out?.name ?? 'none']]);
   const seen = new Set();
   for (const s of rx.streams()) {

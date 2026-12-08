@@ -50,6 +50,7 @@ import { SIGNALS } from '../src/signals.mjs';
 import { midiParser } from '../src/midi-encode.mjs';
 import { isClash, pickStreamId } from '../src/clash.mjs';
 import { socketUrl, midiAccess, remember } from './common.mjs';
+import { rtcCarrier } from './rtc.mjs';
 
 const form = document.getElementById('f'), out = document.getElementById('out'), go = document.getElementById('go');
 const q = new URLSearchParams(location.search);
@@ -90,11 +91,14 @@ function start() {
   ws.binaryType = 'arraybuffer';
   const est = clockEstimator();
   const st = { frames: 0, samples: 0, events: 0, midiIn: 0, best: null, report: null, state: 'connecting', url: ws.url, clashes: [] };
-  const send = (b) => { if (ws.readyState === 1) ws.send(b); };
+  // ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames go peer to peer (web/rtc.mjs).
+  const rtc = q.get('carrier') === 'webrtc' && !ws.url.includes(`//${location.host}/`) ? rtcCarrier({ ws, role: 'offer', onFrame: incoming }) : null;
+  const carrier = () => (rtc?.open ? 'webrtc' : 'relay');
+  const send = (b) => { if (rtc?.open) rtc.send(b); else if (ws.readyState === 1) ws.send(b); };
   const batcher = sampleBatcher({ stream, mapId, map: map ?? samplesMap({ name: p.name, rate, channels: ['none'] }), k: num('batch'), redundant: num('redundant'),
     send: (b, f) => { st.frames++; st.samples += f.values.length - f.redundant; send(b); } });
-  // Over a WebSocket nothing is lost, so events go once (PROTOCOL.md 4.2 asks for twice on UDP).
-  const notes = eventSender({ stream: evStream, mapId: 1, send: (b, f) => { st.events += f.events.length; send(b); } });
+  // Over a WebSocket nothing is lost, so events go once. A data channel loses like UDP, so twice (PROTOCOL.md 4.2).
+  const notes = eventSender({ stream: evStream, mapId: 1, send: (b, f) => { st.events += f.events.length; send(b); if (rtc?.open) setTimeout(() => send(b), 5); } });
   let pingSeq = 0, clockSeq = 0, i = 0, t0 = 0;
   const sendMap = () => {
     if (map) send(encode({ type: MAP, stream, seq: batcher.nextSeq, clock: nowUs(), map: mapId, json: map }));
@@ -132,9 +136,9 @@ function start() {
   };
   listen();
 
-  ws.onmessage = (m) => {
-    if (typeof m.data === 'string') return;
-    const t3 = nowUs(), r = decode(new Uint8Array(m.data));
+  ws.onmessage = (m) => { if (typeof m.data === 'string') rtc?.onSignal(m.data); else incoming(m.data); };
+  function incoming(data) {
+    const t3 = nowUs(), r = decode(new Uint8Array(data));
     if (!r.ok) return;
     // A relay echoes this page's own frames and carries other pages' answers; only answers for this stream count.
     if (r.frame.type === PONG && r.frame.stream === stream) { const first = !st.best; st.best = est.pong(r.frame, t3); if (first) sendClock(); }
@@ -147,10 +151,10 @@ function start() {
       form.elements.stream.value = stream; st.clashes.push({ from, to: stream }); st.report = null;
       sendMap(); sendClock();
     }
-  };
+  }
   const timers = [];
   ws.onopen = () => {
-    st.state = 'sending'; t0 = nowUs(); sendMap();
+    st.state = 'sending'; t0 = nowUs(); sendMap(); rtc?.hello();
     timers.push(
       // Browsers clamp timers to about 4 ms; every due sample is made, stamped with its own clock. MIDI holds its last value.
       setInterval(() => {
@@ -166,7 +170,7 @@ function start() {
       setInterval(sendClock, 1000),
       setInterval(() => {
         const r = st.report;
-        show([['state', st.state], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
+        show([['state', st.state], ['carrier', rtc && !rtc.open ? `relay (webrtc ${rtc.st.state})` : carrier()], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
           ...(midi ? [['MIDI messages in', st.midiIn], ['channels', chans.map((c) => c.name).join(' ') || '-'], ['notes sent', st.events]] : []),
           ['stream id', st.clashes.length ? `${stream} (was ${st.clashes.at(-1).from}, a clash at the relay)` : stream], ['frames sent', st.frames], ['samples sent', st.samples],
           ['clock offset, ms', st.best ? (st.best.offset / 1000).toFixed(3) : '-'], ['round trip, ms', st.best ? (st.best.rtt / 1000).toFixed(3) : '-'],
@@ -176,8 +180,8 @@ function start() {
   };
   ws.onclose = () => { st.state = 'closed'; };
   // The test hook: feed MIDI bytes as if from a port, and read what was sent.
-  window.__vg = { st, midiIn, get stream() { return stream; }, get evStream() { return evStream; }, get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; } };
-  return { listen, stop() { timers.forEach(clearInterval); batcher.flush(); if (port) port.onmidimessage = null; ws.close(); } };
+  window.__vg = { st, midiIn, get carrier() { return carrier(); }, get rtc() { return rtc ? { ...rtc.st } : null; }, get stream() { return stream; }, get evStream() { return evStream; }, get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; } };
+  return { listen, stop() { timers.forEach(clearInterval); batcher.flush(); if (port) port.onmidimessage = null; rtc?.close(); ws.close(); } };
 }
 
 form.onsubmit = (e) => {

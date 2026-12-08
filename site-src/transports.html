@@ -8,9 +8,10 @@
 <tbody>
 <tr><td><a href="#udp">UDP</a></td><td>one frame per datagram</td><td>a LAN or Wi-Fi</td><td>send, receive, VCV RX and TX, the Pi receiver in C</td><td>laptop on Wi-Fi to a Pi on Ethernet, 0 lost</td></tr>
 <tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, <code>relay</code>, <code>bridge</code>, the Send and Receive pages</td><td>browser to browser through the public relay</td></tr>
+<tr><td><a href="#webrtc">WebRTC</a></td><td>one frame per data channel message</td><td>browser to browser, peer to peer</td><td>the Send and Receive pages, with <code>?carrier=webrtc</code></td><td>two pages on one machine, the handshake through the public relay</td></tr>
 <tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a cable</td><td>the Pico firmware, a Web Serial page in the repository</td><td>Pico 2 W over USB, 0 lost</td></tr>
 <tr><td><a href="#tcp">TCP</a></td><td>the same length prefix</td><td>a reliable link with no WebSocket</td><td>the JS library and the C header only</td><td>no tool uses it yet</td></tr>
-<tr><td><a href="#uart">raw UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td><td>never run on a wire</td></tr>
+<tr><td><a href="#uart">raw UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td><td>only in software tests, never between two devices</td></tr>
 </tbody></table></div>
 
 <h2 id="udp">UDP</h2>
@@ -19,20 +20,59 @@
 <li>One frame is one datagram. Keep a frame under about 1,200 bytes, so that it fits any path without being split into fragments.</li>
 <li>Datagrams can be lost, repeated or reordered. The receiver orders samples by their number, drops repeats, and plays each sample a fixed delay after its time.</li>
 <li>A sender can repeat the end of the previous frame in the next one, so one lost datagram costs nothing.</li>
-<li>There is no congestion control. The source sets the rate and the sender does not slow down.</li>
 <li>The clock is found over the same socket: the sender sends PING, the receiver answers PONG, and the sender tells it the offset in a CLOCK frame.</li>
 </ul>
-<p>Measured 2026-12-06: an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 30,006 samples, 0 lost. Late was 0.56 % at a 20 ms delay and 0.02 % at 40 ms.</p>
+<p>Measured 2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 8 channels at 1 kHz, 30 s a run:</p>
+<div class="table"><table>
+<thead><tr><th>receiver delay</th><th>lost</th><th>late</th><th>jitter</th><th>round trip</th></tr></thead>
+<tbody>
+<tr><td>20 ms</td><td>0 of 30,006</td><td>0.56 %</td><td>0.76 ms</td><td>3.0 ms</td></tr>
+<tr><td>40 ms</td><td>0 of 30,006</td><td>0.02 %</td><td>0.67 ms</td><td>3.0 ms</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Bandwidth:</strong> 4 channels at 1 kHz in frames of 10 samples is about 19 KB a second. Repeating the previous frame roughly doubles it (34 KB a second, measured on one machine).</li>
+<li><strong>Limits:</strong> no congestion control, so the sender does not slow down on a full link. No encryption and no authentication. A frame over 65,507 bytes cannot be one datagram.</li>
+</ul>
 
 <h2 id="websocket">WebSocket</h2>
 <p>For a browser, which cannot open a UDP socket, and for reaching a machine across the internet.</p>
 <ul>
 <li>One frame is one binary message, with no prefix.</li>
-<li>A relay room forwards each frame to everyone else in the room. The public relay is <code>wss://ws.positron.studio</code>. It has no authentication: anybody who knows a room's name can join it.</li>
-<li>Nothing is lost, but a lost packet underneath holds back everything after it. A sample that arrives after its play time is dropped, however reliably it came. The Receive page uses an 80 ms delay over a relay.</li>
-<li>A sender SHOULD bound its queue and drop the oldest samples rather than let the delay grow.</li>
+<li>A relay room forwards each frame to everyone else in the room. The public relay is <code>wss://ws.positron.studio</code>.</li>
+<li>Nothing is lost, but a lost packet underneath holds back everything after it. A sample that arrives after its play time is dropped, however reliably it came.</li>
 </ul>
-<p>Tested 2026-12-06: the Send and Receive pages in headless Chrome through the public relay, every frame checked (52 of 52).</p>
+<p>Measured through the public relay, both pages in one headless Chrome on an M2 Pro on Wi-Fi, four runs on 2026-12-06 and 2026-12-08:</p>
+<div class="table"><table>
+<thead><tr><th>first sample age at arrival</th><th>jitter</th><th>late at an 80 ms delay</th></tr></thead>
+<tbody>
+<tr><td>p50 34 to 46 ms, p95 48 to 88 ms, max 63 to 173 ms</td><td>3.2 to 10.2 ms</td><td>0 to 145 of about 3,000</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Delay:</strong> the Receive page plays 80 ms behind over a relay. Add <code>&amp;delay=150</code> if late climbs.</li>
+<li><strong>The public relay's limits, per connection:</strong> 1,000 messages a second (bursts to 2,000), 8 MiB a second, 1,000 KiB a message. Past them the relay closes the connection. A 1 kHz stream must send several samples a frame. The Send page sends 10.</li>
+<li><strong>Per room:</strong> 128 connections, one Receive page.</li>
+<li><strong>No authentication:</strong> anybody who knows a room's name can join it. Do not drive physical outputs from a public room.</li>
+</ul>
+
+<h2 id="webrtc">WebRTC</h2>
+<p>A data channel between two browsers. It goes peer to peer when the network allows, so the relay hop disappears, and it loses packets the way UDP does instead of waiting for them.</p>
+<ul>
+<li>Add <code>?carrier=webrtc</code> to both the Send and the Receive page. They meet in the relay room, which carries the handshake as text, and then send frames over the channel only.</li>
+<li>The channel is unordered with no retransmits. Events go twice, as on UDP.</li>
+<li>Both pages show the carrier in use. If the channel does not open, or closes, frames stay on the relay.</li>
+</ul>
+<p>Measured 2026-12-08, the same two pages in one headless Chrome on one machine, each against a relay run the same hour:</p>
+<div class="table"><table>
+<thead><tr><th>carrier</th><th>jitter</th><th>first sample age, max above p50</th><th>channel open after</th></tr></thead>
+<tbody>
+<tr><td>WebRTC</td><td>2.0 to 2.4 ms</td><td>8 to 10 ms</td><td>0.4 to 0.6 s</td></tr>
+<tr><td>relay</td><td>3.2 to 5.6 ms</td><td>21 to 44 ms</td><td></td></tr>
+</tbody></table></div>
+<p>Both peers were on one machine, so this shows the mechanism, not what a real network gains. 0 lost and 0 late in every run.</p>
+<ul>
+<li><strong>Limits:</strong> browsers only for now. Node, the Pi and VCV cannot join yet. One receiver per room.</li>
+<li><strong>No TURN server:</strong> a network or VPN that blocks UDP never opens the channel, and the pages stay on the relay.</li>
+</ul>
 
 <h2 id="serial">USB serial and other byte streams</h2>
 <p>A serial line carries bytes, not messages, so each frame gets its length in front of it.</p>
@@ -41,14 +81,21 @@
 <li>USB CDC serial delivers bytes intact and in order, so nothing more is needed.</li>
 <li>A wrong length cannot be recovered from. The reader stops, and the connection is closed and opened again.</li>
 </ul>
-<p>Tested: the Pico 2 W firmware over USB, 0 lost. The firmware and its Web Serial page are experimental and live in the repository, not on this site.</p>
+<p>Tested: the Pico 2 W firmware over USB, 0 lost and 0 late (2026-12-06). Its rate and delay over USB have not been measured. The firmware and its Web Serial page are experimental and live in the repository, not on this site.</p>
 
 <h2 id="tcp">TCP</h2>
-<p>The same length prefix as USB serial. The JS library (<code>encodeStream</code>, <code>streamReader</code>) and the C header read and write it. No tool opens a TCP connection yet.</p>
+<p>The same length prefix as USB serial. The JS library (<code>encodeStream</code>, <code>streamReader</code>) and the C header read and write it. No tool opens a TCP connection yet, so nothing is measured.</p>
 
 <h2 id="uart">Raw UART</h2>
 <p>A DIN or RS-485 line, or a UART between two boards, can corrupt bytes, and a corrupted length would misframe everything after it. Such a link adds a CRC-16 to each frame and encodes it with COBS, which leaves one zero byte as the separator. A corrupted frame is dropped, and the reader starts again at the next zero.</p>
-<p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement it. It has not been run on a wire.</p>
+<p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement it. It has been tested only in software, never between two real devices.</p>
+<p>A UART is slow, so it limits how much fits. Calculated, not measured, for frames of 10 samples (68 bytes on the line for 1 channel, 188 for 4):</p>
+<div class="table"><table>
+<thead><tr><th>line</th><th>bytes a second</th><th>1 channel</th><th>4 channels</th></tr></thead>
+<tbody>
+<tr><td>31,250 baud (MIDI DIN)</td><td>3,125</td><td>about 460 samples a second</td><td>about 165 a second each</td></tr>
+<tr><td>115,200 baud</td><td>11,520</td><td>about 1,690 a second</td><td>about 610 a second each</td></tr>
+</tbody></table></div>
 
 <h2 id="between">Moving between carriers</h2>
 <ul>

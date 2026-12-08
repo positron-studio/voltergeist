@@ -239,6 +239,7 @@ for (const t of PAGES) copy(`web/${t}.html`, `${t}.html`);
   if (!src.includes(from)) throw new Error(`web/common.mjs no longer has the line ${from}: update the copy-time patch in build.mjs`);
   write('common.mjs', src.replace(from, to));
 }
+copy('web/rtc.mjs', 'rtc.mjs');
 
 // The library: every src/ module the pages and the demo import, followed through their own imports. None may import node:.
 // A path is resolved as a URL would be: '../src/x' from a page at the root lands on /src/x.
@@ -254,6 +255,7 @@ for (const t of PAGES) copy(`web/${t}.html`, `${t}.html`);
   };
   for (const t of PAGES) scan(`${t}.html`, read(`web/${t}.html`));
   scan('common.mjs', read('web/common.mjs'));
+  scan('rtc.mjs', read('web/rtc.mjs'));
   scan('demo.mjs', readFileSync(join(SRC, 'demo.mjs'), 'utf8'));
   while (queue.length) { const f = queue.shift(); scan(f, read(f)); copy(f, f); }
   console.log(`src modules copied: ${[...seen].sort().join(' ')}`);

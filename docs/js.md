@@ -310,6 +310,7 @@ Over the relay it plays each sample 80 ms after it was made. If *late* climbs, a
 | `mode` | receive | `hold` (default) or `interpolate` across a lost sample |
 | `cap` | receive | MIDI values a second per channel, default 500 |
 | `source=midi`, `start` | send | start with the MIDI input chosen; start sending on load |
+| `carrier=webrtc` | both | after the handshake in the relay room, frames go peer to peer over a WebRTC data channel ([transports](/transports/#webrtc)) |
 
 Keep a sending tab in front: a background tab's timers slow to about once a second. Running the pages locally:
 `web/README.md`.

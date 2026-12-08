@@ -42,6 +42,7 @@
     "tools/",
     "web/*.html",
     "web/common.mjs",
+    "web/rtc.mjs",
     "web/serial.mjs",
     "web/serve.mjs",
     "vectors/*.json",
