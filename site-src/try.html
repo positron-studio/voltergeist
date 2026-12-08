@@ -1,34 +1,57 @@
 <article class="doc trypage">
 <h1>Try it</h1>
-<p>A sender and a receiver in one room, side by side. Press Start on the left, and the right plays what arrives.</p>
+<p id="lead">A sender and a receiver in one room, side by side. Press Start on the left, and the right plays what arrives.</p>
 <div class="seg" role="group" aria-label="Carrier">
 <button type="button" data-carrier="websocket" aria-pressed="true">WebSocket</button>
 <button type="button" data-carrier="webrtc" aria-pressed="false">WebRTC</button>
 </div>
 <p class="note" id="note"></p>
-<div class="halves">
+<div class="halves" id="halves">
 <iframe id="tx" title="Send" allow="midi"></iframe>
 <iframe id="rx" title="Receive" allow="midi"></iframe>
 </div>
-<p>On two devices: open the <a id="send-link" href="/send">Send page</a> on one and the <a id="receive-link" href="/receive">Receive page</a> on the other. Both links are in this room.</p>
+<p id="devices"></p>
 </article>
 <script type="module">
-// One room for both halves and for the two device links. Switching the carrier reloads both halves in the same room.
-const relay = 'wss://ws.positron.studio', room = `vg-${Math.random().toString(36).slice(2, 8)}`;
+// /try shows both halves in one room; /try?half=send or ?half=receive shows one, for a device of its own (a phone sends, a
+// laptop with the synth receives). The room and the relay come from the address when given, else a new random room.
+// The halves are /half-send and /half-receive (web/send.html and web/receive.html in the site's look), embedded.
+const p = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const relay = p.get('relay') || 'wss://ws.positron.studio', room = p.get('room') || `vg-${Math.random().toString(36).slice(2, 8)}`;
+const half = p.get('half') === 'send' || p.get('half') === 'receive' ? p.get('half') : '';
 const NOTE = {
   websocket: 'Through the relay at ws.positron.studio: each frame crosses the internet and back, even on one machine.',
   webrtc: 'Peer to peer, after the relay room has carried the handshake. On one machine this shows how it works, not what a network gains. A network that blocks UDP keeps the frames on WebSocket; each half shows the carrier in use.',
 };
-const $ = (id) => document.getElementById(id);
-function load(carrier) {
-  const q = new URLSearchParams({ relay, room });
+const link = (h, carrier, text) => {
+  const q = new URLSearchParams({ half: h, relay, room });
   if (carrier === 'webrtc') q.set('carrier', 'webrtc');
-  $('send-link').href = `/send?${q}`; $('receive-link').href = `/receive?${q}`;
-  q.set('embed', '1');
-  $('rx').src = `/receive?${q}`; $('tx').src = `/send?${q}`;
+  return Object.assign(document.createElement('a'), { href: `/try?${q}`, textContent: text });
+};
+function load(carrier) {
+  const q = new URLSearchParams({ relay, room, embed: '1' });
+  if (carrier === 'webrtc') q.set('carrier', 'webrtc');
+  if (half !== 'receive') $('tx').src = `/half-send?${q}`;
+  if (half !== 'send') $('rx').src = `/half-receive?${q}`;
   $('note').textContent = NOTE[carrier];
   for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.carrier === carrier));
+  const other = half === 'send' ? 'receive' : 'send';
+  $('devices').replaceChildren(...(half
+    ? [`Room ${room}. Open the `, link(other, carrier, other === 'send' ? 'sender' : 'receiver'), ' on the other device, or ', link('', carrier, 'both halves here'), '.']
+    : [`On two devices, room ${room}: open the `, link('send', carrier, 'sender'), ' on one and the ', link('receive', carrier, 'receiver'), ' on the other.']));
+}
+if (half) {
+  $('halves').classList.add('one');
+  (half === 'send' ? $('rx') : $('tx')).remove();
+  $('lead').textContent = half === 'send' ? 'The sender. Press Start; the receiver on the other device plays what arrives.' : 'The receiver. It plays what the sender in this room sends.';
 }
 for (const b of document.querySelectorAll('.seg button')) b.onclick = () => load(b.dataset.carrier);
-load(new URLSearchParams(location.search).get('carrier') === 'webrtc' ? 'webrtc' : 'websocket');
+load(p.get('carrier') === 'webrtc' ? 'webrtc' : 'websocket');
+// Each half as tall as its content (same origin), so a receiver that grows with its streams is never cut off.
+setInterval(() => {
+  for (const f of document.querySelectorAll('.halves iframe')) {
+    const h = f.contentDocument?.body?.scrollHeight;
+    if (h) f.style.height = `${h + 24}px`;
+  }
+}, 300);
 </script>

@@ -7,8 +7,8 @@ Three pages that run in the browser with nothing to install, each a real connect
 - `serial.html`: frames over a USB cable to a Pico 2 W running `firmware/pico/` (Chrome or Edge on a desktop). Experimental,
   not on the website.
 
-The website serves send and receive at https://voltergeist.positron.studio/send and `/receive`, in a relay room picked
-at random. How to use them, their URL parameters and the recipes: [JS](../docs/js.md#browser-pages).
+The website shows both pages side by side at https://voltergeist.positron.studio/try, in a relay room picked at
+random, and one of them alone with `?half=send` or `?half=receive` for a device of its own. How to use them, their URL parameters and the recipes: [JS](../docs/js.md#browser-pages).
 
 ## Run them locally
 

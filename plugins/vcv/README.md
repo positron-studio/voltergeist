@@ -124,7 +124,7 @@ $ node tools/relay.mjs --room <room> --port 9100
 ```
 
 Then open the Receive page in the same room:
-`https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>`.
+`https://voltergeist.positron.studio/try?half=receive&relay=wss://ws.positron.studio&room=<room>`.
 
 ### A browser into RX
 

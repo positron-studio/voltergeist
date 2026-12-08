@@ -16,8 +16,9 @@ export function pairUrl(other, wsUrl, params = new URLSearchParams(location.sear
   const q = new URLSearchParams();
   if (m) { q.set('relay', m[1]); q.set('room', decodeURIComponent(m[2])); }
   for (const k of ['carrier']) if (params.get(k)) q.set(k, params.get(k));
-  const page = location.pathname.endsWith('.html') ? `${other}.html` : `/${other}`;
-  return q.size ? `${page}?${q}` : page;
+  // a repository page (web/serve.mjs, tools/bridge.mjs) links its sibling file; the site has both halves on /try
+  if (!location.pathname.endsWith('.html')) { q.set('half', other); return `/try?${q}`; }
+  return q.size ? `${other}.html?${q}` : `${other}.html`;
 }
 export const roomOf = (wsUrl) => decodeURIComponent(wsUrl.match(/\/room\/([^/]+)\/ws$/)?.[1] ?? 'local');
 

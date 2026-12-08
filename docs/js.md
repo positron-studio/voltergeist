@@ -280,13 +280,12 @@ minimal-receive: udp 39211, delay 20 ms
 
 ## Browser pages
 
-Two pages built on this library, served by the website at `/send` and `/receive`, nothing to install:
+On the website: https://voltergeist.positron.studio/try shows the two pages side by side in one random relay room,
+with a WebSocket or WebRTC switch. `?half=send` or `?half=receive` shows one of them alone, for a device of its own; the
+links under the halves carry the room. Nothing to install:
 
 - [Send](../web/send.html): a test signal (four channels at 1 kHz) or a MIDI input, into a relay room.
 - [Receive](../web/receive.html): plays a room's frames out, shows each channel, and sends them to a MIDI output.
-
-On the website the two links on this page share one random relay room, so they find each other. To use another
-device, copy a page's address to it: the room is in it.
 
 Tested 2026-12-06: `node web/check.mjs` runs both pages in headless Chrome through the public relay and checks every
 frame (52 of 52).

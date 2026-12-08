@@ -63,7 +63,7 @@ const PAGES = ['send', 'receive'];
 const SITE = new Map([
   ...DOCS.map((d) => [d.src, `/${d.path}/`]),
   ...DOCS.filter((d) => d.src.endsWith('README.md')).map((d) => [dirname(d.src) === '.' ? null : `${dirname(d.src)}/`, `/${d.path}/`]).filter(([k]) => k),
-  ...PAGES.map((t) => [`web/${t}.html`, `/${t}`]),
+  ...PAGES.map((t) => [`web/${t}.html`, `/try?half=${t}`]),
   ['vectors/', '/protocol/#test-files'], ['LICENSE', '/licence.txt'],
   ...DOWNLOADS.map((d) => [d.from, `/${d.to}`]),
   ...PICTURES.map((p) => [p, `/${p}`]),
@@ -242,8 +242,13 @@ for (const t of PAGES) {
   const style = src.match(/<style>([\s\S]*?)<\/style>/)[1].split('\n').filter((l) => l.trim() && !OWN_LOOK.test(l))
     .join('\n').replaceAll('var(--mute)', 'var(--dim)').replaceAll('var(--bar)', 'var(--accent)');
   const main = src.match(/<main>([\s\S]*?)<\/main>/)[1], scripts = src.slice(src.indexOf('</main>') + 7, src.indexOf('</body>'));
-  page({ path: t, file: `${t}.html`, url: `/${t}`, here: '', title: TEST_PAGES[t][0], description: TEST_PAGES[t][1],
+  page({ path: t, file: `half-${t}.html`, url: `/try?half=${t}`, here: '', title: TEST_PAGES[t][0], description: TEST_PAGES[t][1],
     body: `<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>\n<style>${style}\n</style>\n<article class="doc testpage">${main}</article>\n${scripts}` });
+  // /send and /receive were pages of their own until 2026-12-08: they forward to /try's half, keeping every parameter.
+  const to = `/try?half=${t}`;
+  write(`${t}.html`, `<!doctype html><meta charset="utf-8"><title>voltergeist</title><meta name="robots" content="noindex"><link rel="canonical" href="${to}">
+<meta http-equiv="refresh" content="0; url=${to}"><script>location.replace('${to}' + (location.search ? '&' + location.search.slice(1) : '') + location.hash);</script>
+<p><a href="${to}">voltergeist: Try it</a></p>\n`);
 }
 {
   const from = "if (!relay) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;";

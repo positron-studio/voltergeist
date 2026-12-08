@@ -262,8 +262,9 @@ html { scroll-padding-top: 32px; }
 .trypage .seg button:last-child { border-radius: 0 var(--r) var(--r) 0; }
 .trypage .seg button[aria-pressed="false"] { background: transparent; color: var(--accent); }
 main .doc.trypage > div.halves.halves { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
-.trypage iframe { width: 100%; height: 820px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
-@media (max-width: 900px) { main .doc.trypage > div.halves.halves { grid-template-columns: 1fr; } .trypage iframe { height: 680px; } }
+.trypage iframe { width: 100%; height: 480px; align-self: start; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+main .doc.trypage > div.halves.one { grid-template-columns: 1fr; max-width: var(--read); }
+@media (max-width: 900px) { main .doc.trypage > div.halves.halves { grid-template-columns: 1fr; } }
 .embed header.top, .embed footer.foot, .embed .testpage > h1, .embed .testpage > p { display: none; }
 .embed main { padding-top: 12px; padding-bottom: 12px; }
 

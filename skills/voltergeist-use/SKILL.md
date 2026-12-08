@@ -28,7 +28,7 @@ Commands below marked RUN were run on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9)
 | out to an MCP4728 DAC on a Pi | `receive --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3` (never wired: experimental) |
 | a browser page into one local UDP receiver, no internet | `npx voltergeist bridge --to 127.0.0.1:9100`, open `http://127.0.0.1:8090/` (RUN: answers 302 to the page) |
 | UDP (VCV, send, a Pi) to or from a browser or across the internet | `npx voltergeist relay --room <room> --port 9100 [--to host:port]` (RUN against a local room server) |
-| browser to browser, nothing installed | `https://voltergeist.positron.studio/send` and `/receive`, same `relay` and `room` |
+| browser to browser, nothing installed | `https://voltergeist.positron.studio/try` (both halves), or `?half=send` and `?half=receive` on two devices, same `relay` and `room` |
 | clamp or slew a channel before any output | `receive --limit 0:0..5@20=0,cutoff:-1..1` (`ch:lo..hi@slew=start`); software, not electrical protection |
 
 ## Recipes
@@ -50,8 +50,8 @@ npx voltergeist relay --room <room> --port 9100                       # TX (at 1
 npx voltergeist relay --room <room> --port 9101 --to 127.0.0.1:9100   # the room into RX on 9100
 ```
 
-Pages for that room: `https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>` and the
-same with `/send`. Two relays in one room, one per direction, is what was run (RUN, local room server: 6,003 samples,
+Pages for that room: `https://voltergeist.positron.studio/try?half=receive&relay=wss://ws.positron.studio&room=<room>` and the
+same with `half=send`. Two relays in one room, one per direction, is what was run (RUN, local room server: 6,003 samples,
 0 lost, 0 late at `--delay 60`).
 
 **Offline relay.** `node web/serve.mjs --port 8091` is a room server on this machine (`/room/<room>/ws`); point the
