@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `relayRoom()`: the routing of a relay room for anyone writing a relay (sender to receivers, answers to the stream's
+  owner so the clock stays end to end, the clash rule of PROTOCOL.md 2). Its first user is the keyed relay of the v2in
+  CV test.
 - Several receivers on a LAN: `send --to <multicast group>` and `receive --group <group>`. The sender keeps a clock
   estimate per receiver, sends each its own CLOCK (PROTOCOL.md 6.5) and prints a line per receiver. Tested with two
   receivers in containers.

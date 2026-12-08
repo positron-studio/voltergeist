@@ -340,6 +340,9 @@ If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs 
 - **Sending:** `sampleBatcher` (`push(values, clock)`, a frame every k samples), `eventSender`, `SIGNALS`, `prng`.
 - **Clashes:** on a relay's HELLO of role 4 for one of its ids (`isClash(frame, ids)`), a sender takes a new id
   (`pickStreamId`), calls `setStream` on its batcher and sends its map again. `clashGuard` is the relay's side.
+- **Relays:** `relayRoom()` says where each frame goes in a relay room: a sender's frames to the receivers, a PONG or
+  REPORT back to the sender of that stream id, a later sender on an id refused with a clash HELLO. `join(key, role)` with
+  role `send`, `recv` or `both`, `leave(key)`, `route(from, bytes)` returns `[{ to, bytes }]`. It opens no sockets.
 - **Clock:** `nowUs`, `clockEstimator`.
 - **Receiving:** `createReceiver`, `samplePlayout`, `eventPlayout`, `streamStats` (the counts a REPORT carries).
 - **Limits:** `channelLimit`, `parseLimits`, `limitsFor`.
