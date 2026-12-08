@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+The protocol gains one rule (MAP nesting), so this is a minor version.
 
 - `encode` throws instead of writing a frame a reader rejects (NaN or infinite values or clock, decreasing offsets, a
   bad map), as the C encoder refuses. Such a frame used to be sent and then dropped at the receiver, where it read as
   loss. The check decodes the frame just written: about 0.45 us a frame.
 - The protocol limits a MAP's JSON to 32 levels of nesting (PROTOCOL.md 4.3); JS now rejects deeper as `json`, as C
   did. Vectors `map-depth-32` (valid) and `map-depth-33` (reject) pin it in both.
+- The skills and README say `npx voltergeist <tool>` first; the README has a Get it table (npm, the browser through
+  jsDelivr `+esm`, the C header from the GitHub release).
 
 ## 0.1.0
 
