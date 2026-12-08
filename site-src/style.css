@@ -71,6 +71,9 @@ blockquote p { color: var(--dim); }
 .lede-small { font-size: 17px; }
 
 .table { overflow-x: auto; margin: 0 0 18px; }
+/* A table in a page fills the reading width, as the text and the command boxes do. */
+.doc > .table { max-width: var(--read); }
+.doc > .table > table { width: 100%; }
 table { border-collapse: collapse; font-size: 14px; line-height: 1.45; }
 th, td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
 td { color: var(--fg2); }
@@ -220,8 +223,10 @@ svg .warn { fill: var(--warn); font-size: 10px; }
 
 /* Copy buttons on code blocks (copy.mjs): plain text, top right, outside the block's own scroll. */
 .codebox { position: relative; }
-.codebox .copy { position: absolute; top: 6px; right: 6px; font: 11px var(--mono); color: var(--dim); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 2px 8px; cursor: pointer; }
-.codebox .copy:hover, .codebox .copy:focus-visible { color: var(--accent); border-color: var(--accent); }
+/* Plain text, upper case, level with the code's first line (pre: 12px 14px of padding, 13px at 1.5); centred in a one line box. */
+.codebox .copy { position: absolute; top: 12px; right: 14px; font: 11px/19.5px var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dim); background: var(--card); border: 0; padding: 0; cursor: pointer; }
+.codebox.one .copy { top: 50%; transform: translateY(-50%); }
+.codebox .copy:hover, .codebox .copy:focus-visible { color: var(--accent); }
 
 /* A jump to an in-page link stops with room above the heading, level with the contents list's first line. */
 html { scroll-padding-top: 32px; }
