@@ -316,8 +316,9 @@ Keep a sending tab in front: a background tab's timers slow to about once a seco
 
 ### Out to Ableton Live over MIDI
 
-**State:** built, **not yet tested in Live.** `node web/check.mjs` checks the MIDI bytes the receive page makes for a
-known stream, with no MIDI port and no Live.
+**Tested in Live 11 from the command line** (2026-12-07): `receive --midi-cmd "midisend IAC"` played every note, and a
+knob mapped Absolute (14-bit) read all 16,384 steps ([CLI](cli.md#receive)). **This page itself has not been run into
+Live yet**; `node web/check.mjs` checks the MIDI bytes it makes, with no MIDI port.
 
 1. On the Mac with Live, switch the IAC Driver on: Audio MIDI Setup, Window, Show MIDI Studio, IAC Driver, *Device is
    online*.

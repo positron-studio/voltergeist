@@ -14,13 +14,15 @@ CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Daisy Seed, 
 ## Get it
 
 Copy the one header into your project and commit it. There is no build system to add and no package to install.
+Every release on GitHub carries it.
 
 ```sh
-curl -O https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/c/voltergeist.h
+curl -LO https://github.com/positron-studio/voltergeist/releases/download/v0.1.0/voltergeist.h
 ```
 
-- That URL is the header inside the npm release 0.1.0, so the version is pinned. It is the same file at
-  `node_modules/voltergeist/c/voltergeist.h` in a project that installed the package.
+- `releases/latest/download/voltergeist.h` is the newest release. The releases:
+  https://github.com/positron-studio/voltergeist/releases
+- The same file is in the npm package, at `node_modules/voltergeist/c/voltergeist.h`.
 - The download on the website is the header on the main branch, which can be newer than the last release.
 - `VG_VERSION` is the protocol version (1), not the release.
 - No Arduino, PlatformIO, vcpkg or Conan package yet.
