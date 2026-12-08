@@ -248,4 +248,10 @@ html { scroll-padding-top: 32px; }
 .testpage table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .testpage td { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .testpage pre { font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.testpage .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 0 16px; }
+.testpage .facts div { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; min-width: 0; }
+.testpage .facts div.wide { grid-column: span 2; }
+.testpage .facts dt { font: 11px/1.4 var(--mono); color: var(--dim); margin: 0 0 4px; }
+.testpage .facts dd { margin: 0; font: 15px/1.35 var(--mono); color: var(--fg); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .testpage .facts { grid-template-columns: repeat(2, 1fr); } }
 
