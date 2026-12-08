@@ -140,6 +140,9 @@ ok('map-samples', 'a samples stream map', mapFrame(7, 1, 1003, mapS), { type: 3,
 ok('map-events', 'an events stream map with a non ASCII name', mapFrame(8, 4, 23, mapE), { type: 3, stream: 8, seq: 23, clock: CLOCK, map: 4, json: mapE });
 const mapL = { name: 'buchla', kind: 'samples', rate: 500, format: 'f32', channels: [
   { name: 'pitch', unit: 'V', min: -5, max: 5, clamp: [0, 4], slew: 20 }, { name: 'cutoff', unit: 'V', clamp: [-1.5, 10] }, { name: 'free' }] };
+// The deepest a MAP may nest: the outer object and 31 arrays under an unknown key (PROTOCOL.md 4.3).
+const mapDeep = { name: 'deep', kind: 'events', channels: [{ name: 'a' }], x: JSON.parse('[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]') };
+ok('map-depth-32', 'JSON nested 32 deep, the outer object counting 1: the most a MAP may nest', mapFrame(9, 1, 0, mapDeep), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 1, json: mapDeep });
 ok('map-limits', 'safety limits: clamp [lo, hi] and slew in channel units per second, applied by the receiver before any output',
   mapFrame(9, 2, 0, mapL), { type: 3, stream: 9, seq: 0, clock: CLOCK, map: 2, json: mapL });
 const mapH = { name: 'steps', kind: 'samples', rate: 100, format: 'f32', channels: [
@@ -260,6 +263,7 @@ no('map-bom', 'a MAP whose JSON starts with a UTF-8 BOM: U+FEFF is not JSON whit
   (() => { const t = '{"name":"x","kind":"events","channels":[{"name":"a"}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length + 3).raw(0xef, 0xbb, 0xbf).text(t); })(), 'json');
 no('map-min-infinite', 'min 1e999 parses as infinity: min, max and voct are finite numbers',
   (() => { const t = '{"name":"x","kind":"events","channels":[{"name":"a","min":1e999}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length).text(t); })(), 'map');
+no('map-depth-33', 'JSON nested 33 deep, one level more than a MAP may nest', mapFrame(9, 1, 0, { name: 'deep', kind: 'events', channels: [{ name: 'a' }], x: JSON.parse('[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]') }), 'json');
 no('map-rate-0', 'rate 0', mapFrame(1, 1, 0, { name: 'x', kind: 'samples', rate: 0, format: 'f32', channels: [{ name: 'a' }] }), 'map');
 no('map-rate-infinite', 'rate 1e999 parses as infinity: rate is a finite number above 0',
   (() => { const t = '{"name":"x","kind":"samples","rate":1e999,"format":"f32","channels":[{"name":"a"}]}'; return head(0, 3, 1, 0).u16(1).u16(t.length).text(t); })(), 'map');

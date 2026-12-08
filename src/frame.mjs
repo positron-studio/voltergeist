@@ -54,7 +54,15 @@ function bodySize(f) {
   }
 }
 
+// Throws rather than write a frame a reader rejects (NaN or infinite values, decreasing offsets, a bad map), as the C
+// encoder refuses: otherwise the frame is dropped at the receiver and reads as loss.
 export function encode(f) {
+  const buf = write(f), r = decode(buf);
+  if (!r.ok) fail(`encode: a reader would reject this frame (${r.error})`);
+  return buf;
+}
+
+function write(f) {
   const ext = f.ext;
   if (ext && (ext.data.length % 4 || ext.data.length / 4 > 0xffff)) fail('extension data must be whole 32 bit words');
   let flags = ext ? FLAG_EXT : 0;
@@ -127,6 +135,20 @@ export function encode(f) {
 }
 
 const no = (error) => ({ ok: false, error });
+
+// Objects and arrays nested in a MAP, the outer object counting 1 (PROTOCOL.md 4.3). Iterative: no recursion to overflow.
+export const JSON_DEPTH = 32;
+function jsonDepth(x) {
+  let max = 0;
+  const stack = [[x, 1]];
+  while (stack.length) {
+    const [v, d] = stack.pop();
+    if (v === null || typeof v !== 'object') continue;
+    if (d > max) max = d;
+    for (const c of Object.values(v)) stack.push([c, d + 1]);
+  }
+  return max;
+}
 
 // Offsets must start at 0 (samples) and never decrease.
 function offsetsOk(list, first0) {
@@ -232,7 +254,7 @@ export function decode(input) {
       if (len !== o + MAP_BODY + L) return no('length');
       let json;
       try { json = JSON.parse(utf8.decode(buf.subarray(o + MAP_BODY))); } catch { return no('json'); }
-      if (!json || typeof json !== 'object' || Array.isArray(json)) return no('json');
+      if (!json || typeof json !== 'object' || Array.isArray(json) || jsonDepth(json) > JSON_DEPTH) return no('json');
       if (validateMap(json)) return no('map');
       Object.assign(f, { map, json });
       return { ok: true, frame: f };

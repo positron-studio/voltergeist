@@ -537,6 +537,8 @@ static void map_tests(void) {
     } else if (!strcmp(v->name, "map-duplicate-keys")) { /* the last of each key, inside the channel too */
       CHECK(info.kind == VG_KIND_EVENTS && info.channels == 1);
       CHECK(vg_map_channel(v->json, v->json_len, 0, &ch) == VG_OK && ch.name_len == 4 && !memcmp(ch.name, "gate", 4));
+    } else if (!strcmp(v->name, "map-depth-32")) { /* the deepest JSON a MAP may nest, the outer object counting 1 */
+      CHECK(info.kind == VG_KIND_EVENTS && info.channels == 1);
     } else {
       CHECK(info.kind == VG_KIND_EVENTS && info.channels == 3);
     }

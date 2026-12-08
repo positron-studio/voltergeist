@@ -397,6 +397,8 @@ Two more rules for the JSON:
   overwrites it, which needs no memory of the other keys. A writer SHOULD NOT write a key twice.
 - **A byte order mark** has no special meaning. U+FEFF (`EF BB BF`) is not JSON whitespace, so a MAP whose JSON
   starts with one is a reject (`json`). RFC 8259 section 8.1 says a writer MUST NOT add one. Nothing has to strip it.
+- **Nesting** is at most **32** objects and arrays deep, the outer object counting 1. Deeper is a reject (`json`), so a
+  reader with a fixed stack and one with none judge every MAP alike. A map needs 3.
 
 **Map ids are immutable.** Within a stream, a sender MUST NOT send different JSON under a map id it has used.
 

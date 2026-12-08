@@ -46,6 +46,15 @@ test('the encoder refuses frames the spec forbids', () => {
   assert.equal(decode(encode({ ...base, map: 0, redundant: 0 })).frame.map, 0); // map id 0: no map, raw values
   assert.throws(() => encode({ ...base, channels: 2 }));
   assert.throws(() => encode({ ...base, ext: { type: 1, data: new Uint8Array(3) } }), /32 bit/);
+  // A frame a reader rejects is refused here, not dropped at the receiver where it reads as loss (as the C encoder).
+  assert.throws(() => encode({ ...base, values: [[0], [NaN], [0]] }), /reject this frame \(value\)/);
+  assert.throws(() => encode({ ...base, values: [[0], [Infinity], [0]] }), /\(value\)/);
+  assert.throws(() => encode({ ...base, clock: NaN }), /\(clock\)/);
+  assert.throws(() => encode({ ...base, offsets: [0, 20, 10] }), /\(offsets\)/);
+  const ev = (offsets) => ({ type: EVENTS, stream: 1, seq: 0, clock: 0, map: 1, redundant: 0, events: offsets.map((offset) => ({ offset, channel: 0, kind: 1, value: 1 })) });
+  assert.ok(encode(ev([0, 5, 5])));
+  assert.throws(() => encode(ev([5, 0])), /\(offsets\)/);
+  assert.throws(() => encode({ ...ev([0]), events: [{ offset: 0, channel: 0, kind: 1, value: NaN }] }), /\(value\)/);
 });
 
 test('integer formats clamp on encode instead of wrapping', () => {

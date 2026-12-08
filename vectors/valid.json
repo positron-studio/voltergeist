@@ -2015,6 +2015,90 @@
   }
  },
  {
+  "name": "map-depth-32",
+  "about": "JSON nested 32 deep, the outer object counting 1: the most a MAP may nest",
+  "hex": "100309000000000002c9870e5da2184301007d007b226e616d65223a2264656570222c226b696e64223a226576656e7473222c226368616e6e656c73223a5b7b226e616d65223a2261227d5d2c2278223a5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b315d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d7d",
+  "frame": {
+   "type": 3,
+   "stream": 9,
+   "seq": 0,
+   "clock": 1733480000123456.5,
+   "map": 1,
+   "json": {
+    "name": "deep",
+    "kind": "events",
+    "channels": [
+     {
+      "name": "a"
+     }
+    ],
+    "x": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             [
+              [
+               [
+                [
+                 [
+                  [
+                   [
+                    [
+                     [
+                      [
+                       [
+                        [
+                         [
+                          [
+                           [
+                            [
+                             [
+                              [
+                               [
+                                [
+                                 [
+                                  [
+                                   1
+                                  ]
+                                 ]
+                                ]
+                               ]
+                              ]
+                             ]
+                            ]
+                           ]
+                          ]
+                         ]
+                        ]
+                       ]
+                      ]
+                     ]
+                    ]
+                   ]
+                  ]
+                 ]
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   }
+  }
+ },
+ {
   "name": "map-limits",
   "about": "safety limits: clamp [lo, hi] and slew in channel units per second, applied by the receiver before any output",
   "hex": "100309000000000002c9870e5da218430200cd007b226e616d65223a22627563686c61222c226b696e64223a2273616d706c6573222c2272617465223a3530302c22666f726d6174223a22663332222c226368616e6e656c73223a5b7b226e616d65223a227069746368222c22756e6974223a2256222c226d696e223a2d352c226d6178223a352c22636c616d70223a5b302c345d2c22736c6577223a32307d2c7b226e616d65223a226375746f6666222c22756e6974223a2256222c22636c616d70223a5b2d312e352c31305d7d2c7b226e616d65223a2266726565227d5d7d",

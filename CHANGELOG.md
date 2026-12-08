@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `encode` throws instead of writing a frame a reader rejects (NaN or infinite values or clock, decreasing offsets, a
+  bad map), as the C encoder refuses. Such a frame used to be sent and then dropped at the receiver, where it read as
+  loss. The check decodes the frame just written: about 0.45 us a frame.
+- The protocol limits a MAP's JSON to 32 levels of nesting (PROTOCOL.md 4.3); JS now rejects deeper as `json`, as C
+  did. Vectors `map-depth-32` (valid) and `map-depth-33` (reject) pin it in both.
+
 ## 0.1.0
 
 The first published version. The protocol is a draft (PROTOCOL.md, v1): until 1.0 a minor version may change it.

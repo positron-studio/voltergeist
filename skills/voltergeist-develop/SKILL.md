@@ -24,7 +24,7 @@ Docker is up and these images exist locally (built 2026-12-06):
 
 Mount the repository read-only and work in a copy unless the job is to write build output.
 
-**C core** (RUN: `8892 passed, 0 failed`, then `39 of 39 ... 373 steps, 0 failed`):
+**C core** (RUN 2026-12-08: `9201 passed, 0 failed`, then `39 of 39 ... 373 steps, 0 failed`):
 
 ```sh
 docker run --rm -v "$PWD":/repo:ro vgr-build sh -c 'cp -rp /repo/c /tmp/c && cp -rp /repo/vectors /tmp/vectors \

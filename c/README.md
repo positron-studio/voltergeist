@@ -62,7 +62,7 @@ Three sizes can be set before the implementation include:
 | --- | --- | --- |
 | `VG_CLOCK_KEEP` | pongs the clock estimator keeps | 120, as the reference |
 | `VG_EVENT_SEEN` | event seqs remembered to drop repeats | 256. The reference keeps 4096. |
-| `VG_JSON_DEPTH` | how deep a MAP's JSON may nest | 32 |
+| `VG_JSON_DEPTH` | how deep a MAP's JSON may nest | 32, the protocol's limit: raised, it accepts maps every other reader rejects |
 
 ## Decode a frame
 
@@ -200,18 +200,16 @@ cd c && make test     # the vectors and the 39 behavioural traces, -std=c99 -Wal
 make example          # example.c, the smallest encode and decode
 ```
 
-8,892 checks and all 39 traces pass in an arm64 container (2026-12-07). The same C also builds as WebAssembly, a third
+9,201 checks and all 39 traces pass in an arm64 container (2026-12-08). The same C also builds as WebAssembly, a third
 check on a 32 bit target with no libc. That build is experimental and the pages use the JS library.
 
 ## Where it differs from the JS reference
 
-- A MAP's JSON may nest at most `VG_JSON_DEPTH` (32) deep here. JS accepts any depth.
 - Numbers in a MAP are read without `strtod`, so a value within a rounding step of the largest double may be judged
   finite where JS says infinite.
 - The event playout remembers the last 256 event seqs for repeats (JS 4096).
 - Both playouts have the capacity the caller gives them. JS has 16,384 samples and 4,096 events per stream. The
   full-buffer rules are the same.
-- The encoder refuses NaN and infinite numbers and out of order offsets, which the JS encoder writes without checking.
 - There is no receiver object here, so the SysEx policy is the caller's: drop a message whose first byte is F0 unless
   the owner allowed SysEx.
 - `vg_midi_at` walks the records from the first, so reading every message of a frame is
