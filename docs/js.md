@@ -114,37 +114,77 @@ receive: udp 0.0.0.0:39212, delay 20 ms, hold
 
 ## Receive and play
 
-`createReceiver` takes decoded frames and plays each stream out a fixed delay after its clock. `read` gives the values
-due now, as an output would ask for them every tick.
+`createReceiver` takes decoded frames and plays each stream out a fixed delay after its clock. An output asks it for
+what is due now: `read` for a sample stream, `due` for events. This one answers PING so the sender finds its clock, and
+sends every channel as OSC to port 9000 (Pure Data, Max, TouchDesigner).
 
 ```js
 import dgram from 'node:dgram';
-import { decode, createReceiver, nowUs } from 'voltergeist';
+import { decode, encode, createReceiver, oscOut, oscName, nowUs, PING, PONG } from 'voltergeist';
 
 const rx = createReceiver({ delay: 20_000 });          // play each sample 20 ms after its clock (microseconds)
 const sock = dgram.createSocket('udp4');
 sock.on('message', (msg, from) => {
-  const r = decode(new Uint8Array(msg));
-  if (r.ok) rx.handle(r.frame, nowUs(), `${from.address}:${from.port}`);
+  const arrival = nowUs(), r = decode(new Uint8Array(msg));
+  if (!r.ok) return;
+  const f = r.frame;
+  if (f.type === PING) {                                // answer, so the sender can find our clock
+    sock.send(encode({ type: PONG, stream: f.stream, seq: f.seq, clock: nowUs(), t0: f.clock, t1: arrival }), from.port, from.address);
+  } else rx.handle(f, arrival, `${from.address}:${from.port}`);
 });
 sock.bind(9100);
 
-setInterval(() => {                                    // an output would read this every tick
+// The output: OSC to Pure Data, Max or TouchDesigner on port 9000, changed values only, at most 200 a second per address.
+const osc = oscOut({ send: (bytes) => sock.send(bytes, 9000, '127.0.0.1') });
+
+// A tick every 2 ms on fixed deadlines, so the rate does not drift. A Node timer fires up to a few ms late; read(now)
+// gives the value for the moment it ran, and a missed deadline is skipped, not made up.
+const PERIOD = 2000;
+let next = nowUs(), ticks = 0, worst = 0, fired = 0;
+(function tick() {
+  const now = nowUs();
+  worst = Math.max(worst, now - next);
   for (const s of rx.streams()) {
-    const out = rx.read(s.key, s.id, nowUs());
-    if (out?.values) console.log(s.id, out.names.join(','), out.state, out.values.map((v) => v.toFixed(3)).join(' '));
+    if (!s.map) continue;
+    const base = `/${oscName(s.map.name)}/`;
+    if (s.map.kind === 'samples') {
+      const r = rx.read(s.key, s.id, now);
+      r?.values?.forEach((v, c) => osc.value(base + oscName(r.names[c]), v));
+    } else {
+      for (const { event: e } of rx.due(s.key, s.id, now)) { fired++; osc.event(base + oscName(e.name ?? `ch${e.channel}`), 'f', [e.value]); }
+    }
   }
-}, 250);
+  osc.tick(now);
+  ticks++;
+  next += PERIOD;
+  while (next <= now) next += PERIOD;                  // skip what was missed
+  setTimeout(tick, Math.max(0, next - nowUs()) / 1000);
+})();
+
+setInterval(() => {                                     // a status line once a second, apart from the output
+  console.log(`${ticks} ticks, worst ${(worst / 1000).toFixed(1)} ms late, ${fired} events`);
+  ticks = 0; worst = 0; fired = 0;
+}, 1000);
 ```
 
-With `node docs/minimal-send.mjs` running beside it:
+With `npx voltergeist send --to 127.0.0.1:9100 --gate` running beside it (2026-12-08, macOS, Node 25.9):
 
 ```text
-7 cutoff ok 2.875
-7 cutoff ok 3.478
-7 cutoff ok 4.018
-7 cutoff ok 4.462
+500 ticks, worst 2.9 ms late, 4 events
+500 ticks, worst 1.9 ms late, 4 events
+500 ticks, worst 1.0 ms late, 4 events
 ```
+
+A listener on port 9000 got `/test/ramp1`, `/test/sine2` and `/test/ramp4` about 166 times a second each (the cap is
+200), and `/test/square3` and `/test/gate` only when they changed.
+
+- **How precise.** A Node timer fires up to a few ms late. The fixed deadlines keep the rate from drifting, and `read(now)`
+  gives the value for when the tick ran, so the error stays under one tick plus the timer's lateness and never adds up.
+  Fine for control signals, OSC and MIDI.
+- **For exact timing**, read inside an AudioWorklet (place an event on its sample in the block) or in C on a hardware
+  timer, as `firmware/linux/vgrx` does.
+- **Not faster than about 500 ticks a second in Node**: `setTimeout` waits at least 1 ms and fires late. 1 ms
+  `setInterval` ran 4,340 times in 5 s here.
 
 The options, with their defaults. Times are in microseconds, and the rules are in protocol section 6.
 
