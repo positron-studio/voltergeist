@@ -239,3 +239,13 @@ html { scroll-padding-top: 32px; }
 .carrier p.tested { margin: 0; color: var(--dim); }
 @media (max-width: 1000px) { .carriers { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .carriers { grid-template-columns: 1fr; } }
+
+/* The Send and Receive pages (web/send.html, web/receive.html) in the site's look: form controls on the card colour. */
+.testpage label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
+.testpage input, .testpage select { font: 14px/1.3 var(--mono); padding: 7px 9px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--fg); min-width: 0; }
+.testpage input:focus-visible, .testpage select:focus-visible, .testpage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.testpage button[aria-pressed="true"] { background: transparent; color: var(--accent); }
+.testpage table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.testpage td { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.testpage pre { font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+

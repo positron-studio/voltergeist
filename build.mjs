@@ -119,11 +119,11 @@ function highlight(lang, code) {
 // One template for every page.
 const template = readFileSync(join(SRC, 'template.html'), 'utf8');
 const nav = (here) => SECTIONS.map((s) => `<a href="${s.href}"${s.id === here ? ' aria-current="page"' : ''}>${s.nav}</a>`).join('') + `<a class="ext" href="${GITHUB}">GitHub</a>`;
-function page({ path, title, description, body, here = path, file = path ? `${path}/index.html` : 'index.html' }) {
+function page({ path, title, description, body, here = path, file = path ? `${path}/index.html` : 'index.html', url }) {
   const html = template
     .replaceAll('{{title}}', esc(title === 'voltergeist' ? 'voltergeist: control voltage over the network' : `${title}, voltergeist`))
     .replaceAll('{{description}}', esc(description))
-    .replaceAll('{{url}}', file === '404.html' ? '/' : path ? `/${path}/` : '/')
+    .replaceAll('{{url}}', url ?? (file === '404.html' ? '/' : path ? `/${path}/` : '/'))
     .replace('{{nav}}', nav(here))
     .replace('{{body}}', body);
   write(file, html);
@@ -231,7 +231,19 @@ for (const p of PICTURES) copy(p, p);
 // web/send.html and web/receive.html go to /send and /receive, so their '../src/...' imports land on /src/. One line of
 // common.mjs changes at copy time: with no ?relay a page on this static site has no /ws of its own, so it joins positron's
 // relay in a random room (never the shared default room, where a stray receive page would answer somebody else's clock pings).
-for (const t of PAGES) copy(`web/${t}.html`, `${t}.html`);
+// The pages keep their own look in the repository (web/serve.mjs, tools/bridge.mjs serve them as they are). On the site
+// their content and scripts go into the template, and of their own styles only the layout stays: colours and type are
+// the site's (the --mute and --bar tokens become --dim and --accent; style.css has .testpage's controls).
+const OWN_LOOK = /^\s*(:root|@media \(prefers-color-scheme|body |main |h1 |h2 \{|p \{|input, select, button|button \{|:focus-visible|pre \{)/;
+const TEST_PAGES = { send: ['Send', 'Send a test signal or a MIDI input into a relay room.'], receive: ['Receive', 'Play a relay room\'s frames out, with every channel shown and sent to a MIDI output.'] };
+for (const t of PAGES) {
+  const src = read(`web/${t}.html`);
+  const style = src.match(/<style>([\s\S]*?)<\/style>/)[1].split('\n').filter((l) => l.trim() && !OWN_LOOK.test(l))
+    .join('\n').replaceAll('var(--mute)', 'var(--dim)').replaceAll('var(--bar)', 'var(--accent)');
+  const main = src.match(/<main>([\s\S]*?)<\/main>/)[1], scripts = src.slice(src.indexOf('</main>') + 7, src.indexOf('</body>'));
+  page({ path: t, file: `${t}.html`, url: `/${t}`, here: '', title: TEST_PAGES[t][0], description: TEST_PAGES[t][1],
+    body: `<style>${style}\n</style>\n<article class="doc testpage">${main}</article>\n${scripts}` });
+}
 {
   const from = "if (!relay) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;";
   const to = "if (!relay) return `wss://ws.positron.studio/room/vg-${Math.random().toString(36).slice(2, 8)}/ws`;";
