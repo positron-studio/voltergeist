@@ -1,0 +1,59 @@
+<article class="doc">
+<h1>Transports</h1>
+<p>voltergeist does not replace any network protocol. A frame is a block of bytes with a 16 byte head, and a carrier that already exists moves it. The bytes are the same on every carrier, so a relay or a bridge moves a frame from one carrier to another without changing it.</p>
+<p>The timing rules do not depend on the carrier either. Each sample carries the time it stands for, and the receiver plays it a fixed delay later. What the carrier changes is how much delay that takes.</p>
+
+<div class="table"><table>
+<thead><tr><th>carrier</th><th>framing</th><th>use it for</th><th>built in</th><th>tested</th></tr></thead>
+<tbody>
+<tr><td><a href="#udp">UDP</a></td><td>one frame per datagram</td><td>a LAN or Wi-Fi</td><td>send, receive, VCV RX and TX, the Pi receiver in C</td><td>laptop on Wi-Fi to a Pi on Ethernet, 0 lost</td></tr>
+<tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, <code>relay</code>, <code>bridge</code>, the Send and Receive pages</td><td>browser to browser through the public relay</td></tr>
+<tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a cable</td><td>the Pico firmware, a Web Serial page in the repository</td><td>Pico 2 W over USB, 0 lost</td></tr>
+<tr><td><a href="#tcp">TCP</a></td><td>the same length prefix</td><td>a reliable link with no WebSocket</td><td>the JS library and the C header only</td><td>no tool uses it yet</td></tr>
+<tr><td><a href="#uart">raw UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td><td>never run on a wire</td></tr>
+</tbody></table></div>
+
+<h2 id="udp">UDP</h2>
+<p>The main carrier. Every tool, the VCV modules and the Pi receiver speak it. The default port is 9100.</p>
+<ul>
+<li>One frame is one datagram. Keep a frame under about 1,200 bytes, so that it fits any path without being split into fragments.</li>
+<li>Datagrams can be lost, repeated or reordered. The receiver orders samples by their number, drops repeats, and plays each sample a fixed delay after its time.</li>
+<li>A sender can repeat the end of the previous frame in the next one, so one lost datagram costs nothing.</li>
+<li>There is no congestion control. The source sets the rate and the sender does not slow down.</li>
+<li>The clock is found over the same socket: the sender sends PING, the receiver answers PONG, and the sender tells it the offset in a CLOCK frame.</li>
+</ul>
+<p>Measured 2026-12-06: an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 30,006 samples, 0 lost. Late was 0.56 % at a 20 ms delay and 0.02 % at 40 ms.</p>
+
+<h2 id="websocket">WebSocket</h2>
+<p>For a browser, which cannot open a UDP socket, and for reaching a machine across the internet.</p>
+<ul>
+<li>One frame is one binary message, with no prefix.</li>
+<li>A relay room forwards each frame to everyone else in the room. The public relay is <code>wss://ws.positron.studio</code>. It has no authentication: anybody who knows a room's name can join it.</li>
+<li>Nothing is lost, but a lost packet underneath holds back everything after it. A sample that arrives after its play time is dropped, however reliably it came. The Receive page uses an 80 ms delay over a relay.</li>
+<li>A sender SHOULD bound its queue and drop the oldest samples rather than let the delay grow.</li>
+</ul>
+<p>Tested 2026-12-06: the Send and Receive pages in headless Chrome through the public relay, every frame checked (52 of 52).</p>
+
+<h2 id="serial">USB serial and other byte streams</h2>
+<p>A serial line carries bytes, not messages, so each frame gets its length in front of it.</p>
+<ul>
+<li>The length is 2 bytes, little endian, from 16 to 65,535. The frame follows.</li>
+<li>USB CDC serial delivers bytes intact and in order, so nothing more is needed.</li>
+<li>A wrong length cannot be recovered from. The reader stops, and the connection is closed and opened again.</li>
+</ul>
+<p>Tested: the Pico 2 W firmware over USB, 0 lost. The firmware and its Web Serial page are experimental and live in the repository, not on this site.</p>
+
+<h2 id="tcp">TCP</h2>
+<p>The same length prefix as USB serial. The JS library (<code>encodeStream</code>, <code>streamReader</code>) and the C header read and write it. No tool opens a TCP connection yet.</p>
+
+<h2 id="uart">Raw UART</h2>
+<p>A DIN or RS-485 line, or a UART between two boards, can corrupt bytes, and a corrupted length would misframe everything after it. Such a link adds a CRC-16 to each frame and encodes it with COBS, which leaves one zero byte as the separator. A corrupted frame is dropped, and the reader starts again at the next zero.</p>
+<p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement it. It has not been run on a wire.</p>
+
+<h2 id="between">Moving between carriers</h2>
+<ul>
+<li><code>npx voltergeist relay --room &lt;room&gt; --port 9100</code> joins a relay room and forwards between it and UDP, both ways. VCV Rack or a Pi reaches a browser this way.</li>
+<li><code>npx voltergeist bridge --to 127.0.0.1:9100</code> serves the browser pages at <code>http://127.0.0.1:8090/</code> and forwards their frames to a UDP receiver, with no internet.</li>
+</ul>
+<p>Neither one rewrites a frame. The exact rules for each carrier are in the <a href="/protocol/">protocol</a>, sections 1.1, 1.2 and 7.1.</p>
+</article>
