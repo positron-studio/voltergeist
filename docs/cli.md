@@ -1,23 +1,24 @@
 # CLI
 
-Five tools in `tools/`, for Node 22 or newer: `npx voltergeist <tool>` after `npm install voltergeist`, or from a clone.
+Five tools, for Node 22 or newer. Nothing to install: `npx voltergeist <tool>` fetches the package from npm and runs
+it.
 
-- `node tools/cli.mjs <tool>` runs any of them.
-- `package.json` names that command `voltergeist`, so an installed package answers to `voltergeist <tool>`.
+- In a project with `npm install voltergeist`, the same command runs the installed version.
+- In a clone, `node tools/cli.mjs <tool>` (or `node tools/<tool>.mjs`) is the same tool.
 - Every tool prints its flags and defaults with `--help`, the one reference for flags.
 - Every tool warns about a flag it does not know.
 
-The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9). Stop any tool with Ctrl+C.
+The output below is from runs on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9), from a clone; `npx voltergeist`
+0.1.0 printed the same lines on 2026-12-08. Stop any tool with Ctrl+C.
 
 ## Smoke test: one machine, two terminals
 
-A developer test that the tools, the library and the clock work on your machine. Run 2026-12-07 on macOS with Node 25.9:
-0 lost, 0 late.
+A test that the tools, the library and the clock work on your machine. Run 2026-12-08 on macOS with Node 25.9 through
+`npx`: 0 lost.
 
 ```sh
-$ git clone https://github.com/positron-studio/voltergeist && cd voltergeist
-$ node tools/receive.mjs --port 9100              # terminal 1
-$ node tools/send.mjs --to 127.0.0.1:9100 --gate  # terminal 2
+$ npx voltergeist receive --port 9100              # terminal 1
+$ npx voltergeist send --to 127.0.0.1:9100 --gate  # terminal 2
 ```
 
 Within a second the receiver prints two lines a second, one per stream: the test signal (`samples`) and its gate
@@ -29,7 +30,7 @@ check the port. Both outputs, field by field: [receive](#receive) and [send](#se
 ## voltergeist
 
 ```sh
-$ node tools/cli.mjs --help
+$ npx voltergeist --help
 ```
 
 ```text
@@ -47,7 +48,7 @@ usage: voltergeist <tool> [flags]    (voltergeist <tool> --help for its flags)
 A UDP sender of test signals. It pings the receiver for the clock and prints the receiver's reports.
 
 ```sh
-$ node tools/cli.mjs send --to 127.0.0.1:9100 --gate
+$ npx voltergeist send --to 127.0.0.1:9100 --gate
 ```
 
 Into `receive` on the same machine, one line a second:
@@ -66,7 +67,7 @@ A UDP receiver. It plays every stream out `--delay` ms after its clock, prints a
 the sender's pings and reports back, and can drive OSC, MIDI or a DAC.
 
 ```sh
-$ node tools/cli.mjs receive --port 9100
+$ npx voltergeist receive --port 9100
 ```
 
 From the `send` run above:
@@ -189,7 +190,7 @@ The code is unit tested; no DAC has been wired. Wiring: `hardware/README.md`.
 One loopback run of `send` and `receive` on this machine, then a summary.
 
 ```sh
-$ node tools/cli.mjs measure --seconds 5
+$ npx voltergeist measure --seconds 5
 ```
 
 ```text
@@ -211,7 +212,7 @@ bytes per second on the wire (payload)      18965
 WebSocket in, UDP out: one browser page into one UDP receiver, with no relay. It also serves the pages.
 
 ```sh
-$ node tools/cli.mjs bridge --to 127.0.0.1:9100
+$ npx voltergeist bridge --to 127.0.0.1:9100
 ```
 
 ```text
@@ -225,17 +226,17 @@ other across the internet. The relay never rewrites a frame. When two sources se
 not forwarded and gets a HELLO of role 4; `send` then picks a new random id and sends its map again.
 
 ```sh
-$ node tools/cli.mjs relay --room vg-studio --port 9100
+$ npx voltergeist relay --room vg-studio --port 9100
 ```
 
 `send` into one relay on port 39311, through positron's relay, out of a second relay into `receive --delay 150` on
 port 39313, for 6 s:
 
 ```sh
-$ node tools/cli.mjs relay --room vg-1695119143 --port 39311
-$ node tools/cli.mjs relay --room vg-1695119143 --port 39312 --to 127.0.0.1:39313
-$ node tools/cli.mjs receive --port 39313 --delay 150
-$ node tools/cli.mjs send --to 127.0.0.1:39311 --seconds 6
+$ npx voltergeist relay --room vg-1695119143 --port 39311
+$ npx voltergeist relay --room vg-1695119143 --port 39312 --to 127.0.0.1:39313
+$ npx voltergeist receive --port 39313 --delay 150
+$ npx voltergeist send --to 127.0.0.1:39311 --seconds 6
 ```
 
 ```text
@@ -255,8 +256,8 @@ no authentication: anybody who knows a room's name can join it.
 runs: 30,006 samples, **0 lost**. Late was 0.56 % at a 20 ms delay and 0.02 % at 40 ms.
 
 ```sh
-$ node tools/receive.mjs --port 9100 --delay 40                          # on the Pi
-$ node tools/send.mjs --to <pi address>:9100 --rate 1000 --channels 8   # on the laptop
+$ npx voltergeist receive --port 9100 --delay 40                          # on the Pi
+$ npx voltergeist send --to <pi address>:9100 --rate 1000 --channels 8   # on the laptop
 ```
 
 After a second the sender's report from the Pi reads `report lost 0`. `no report yet` means nothing comes back: check

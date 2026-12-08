@@ -11,6 +11,20 @@ CLAP or VST through a wrapper, TouchDesigner) and microcontrollers (Daisy Seed, 
 - Decoding is zero copy: a decoded frame points into the buffer it was read from, and accessors read the values.
 - Compiles as C++ too.
 
+## Get it
+
+Copy the one header into your project and commit it. There is no build system to add and no package to install.
+
+```sh
+curl -O https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/c/voltergeist.h
+```
+
+- That URL is the header inside the npm release 0.1.0, so the version is pinned. It is the same file at
+  `node_modules/voltergeist/c/voltergeist.h` in a project that installed the package.
+- The download on the website is the header on the main branch, which can be newer than the last release.
+- `VG_VERSION` is the protocol version (1), not the release.
+- No Arduino, PlatformIO, vcpkg or Conan package yet.
+
 ## Include it
 
 In exactly one `.c` (or `.cpp`) file:

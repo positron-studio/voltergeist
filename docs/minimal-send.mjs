@@ -1,7 +1,7 @@
 // The smallest sender: one channel, a slow sine, 100 samples a second over UDP to tools/receive.mjs.
 // node docs/minimal-send.mjs [host:port]   (default 127.0.0.1:9100)
 import dgram from 'node:dgram';
-import { encode, MAP, samplesMap, sampleBatcher, nowUs } from '../src/index.mjs';
+import { encode, MAP, samplesMap, sampleBatcher, nowUs } from 'voltergeist';
 
 const [host, port] = (process.argv[2] ?? '127.0.0.1:9100').split(':');
 const sock = dgram.createSocket('udp4');

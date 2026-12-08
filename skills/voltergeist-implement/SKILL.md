@@ -56,8 +56,8 @@ node docs/minimal-receive.mjs 39211               # terminal 1: prints "0.50 s  
 node docs/minimal-send.mjs 127.0.0.1:39211        # terminal 2
 ```
 
-`node tools/send.mjs --to 127.0.0.1:<port> --gate` is a full sender to test a receiver with (PING, CLOCK, MAP,
-SAMPLES, EVENTS); `node tools/receive.mjs --port <port>` is a full receiver to test a sender with: it prints lost, late
+`npx voltergeist send --to 127.0.0.1:<port> --gate` is a full sender to test a receiver with (PING, CLOCK, MAP,
+SAMPLES, EVENTS); `npx voltergeist receive --port <port>` is a full receiver to test a sender with: it prints lost, late
 and the offset source per stream, and sends REPORTs back.
 
 ## Profiles: claim only what you implement whole (PROTOCOL.md 8.2)

@@ -95,7 +95,7 @@
 <p>Enable I2C, check the chip answers with <code>i2cdetect -y 1</code> (a <code>60</code> in the grid), then:</p>
 <pre data-lang="sh"><code>cd firmware/linux &amp;&amp; make
 ./vgrx --port 9100 --delay 20 --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3</code></pre>
-<p><code>node tools/receive.mjs</code> takes the same <code>--mcp4728</code> options and runs too, at about a fifth of the rate.</p>
+<p><code>npx voltergeist receive</code> takes the same <code>--mcp4728</code> options and runs too, at about a fifth of the rate.</p>
 <p>When the sender stops, each output holds its last voltage unless vgrx is given a fallback: <code>--fallback 0</code> (or <code>rest</code>, the map's rest value) moves every output there after 3 s of silence, and again on exit. <code>vgrx --help</code> shows the per channel form.</p>
 
 <h3 id="gp8413">0 to 10 V: GP8413 boards (on order)</h3>

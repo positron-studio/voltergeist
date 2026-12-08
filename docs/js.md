@@ -1,15 +1,38 @@
 # JS
 
-`src/index.mjs` is the library for Node 22 or newer and the browser, with no dependencies. It is on npm
-(`npm install voltergeist`, then `import ... from 'voltergeist'`); the examples import it by path from a clone. Each example below was saved in the clone's root and run with `node` on
-2026-12-07 (macOS, Node 25.9). The output under it is what it printed.
+The library for Node 22 or newer and the browser, with no dependencies.
+
+## Get it
+
+In Node, from npm:
+
+```sh
+npm install voltergeist
+```
+
+```js
+import { encode, decode, createReceiver } from 'voltergeist';
+import { midiOut } from 'voltergeist/midi';         // Node only: MIDI out to a device file or a command
+import { mcp4728Out } from 'voltergeist/mcp4728';      // Node only: an MCP4728 DAC over I2C
+```
+
+In the browser, nothing to install: import the same file from a CDN, pinned to a version.
+
+```js
+import { encode, decode, createReceiver } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/src/index.mjs';
+```
+
+The command line tools need no install either: `npx voltergeist <tool>` ([CLI](cli.md)).
+
+Each example below was run with `node` in a clone's root on 2026-12-08 (macOS, Node 25.9), where `'voltergeist'`
+resolves to the clone itself. The output under it is what it printed.
 
 ## Decode a frame
 
 `encode` turns a frame object into bytes and `decode` turns bytes back into `{ ok, frame }` or `{ ok: false, error }`.
 
 ```js
-import { encode, decode, SAMPLES, F32 } from './src/index.mjs';
+import { encode, decode, SAMPLES, F32 } from 'voltergeist';
 
 // Two samples of three channels, 1 ms apart (the rate comes from the stream's MAP).
 const bytes = encode({ type: SAMPLES, stream: 7, seq: 100, clock: 1_000_000, map: 1,
@@ -46,7 +69,7 @@ and `sampleBatcher` stamps and packs the samples.
 // The smallest sender: one channel, a slow sine, 100 samples a second over UDP to tools/receive.mjs.
 // node docs/minimal-send.mjs [host:port]   (default 127.0.0.1:9100)
 import dgram from 'node:dgram';
-import { encode, MAP, samplesMap, sampleBatcher, nowUs } from '../src/index.mjs';
+import { encode, MAP, samplesMap, sampleBatcher, nowUs } from 'voltergeist';
 
 const [host, port] = (process.argv[2] ?? '127.0.0.1:9100').split(':');
 const sock = dgram.createSocket('udp4');
@@ -71,7 +94,7 @@ setInterval(() => {
 ```
 
 ```sh
-$ node tools/receive.mjs --port 39212           # terminal 1
+$ npx voltergeist receive --port 39212          # terminal 1
 $ node docs/minimal-send.mjs 127.0.0.1:39212    # terminal 2
 ```
 
@@ -91,7 +114,7 @@ due now, as an output would ask for them every tick.
 
 ```js
 import dgram from 'node:dgram';
-import { decode, createReceiver, nowUs } from './src/index.mjs';
+import { decode, createReceiver, nowUs } from 'voltergeist';
 
 const rx = createReceiver({ delay: 20_000 });          // play each sample 20 ms after its clock (microseconds)
 const sock = dgram.createSocket('udp4');
@@ -134,7 +157,7 @@ A sender learns the offset to the receiver's clock from PING and PONG, and tells
 
 ```js
 import dgram from 'node:dgram';
-import { encode, decode, PING, PONG, CLOCK, clockEstimator, nowUs } from './src/index.mjs';
+import { encode, decode, PING, PONG, CLOCK, clockEstimator, nowUs } from 'voltergeist';
 
 // Ask a receiver for its clock: PING out, PONG back, then tell it the offset in a CLOCK frame (PROTOCOL.md 5).
 const sock = dgram.createSocket('udp4'), est = clockEstimator();
@@ -165,7 +188,7 @@ offset 0.151 ms, rtt 1.337 ms, from 7 of 20 pongs
 MIDI messages ride a stream of their own, each timed on the same clock as the CV.
 
 ```js
-import { encode, decode, MIDI, CLOCK, noteOn, noteOff, pitchBend, midi14, createReceiver } from './src/index.mjs';
+import { encode, decode, MIDI, CLOCK, noteOn, noteOff, pitchBend, midi14, createReceiver } from 'voltergeist';
 
 // A note and a 14 bit pitch bend, each timed by its offset in microseconds from the frame's clock.
 const bytes = encode({ type: MIDI, stream: 9, seq: 0, clock: 5_000_000, messages: [
@@ -279,5 +302,5 @@ If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs 
 - **MIDI:** `noteOn`, `noteOff`, `cc14`, `cc7`, `pitchBend`, `nrpn`, `midi14`, the `...Unit` forms that take 0..1,
   `midiParser`, `midiSplitter`, `checkMessage`.
 
-Node only, not in `index.mjs`: `src/midi.mjs` (MIDI out to a device file or a command) and `src/mcp4728.mjs` (an
-MCP4728 DAC over I2C).
+Node only, not in the main entry: `voltergeist/midi` (MIDI out to a device file or a command) and
+`voltergeist/mcp4728` (an MCP4728 DAC over I2C).

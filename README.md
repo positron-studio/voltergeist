@@ -14,12 +14,11 @@ Coding agents: the skills are in `skills/` (and `.claude/skills/` for Claude Cod
 
 ## Quickstart: two terminals, one machine
 
-Needs Node 22 or newer. On npm as `voltergeist` (`npm install voltergeist`, then `npx voltergeist <tool>`); the quickstart runs from a clone.
+Needs Node 22 or newer. Nothing to install: `npx` fetches the package from npm.
 
 ```sh
-git clone https://github.com/positron-studio/voltergeist && cd voltergeist
-node tools/receive.mjs --port 9100 --delay 20          # terminal 1
-node tools/send.mjs --to 127.0.0.1:9100 --gate         # terminal 2
+npx voltergeist receive --port 9100 --delay 20          # terminal 1
+npx voltergeist send --to 127.0.0.1:9100 --gate         # terminal 2
 ```
 
 Within a second the receiver prints a line per stream with `0 lost` and `0 late`, and the sender prints the receiver's
@@ -32,6 +31,17 @@ reports.
   - browser to browser and Ableton Live in [JS](docs/js.md#browser-pages)
   - VCV Rack in [plugins/vcv/README.md](plugins/vcv/README.md#patches-to-try)
 - A live demo through a relay is on the website's home page.
+
+## Get it
+
+| part | how |
+| --- | --- |
+| command line tools | `npx voltergeist <tool>`, nothing to install ([CLI](docs/cli.md)) |
+| JS library, Node | `npm install voltergeist`, then `import { ... } from 'voltergeist'` ([JS](docs/js.md)) |
+| JS library, browser | `import { ... } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/src/index.mjs'` |
+| C | copy one header into your project: `curl -O https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/c/voltergeist.h` ([C](c/README.md)) |
+| VCV Rack plugin | a download per platform on https://voltergeist.positron.studio/vcv/ |
+| agent skills | `npx skills add positron-studio/voltergeist` |
 
 ## Status
 

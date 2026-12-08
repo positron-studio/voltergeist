@@ -5,9 +5,9 @@ description: 'Load before connecting gear with voltergeist (laptop, Raspberry Pi
 
 # Connecting gear with voltergeist
 
-Node 22 or newer. In a clone, run a tool as `node tools/cli.mjs <tool>` (the same as `node tools/<tool>.mjs`). In a
-project with the voltergeist package installed, it is `npx voltergeist <tool>`, and the paths below are under
-`node_modules/voltergeist/`. **`--help` on any tool is the one reference for flags and defaults**; an unknown flag prints
+Node 22 or newer. Run a tool as `npx voltergeist <tool>`: it needs no install (npx fetches the npm package), and in a
+project with `npm install voltergeist` it runs that version. In a clone, `node tools/cli.mjs <tool>` is the same tool.
+Other paths below are in the repository, or under `node_modules/voltergeist/` where the package carries them. **`--help` on any tool is the one reference for flags and defaults**; an unknown flag prints
 `unknown flag --x, ignored`. Default UDP port everywhere is **9100**. Stop every tool you start (Ctrl+C, or
 `--seconds N`).
 
@@ -17,27 +17,27 @@ Commands below marked RUN were run on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9)
 
 | job | use |
 | --- | --- |
-| does it work on this machine at all | `node tools/receive.mjs --port 9100` and `node tools/send.mjs --to 127.0.0.1:9100 --gate` in two terminals (RUN) |
-| loss, delay and jitter numbers, one machine | `node tools/measure.mjs --seconds 20` (loopback only, RUN) |
-| a test signal to another machine | `node tools/send.mjs --to <host>:9100 [--rate 1000 --channels 8 --gate]` |
-| play frames out on a machine (Pi, laptop) | `node tools/receive.mjs --port 9100 --delay 40` |
+| does it work on this machine at all | `npx voltergeist receive --port 9100` and `npx voltergeist send --to 127.0.0.1:9100 --gate` in two terminals (RUN) |
+| loss, delay and jitter numbers, one machine | `npx voltergeist measure --seconds 20` (loopback only, RUN) |
+| a test signal to another machine | `npx voltergeist send --to <host>:9100 [--rate 1000 --channels 8 --gate]` |
+| play frames out on a machine (Pi, laptop) | `npx voltergeist receive --port 9100 --delay 40` |
 | out to OSC | `receive --osc 127.0.0.1:9000` (`/<stream>/<channel> ,f`, changes only unless `--osc-steady Hz`) |
 | out to MIDI on Linux | `receive --midi /dev/snd/midiC1D0`, or `--midi-cmd "<command>"` reading MIDI on stdin (any OS) |
 | out to MIDI on a Mac (Live) | `receive --midi-cmd "midisend IAC" --midi-format text` (the default `--midi-rate 100` is what Live takes), a knob mapped as Absolute (14-bit), or the browser Receive page with Web MIDI and the IAC bus (`docs/js.md`, "Out to Ableton Live over MIDI") |
 | out to an MCP4728 DAC on a Pi | `receive --mcp4728 bus=1,addr=0x60,ref=vdd,channels=0-3` (never wired: experimental) |
-| a browser page into one local UDP receiver, no internet | `node tools/bridge.mjs --to 127.0.0.1:9100`, open `http://127.0.0.1:8090/` (RUN: answers 302 to the page) |
-| UDP (VCV, send, a Pi) to or from a browser or across the internet | `node tools/relay.mjs --room <room> --port 9100 [--to host:port]` (RUN against a local room server) |
+| a browser page into one local UDP receiver, no internet | `npx voltergeist bridge --to 127.0.0.1:9100`, open `http://127.0.0.1:8090/` (RUN: answers 302 to the page) |
+| UDP (VCV, send, a Pi) to or from a browser or across the internet | `npx voltergeist relay --room <room> --port 9100 [--to host:port]` (RUN against a local room server) |
 | browser to browser, nothing installed | `https://voltergeist.positron.studio/send` and `/receive`, same `relay` and `room` |
 | clamp or slew a channel before any output | `receive --limit 0:0..5@20=0,cutoff:-1..1` (`ch:lo..hi@slew=start`); software, not electrical protection |
 
 ## Recipes
 
-**VCV Rack to a Pi.** On the Pi: `node tools/receive.mjs --port 9100 --delay 40`. In Rack: add voltergeist TX,
+**VCV Rack to a Pi.** On the Pi: `npx voltergeist receive --port 9100 --delay 40`. In Rack: add voltergeist TX,
 right-click, destination `<pi address>:9100`, press ON. TX's display shows `clk ... rtt ...` and `lost 0  late 0`
 once the Pi's PONGs and REPORTs come back.
 
 **A Pi (or laptop) into VCV Rack.** In Rack: add voltergeist RX (listens on UDP 9100; right-click to change).
-Elsewhere: `node tools/send.mjs --to <rack machine>:9100 --gate`. Within a second RX's CLOCK lights, LINK goes green,
+Elsewhere: `npx voltergeist send --to <rack machine>:9100 --gate`. Within a second RX's CLOCK lights, LINK goes green,
 CV 1 to 4 move and GATES toggles every 250 ms.
 
 **TX into RX in one Rack.** TX at its default `127.0.0.1:9100`, LFO into TX CV 1; RX's CV 1 follows 40 ms later.
@@ -45,8 +45,8 @@ CV 1 to 4 move and GATES toggles every 250 ms.
 **Rack and a browser through a relay** (on the Rack machine, pick a room nobody else knows):
 
 ```sh
-node tools/relay.mjs --room <room> --port 9100                       # TX (at 127.0.0.1:9100) into the room
-node tools/relay.mjs --room <room> --port 9101 --to 127.0.0.1:9100   # the room into RX on 9100
+npx voltergeist relay --room <room> --port 9100                       # TX (at 127.0.0.1:9100) into the room
+npx voltergeist relay --room <room> --port 9101 --to 127.0.0.1:9100   # the room into RX on 9100
 ```
 
 Pages for that room: `https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&room=<room>` and the
