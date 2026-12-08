@@ -16,11 +16,16 @@ import { midiOut } from 'voltergeist/midi';         // Node only: MIDI out to a 
 import { mcp4728Out } from 'voltergeist/mcp4728';      // Node only: an MCP4728 DAC over I2C
 ```
 
-In the browser, nothing to install: import the same file from a CDN, pinned to a version.
+In the browser, nothing to install: jsDelivr bundles the package into one minified module (32 KB, one request).
 
 ```js
-import { encode, decode, createReceiver } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/src/index.mjs';
+import { encode, decode, createReceiver } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/+esm';
 ```
+
+- `https://esm.run/voltergeist@0.1.0` is the same file under a shorter name.
+- `@0.1` instead of `@0.1.0` follows fixes; the full version never changes under you.
+- The bundle is made on request, so it cannot carry an `integrity` hash. For that, import the unbundled source,
+  `https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/src/index.mjs` (14 files).
 
 The command line tools need no install either: `npx voltergeist <tool>` ([CLI](cli.md)).
 

@@ -38,7 +38,7 @@ reports.
 | --- | --- |
 | command line tools | `npx voltergeist <tool>`, nothing to install ([CLI](docs/cli.md)) |
 | JS library, Node | `npm install voltergeist`, then `import { ... } from 'voltergeist'` ([JS](docs/js.md)) |
-| JS library, browser | `import { ... } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/src/index.mjs'` |
+| JS library, browser | `import { ... } from 'https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/+esm'`, one bundled file ([JS](docs/js.md)) |
 | C | copy one header into your project: `curl -O https://cdn.jsdelivr.net/npm/voltergeist@0.1.0/c/voltergeist.h` ([C](c/README.md)) |
 | VCV Rack plugin | a download per platform on https://voltergeist.positron.studio/vcv/ |
 | agent skills | `npx skills add positron-studio/voltergeist` |
