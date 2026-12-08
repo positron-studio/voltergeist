@@ -1,7 +1,7 @@
 # JS
 
-`src/index.mjs` is the library for Node 22 or newer and the browser, with no dependencies. There is no published npm
-package: import it by path from a clone. Each example below was saved in the clone's root and run with `node` on
+`src/index.mjs` is the library for Node 22 or newer and the browser, with no dependencies. It is on npm
+(`npm install voltergeist`, then `import ... from 'voltergeist'`); the examples import it by path from a clone. Each example below was saved in the clone's root and run with `node` on
 2026-12-07 (macOS, Node 25.9). The output under it is what it printed.
 
 ## Decode a frame

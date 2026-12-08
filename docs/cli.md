@@ -1,9 +1,9 @@
 # CLI
 
-Five tools in `tools/`, run from a clone with Node 22 or newer. There is nothing to install.
+Five tools in `tools/`, for Node 22 or newer: `npx voltergeist <tool>` after `npm install voltergeist`, or from a clone.
 
 - `node tools/cli.mjs <tool>` runs any of them.
-- `package.json` names that command `voltergeist`, so a package installed from the clone answers to `voltergeist <tool>`.
+- `package.json` names that command `voltergeist`, so an installed package answers to `voltergeist <tool>`.
 - Every tool prints its flags and defaults with `--help`, the one reference for flags.
 - Every tool warns about a flag it does not know.
 

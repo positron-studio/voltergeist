@@ -14,7 +14,7 @@ Coding agents: the skills are in `skills/` (and `.claude/skills/` for Claude Cod
 
 ## Quickstart: two terminals, one machine
 
-Needs Node 22 or newer. Nothing is published on npm. The tools run from the clone.
+Needs Node 22 or newer. On npm as `voltergeist` (`npm install voltergeist`, then `npx voltergeist <tool>`); the quickstart runs from a clone.
 
 ```sh
 git clone https://github.com/positron-studio/voltergeist && cd voltergeist
