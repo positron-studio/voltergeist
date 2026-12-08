@@ -59,7 +59,7 @@ What was run, and where. Dates are 2026-12-07 unless given.
 | Pi DAC receiver | `firmware/linux/vgrx`, in C: 1,000 writes a second on 2.9 % of a Pi 4 core. No DAC wired yet ([hardware/README.md](hardware/README.md)) |
 | Pico firmware | experimental: 0 lost over USB. No DAC wired yet ([firmware/pico/README.md](firmware/pico/README.md)) |
 | real voltages | none measured yet: the DAC boards are on order |
-| several receivers on one stream | not supported: one receiver per relay room |
+| several receivers on one stream | UDP multicast on a LAN (`send --to <group>`, `receive --group`): two receivers in containers, 0 lost. A relay room still takes one receiver |
 | authentication | none: a trusted network, or a relay room nobody else knows |
 
 Measurements, studio notes and research: [notebook/README.md](notebook/README.md). Why a new protocol: [WHY.md](WHY.md).

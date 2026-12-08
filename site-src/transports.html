@@ -21,6 +21,7 @@
 <li>Datagrams can be lost, repeated or reordered. The receiver orders samples by their number, drops repeats, and plays each sample a fixed delay after its time.</li>
 <li>A sender can repeat the end of the previous frame in the next one, so one lost datagram costs nothing.</li>
 <li>The clock is found over the same socket: the sender sends PING, the receiver answers PONG, and the sender tells it the offset in a CLOCK frame.</li>
+<li><strong>Multicast:</strong> a sender to a group address reaches every receiver that joined it (<code>receive --group</code>). Each receiver gets its own clock offset. Tested with two receivers in containers, 0 lost. Wi-Fi often carries multicast poorly.</li>
 </ul>
 <p>Measured 2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 8 channels at 1 kHz, 30 s a run:</p>
 <div class="table"><table>

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Several receivers on a LAN: `send --to <multicast group>` and `receive --group <group>`. The sender keeps a clock
+  estimate per receiver, sends each its own CLOCK (PROTOCOL.md 6.5) and prints a line per receiver. Tested with two
+  receivers in containers.
 - The Send and Receive pages can go peer to peer: `?carrier=webrtc` on both. The relay room carries the handshake, then
   frames go over an unordered WebRTC data channel with no retransmits, and events go twice, as on UDP. If the channel
   does not open the pages stay on the relay. `web/rtc.mjs`; `node web/check.mjs --only webrtc`.

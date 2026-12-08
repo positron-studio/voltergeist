@@ -72,7 +72,7 @@ both peers on one machine.
 | carrier | verdict | why |
 | --- | --- | --- |
 | WebTransport datagrams (HTTP/3) | later | Unreliable datagrams from a browser to a server, like this plan without the peer to peer part. Needs an HTTP/3 server; Cloudflare Workers do not accept WebTransport today (to check before building) |
-| UDP multicast | small, worth doing | One sender, many receivers on a LAN with no relay. Node supports it. Answers "several receivers on one stream", which the README lists as not supported |
+| UDP multicast | **done 2026-12-08** | `send --to <group>`, `receive --group`, a clock estimate and CLOCK per receiver; two receivers in containers, 0 lost (docs/cli.md) |
 | MIDI SysEx | worth a plan | Frames inside SysEx messages ride any MIDI cable or USB MIDI interface. Costs: 7 bit packing (8 bytes become about 9.2), DIN at 31,250 baud is about 3,125 bytes a second, and a device that treats unknown SysEx badly (the Circuit) must never see it |
 | Bluetooth LE | not now | GATT notifications carry 20 to 244 bytes, at connection intervals of 7.5 ms or more; browsers have Web Bluetooth (Chrome). A plan if a wireless pedal or wearable is wanted |
 | ESP-NOW | not now | ESP32 to ESP32, about 250 bytes a packet, no router. Fits the ESP32 idea on the hardware page if that is built |

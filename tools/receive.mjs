@@ -3,14 +3,15 @@
 //   [--mcp4728 [bus=1,addr=0x60,ref=vdd|2.048|4.096,channels=0-3,rate=200,min=,max=,stream=]] [--mcp4728-cmd path]
 //   [--midi /dev/snd/midiC1D0] [--midi-cmd "<command>"] [--midi-format raw|text] [--midi-map 0:cc1@1,1:pb@2,2:nrpn300@1]
 //   [--midi-rate 100] [--midi-note 60] [--midi-channel 1] [--midi-stream name|id] [--midi-sysex]
-//   [--limit ch:lo..hi[@slew],...]
+//   [--limit ch:lo..hi[@slew],...] [--group 239.255.86.71]
 // A UDP receiver: answers PING (so no server is needed), plays every stream out --delay ms after its clock, prints, and
 // with --osc sends plain OSC 1.0 to /<stream name>/<channel name>, changes only unless --osc-steady sends every period.
 // An event up to --event-late ms past its play time still fires; later ones are dropped. A REPORT goes back twice a second.
 // --mcp4728 writes a samples stream's channels to an MCP4728 DAC through i2ctransfer; --midi or --midi-cmd sends 14 bit
 // MIDI (src/mcp4728.mjs, src/midi.mjs; hardware/README.md has the wiring, docs/cli.md the flags). MIDI frames pass through to the MIDI sink
 // at their playout time, SysEx only with --midi-sysex. --limit clamps and slews channels before every output, and replaces
-// the sender's map limits for those channels.
+// the sender's map limits for those channels. --group joins a multicast group, and the port is shared so several
+// receivers can listen on one machine; each answers the sender's PING and gets its own CLOCK (PROTOCOL.md 6.5).
 import dgram from 'node:dgram';
 import { writeFileSync } from 'node:fs';
 import { parseArgs, hostPort, percentiles, ms } from './args.mjs';
@@ -21,10 +22,11 @@ import { encode, decode, PING, PONG, HELLO, REPORT, GATE, TRIGGER, NOTE_ON, NOTE
 
 const o = parseArgs(process.argv.slice(2), { port: 9100, host: '0.0.0.0', delay: 20, mode: 'hold', 'event-late': 10, osc: '', 'osc-rate': 200, 'osc-steady': 0,
   seconds: 0, json: '', quiet: false, mcp4728: '', 'mcp4728-cmd': '', midi: '', 'midi-cmd': '', 'midi-format': 'raw', 'midi-map': '',
-  'midi-rate': 100, 'midi-note': 60, 'midi-channel': 1, 'midi-stream': '', 'midi-sysex': false, limit: '' }, import.meta.url);
+  'midi-rate': 100, 'midi-note': 60, 'midi-channel': 1, 'midi-stream': '', 'midi-sysex': false, limit: '', group: '' }, import.meta.url);
 const rx = createReceiver({ delay: o.delay * 1000, mode: o.mode, record: !!o.json, eventLate: o['event-late'] * 1000,
   sysex: o['midi-sysex'] === true, limits: o.limit ? parseLimits(o.limit) : [] });
-const sock = dgram.createSocket('udp4');
+if (o.group && !/^2(2[4-9]|3\d)\./.test(o.group)) throw new Error(`--group ${o.group} is not a multicast address (224.0.0.0 to 239.255.255.255)`);
+const sock = dgram.createSocket({ type: 'udp4', reuseAddr: !!o.group });
 const peers = new Map(), bad = {}, events = { fired: 0 };
 let reportSeq = 0;
 
@@ -136,7 +138,8 @@ function status() {
 
 const timers = [];
 sock.bind(o.port, o.host, () => {
-  if (!o.quiet) console.log(`receive: udp ${o.host}:${o.port}, delay ${o.delay} ms, ${o.mode}${o.osc ? `, osc to ${o.osc}${o['osc-steady'] ? ` steady ${o['osc-steady']} Hz` : ''}` : ''}`);
+  if (o.group) sock.addMembership(o.group);
+  if (!o.quiet) console.log(`receive: udp ${o.host}:${o.port}${o.group ? `, group ${o.group}` : ''}, delay ${o.delay} ms, ${o.mode}${o.osc ? `, osc to ${o.osc}${o['osc-steady'] ? ` steady ${o['osc-steady']} Hz` : ''}` : ''}`);
   timers.push(setInterval(tick, osc || midi || midiSink ? 1 : mcp ? 2 : 5), setInterval(reportAll, 500));
   if (!o.quiet) timers.push(setInterval(status, 1000));
   if (o.seconds > 0) setTimeout(finish, o.seconds * 1000);

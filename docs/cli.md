@@ -267,3 +267,30 @@ the address and that UDP 9100 is open on the Pi.
 - If *lost* climbs, add `--redundant` on the laptop.
 
 From the Pi on: `--osc 127.0.0.1:9000` for an OSC host, `--midi` for a MIDI device ([receive](#receive)).
+
+## Several receivers on a LAN
+
+One sender to a multicast group reaches every receiver that joined it, with no relay. Each receiver answers the
+sender's pings and gets its own clock offset.
+
+```sh
+$ npx voltergeist receive --port 9100 --group 239.255.86.71       # on each receiver
+$ npx voltergeist send --to 239.255.86.71:9100 --gate             # on the sender
+```
+
+The sender prints one line per receiver under its own:
+
+```text
+send: 435 frames (0 dropped by --loss), 4003 samples, clock 0.020 ms rtt 0.119, report lost 0 (0.0 % now), recovered 0, late 7, jitter 0.84 ms
+  receiver 192.168.148.2:9100: clock 0.020 ms rtt 0.119, report lost 0 (0.0 % now), recovered 0, late 7, jitter 0.84 ms
+  receiver 192.168.148.3:9100: clock -0.000 ms rtt 0.095, report lost 0 (0.0 % now), recovered 0, late 7, jitter 0.78 ms
+```
+
+Tested 2026-12-08: two receivers and a sender in three Linux containers on one Docker network, 4,002 samples each, 0
+lost, 0 late, each on its own clock offset. Not yet run between physical machines.
+
+- Any address from 239.0.0.0 to 239.255.255.255 is for local use. Every receiver joins the same one.
+- `--ttl` on the sender sets how many routers the packets cross. The default, 1, keeps them on the local network.
+- Wi-Fi often carries multicast slowly or not at all. Wired is safer.
+- Two receivers on one machine share the port, so only one of them gets a CLOCK. The other plays on its transit
+  estimate, which on one machine is within a millisecond.

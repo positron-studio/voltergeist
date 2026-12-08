@@ -1,9 +1,11 @@
 // node tools/send.mjs [--to 127.0.0.1:9100] [--rate 1000] [--channels 4] [--batch 10] [--redundant [r]] [--loss pct]
 //   [--signals ramp,sine,square] [--gate] [--format f32|i16|i24] [--irregular] [--name test] [--stream id]
-//   [--seconds 0] [--seed 1] [--quiet] [--json]
+//   [--seconds 0] [--seed 1] [--quiet] [--json] [--ttl 1]
 // A UDP sender of test signals. Pings the receiver for the clock, sends CLOCK, prints the receiver's REPORTs.
 // --loss drops that per cent of data frames before they leave (for testing); --gate adds an events stream (stream + 1).
 // --redundant without a number repeats a whole batch. Without --stream the id is random (PROTOCOL.md 2); events go twice.
+// --to a multicast group (224.0.0.0 to 239.255.255.255) reaches every receiver that joined it (receive --group). Each
+// receiver that answers PING keeps its own clock estimate here and gets its own CLOCK (PROTOCOL.md 6.5). --ttl: hops.
 // A relay's clash HELLO (role 4) for one of its ids makes it pick new random ids and send its maps again.
 import dgram from 'node:dgram';
 import { parseArgs, hostPort, ms } from './args.mjs';
@@ -12,7 +14,7 @@ import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, GATE, samplesMap, event
 
 const o = parseArgs(process.argv.slice(2), { to: '127.0.0.1:9100', rate: 1000, channels: 4, batch: 10, redundant: 0,
   loss: 0, signals: 'ramp,sine,square', gate: false, format: 'f32', irregular: false, name: 'test', stream: 0,
-  seconds: 0, seed: 1, quiet: false, json: false, 'map-every': 1, 'ping-every': 250 }, import.meta.url);
+  seconds: 0, seed: 1, quiet: false, json: false, ttl: 1, 'map-every': 1, 'ping-every': 250 }, import.meta.url);
 if (o.redundant === true) o.redundant = o.batch;
 const { host, port } = hostPort(o.to);
 const sigs = String(o.signals).split(',');
@@ -23,8 +25,12 @@ let STREAM = o.stream || 1 + Math.floor(Math.random() * 65534), GATE_STREAM = ST
 const clashes = [];   // { from, to } per clash HELLO acted on
 const rnd = prng(o.seed), sock = dgram.createSocket('udp4');
 const count = { frames: 0, dropped: 0, samples: 0, events: 0, bytes: 0 };
-const reports = new Map();
-let mapSeq = 0, pingSeq = 0, clockSeq = 0, best = null;
+// Each receiver that answered PING, by address: its own estimator, best offset and REPORTs. The first is the one printed
+// as `clock` and `report`, as before, when there is only one.
+const peers = new Map();
+const first = () => peers.values().next().value;
+const multicast = /^2(2[4-9]|3\d)\./.test(host);
+let mapSeq = 0, pingSeq = 0, clockSeq = 0;
 
 const out = (bytes) => { count.bytes += bytes.length; sock.send(bytes, port, host); };
 const data = (bytes) => { count.frames++; if (rnd() * 100 < o.loss) count.dropped++; else out(bytes); };
@@ -43,14 +49,16 @@ const sendMaps = () => {
   mapSeq++;
 };
 const ping = () => out(encode({ type: PING, stream: STREAM, seq: pingSeq++, clock: nowUs() }));
-const sendClock = () => { if (best) out(encode({ type: CLOCK, stream: 0, seq: clockSeq++, clock: nowUs(), offset: best.offset, rtt: best.rtt })); };
+const clockTo = (p) => { const b = encode({ type: CLOCK, stream: 0, seq: clockSeq++, clock: nowUs(), offset: p.best.offset, rtt: p.best.rtt }); count.bytes += b.length; sock.send(b, p.port, p.address); };
+const sendClock = () => { for (const p of peers.values()) if (p.best) clockTo(p); };
 
-sock.on('message', (msg) => {
+sock.on('message', (msg, rinfo) => {
   const t3 = nowUs(), r = decode(msg);
   if (!r.ok) return;
-  const f = r.frame;
-  if (f.type === PONG) { const first = !best; best = est.pong(f, t3); if (first) sendClock(); }
-  else if (f.type === REPORT) reports.set(f.stream, f);
+  const f = r.frame, key = `${rinfo.address}:${rinfo.port}`;
+  const peer = () => { let p = peers.get(key); if (!p) peers.set(key, (p = { key, address: rinfo.address, port: rinfo.port, est: clockEstimator(), best: null, reports: new Map() })); return p; };
+  if (f.type === PONG) { const p = peer(), was = p.best; p.best = p.est.pong(f, t3); if (!was && p.best) clockTo(p); }
+  else if (f.type === REPORT) peer().reports.set(f.stream, f);
   else if (isClash(f, [STREAM, GATE_STREAM])) {
     // The gate stream stays at id + 1, so the new id is never 65535 and never lands either stream on an old one.
     const from = STREAM;
@@ -61,7 +69,6 @@ sock.on('message', (msg) => {
     sendMaps();
   }
 });
-const est = clockEstimator();
 
 const t0 = nowUs();
 let i = 0, gateN = 0;
@@ -75,13 +82,18 @@ function tick() {
   for (; o.gate && t0 + gateN * 250000 <= now; gateN++) gates.send([{ clock: t0 + gateN * 250000, channel: 0, kind: GATE, value: gateN % 2 ? 0 : 1 }]);
 }
 
-const status = () => {
-  const r = reports.get(STREAM);
+const line = (p) => {
+  const r = p?.reports.get(STREAM), best = p?.best;
   const rep = r ? `report lost ${r.lost} (${((r.fraction / 256) * 100).toFixed(1)} % now), recovered ${r.recovered}, late ${r.late}, jitter ${ms(r.jitter)} ms` : 'no report yet';
-  console.log(`send: ${count.frames} frames (${count.dropped} dropped by --loss), ${count.samples} samples, clock ${best ? `${ms(best.offset, 3)} ms rtt ${ms(best.rtt, 3)}` : '-'}, ${rep}`);
+  return `clock ${best ? `${ms(best.offset, 3)} ms rtt ${ms(best.rtt, 3)}` : '-'}, ${rep}`;
+};
+const status = () => {
+  console.log(`send: ${count.frames} frames (${count.dropped} dropped by --loss), ${count.samples} samples, ${line(first())}`);
+  if (peers.size > 1) for (const p of peers.values()) console.log(`  receiver ${p.key}: ${line(p)}`);
 };
 
 sock.bind(0, () => {
+  if (multicast) { sock.setMulticastTTL(o.ttl); sock.setMulticastLoopback(true); }
   sendMaps(); setTimeout(sendMaps, 50); setTimeout(sendMaps, 100);
   for (let k = 0; k < 8; k++) setTimeout(ping, k * 25);
   timers.push(setInterval(tick, 1), setInterval(sendMaps, o['map-every'] * 1000), setInterval(ping, o['ping-every']),
@@ -100,7 +112,8 @@ function finish() {
   setTimeout(() => {
     if (!o.quiet) status();
     if (o.json) console.log(JSON.stringify({ ...count, rate: o.rate, channels: o.channels, batch: o.batch, redundant: o.redundant,
-      loss: o.loss, stream: STREAM, clashes, clock: best, report: reports.get(STREAM) ?? null }));
+      loss: o.loss, stream: STREAM, clashes, clock: first()?.best ?? null, report: first()?.reports.get(STREAM) ?? null,
+      receivers: [...peers.values()].map((p) => ({ from: p.key, clock: p.best, report: p.reports.get(STREAM) ?? null })) }));
     sock.close();
   }, 700);
 }

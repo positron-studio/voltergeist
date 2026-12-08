@@ -879,7 +879,8 @@ recovery journal (RFC 6295) is the prior art.
   - The clock exchange is between two peers. CLOCK carries one offset, so a sender that pings several receivers
     directly sends each its own CLOCK.
   - Where every receiver in a relay room answers one sender's PING, the answers mix in one estimator and the offset
-    is wrong. The reference tools have this limitation, so they run one receiver per room.
+    is wrong. The reference tools keep one estimator per receiver address, so a multicast group on a LAN works, but
+    a relay room shows them one address, so they run one receiver per room.
 
 ### 6.6 Bounds
 

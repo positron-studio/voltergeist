@@ -52,6 +52,28 @@ test('send.mjs into receive.mjs: every sample arrives and the receiver reports b
   assert.ok(sent.report && sent.report.lost === 0, 'the sender saw a REPORT');
 });
 
+// Two receivers on one machine share the port (one address, so only one of them gets a CLOCK; on a LAN each does, see
+// docs/cli.md). Skipped where the host has no multicast route.
+test('receive.mjs --group: every receiver in a multicast group gets every sample', async (t) => {
+  const { createSocket } = await import('node:dgram');
+  const G = '239.255.86.72', probe = createSocket({ type: 'udp4', reuseAddr: true });
+  const can = await new Promise((r) => probe.bind(0, () => { try { probe.addMembership(G); r(true); } catch { r(false); } }));
+  probe.close();
+  if (!can) return t.skip('no multicast on this host');
+  const p = port(), files = [join(dir, 'g1.json'), join(dir, 'g2.json')];
+  const rxs = files.map((file) => start('receive.mjs', ['--port', p, '--group', G, '--json', file, '--quiet']));
+  await ready(p); await wait(300);
+  const tx = start('send.mjs', ['--to', `${G}:${p}`, '--seconds', 1.5, '--channels', 2, '--quiet', '--json']);
+  await tx.exited;
+  for (const rx of rxs) { rx.p.kill('SIGTERM'); await rx.exited; }
+  const sent = JSON.parse(tx.out().trim().split('\n').at(-1));
+  for (const file of files) {
+    const s = JSON.parse(readFileSync(file, 'utf8')).streams.find((x) => x.kind === 'samples');
+    assert.equal(s.received, sent.samples, file);
+    assert.equal(s.lost, 0, file);
+  }
+});
+
 test('receive.mjs --osc: values and gate events come out as OSC at /<stream>/<channel>', async () => {
   const { createSocket } = await import('node:dgram');
   const sink = createSocket('udp4'), got = [];

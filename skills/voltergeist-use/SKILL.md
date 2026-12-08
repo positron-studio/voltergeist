@@ -20,6 +20,7 @@ Commands below marked RUN were run on 127.0.0.1 on 2026-12-07 (macOS, Node 25.9)
 | does it work on this machine at all | `npx voltergeist receive --port 9100` and `npx voltergeist send --to 127.0.0.1:9100 --gate` in two terminals (RUN) |
 | loss, delay and jitter numbers, one machine | `npx voltergeist measure --seconds 20` (loopback only, RUN) |
 | a test signal to another machine | `npx voltergeist send --to <host>:9100 [--rate 1000 --channels 8 --gate]` |
+| one sender to several receivers on a LAN | `npx voltergeist send --to 239.255.86.71:9100`, and `npx voltergeist receive --port 9100 --group 239.255.86.71` on each (RUN in containers) |
 | play frames out on a machine (Pi, laptop) | `npx voltergeist receive --port 9100 --delay 40` |
 | out to OSC | `receive --osc 127.0.0.1:9000` (`/<stream>/<channel> ,f`, changes only unless `--osc-steady Hz`) |
 | out to MIDI on Linux | `receive --midi /dev/snd/midiC1D0`, or `--midi-cmd "<command>"` reading MIDI on stdin (any OS) |
