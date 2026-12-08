@@ -145,6 +145,17 @@ node build.mjs && node site-src/check.mjs && env -u CF_API_TOKEN -u CLOUDFLARE_A
 bindings). Assets only, custom domain `voltergeist.positron.studio`. Then open the changed page's URL and say what to
 look at.
 
+## Release
+
+1. Bump `version` in `package.json` and add its `## <version>` section to `CHANGELOG.md` (the release notes come from it).
+2. Commit, push, then `git tag v<version> && git push origin v<version>`.
+3. `.github/workflows/publish.yml` runs the tests and the release check, then `npm stage publish` (the npm trusted
+   publisher may only stage), then makes the GitHub release with `c/voltergeist.h` attached.
+4. **The owner approves the staged version** with 2FA: npmjs.com, Settings, Staged Packages, Approve (or
+   `npm stage approve <id>`, npm 11.15 or newer). Until then npm still serves the previous version.
+
+A version already on npm is skipped, so a tag for a version published by hand only makes the GitHub release (v0.1.0).
+
 ## Git
 
 - **Never `git add -A`** or `git add .`: other agents share this checkout. Commit path-limited:
