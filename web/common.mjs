@@ -3,7 +3,7 @@
 // ?relay=wss://ws.positron.studio&room=x joins that relay room; a relay URL that already names a path is used as given.
 // Without ?relay the page talks to its own origin's /ws (tools/bridge.mjs, or web/serve.mjs's room "local").
 export function socketUrl(params = new URLSearchParams(location.search)) {
-  const relay = params.get('relay'), room = params.get('room') || 'voltergeist';
+  const relay = params.get('relay'), room = params.get('room') || 'vg-default';
   if (!relay) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
   const base = relay.replace(/\/+$/, '');
   return /\/ws$/.test(base) ? base : `${base}/room/${encodeURIComponent(room)}/ws`;

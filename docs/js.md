@@ -237,7 +237,7 @@ Over the relay it plays each sample 80 ms after it was made. If *late* climbs, a
 
 | parameter | page | meaning |
 | --- | --- | --- |
-| `relay`, `room` | both | the relay and the room; both pages must use the same room |
+| `relay`, `room` | both | the relay and the room; both pages must use the same room (default `vg-default`) |
 | `delay` | receive | playout delay in ms; default 20, or 80 over a relay |
 | `mode` | receive | `hold` (default) or `interpolate` across a lost sample |
 | `cap` | receive | MIDI values a second per channel, default 500 |
