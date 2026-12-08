@@ -1,6 +1,6 @@
-// A "copy" button on every code block. The shell prompt ($, class p) is left out of what is copied.
+// A "copy" button on every code block but program output (```text). The shell prompt ($, class p) is left out of what is copied.
 for (const pre of document.querySelectorAll('pre')) {
-  if (pre.parentElement.classList.contains('codebox')) continue;
+  if (pre.parentElement.classList.contains('codebox') || pre.dataset.lang === 'text') continue;
   const box = document.createElement('div');
   box.className = 'codebox';
   pre.replaceWith(box);
