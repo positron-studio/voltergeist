@@ -347,7 +347,7 @@ If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs 
 - **Receiving:** `createReceiver`, `samplePlayout`, `eventPlayout`, `streamStats` (the counts a REPORT carries).
 - **Limits:** `channelLimit`, `parseLimits`, `limitsFor`.
 - **Byte streams:** `encodeStream`, `streamReader` (length prefixed, for TCP or USB serial). `encodeCobs`,
-  `cobsReader`, `crc16` (for a raw UART).
+  `cobsReader`, `crc16` (for a UART).
 - **OSC:** `oscMessage`, `oscOut`, `oscName`.
 - **MIDI:** `noteOn`, `noteOff`, `cc14`, `cc7`, `pitchBend`, `nrpn`, `midi14`, the `...Unit` forms that take 0..1,
   `midiParser`, `midiSplitter`, `checkMessage`.

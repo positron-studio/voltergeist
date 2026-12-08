@@ -4,14 +4,14 @@
 <p>The timing rules do not depend on the carrier either. Each sample carries the time it stands for, and the receiver plays it a fixed delay later. What the carrier changes is how much delay that takes.</p>
 
 <div class="table"><table>
-<thead><tr><th>carrier</th><th>framing</th><th>use it for</th><th>built in</th><th>tested</th></tr></thead>
+<thead><tr><th>carrier</th><th>framing</th><th>use it for</th><th>built in</th></tr></thead>
 <tbody>
-<tr><td><a href="#udp">UDP</a></td><td>one frame per datagram</td><td>a LAN or Wi-Fi</td><td>send, receive, VCV RX and TX, the Pi receiver in C</td><td>laptop on Wi-Fi to a Pi on Ethernet, 0 lost</td></tr>
-<tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, <code>relay</code>, <code>bridge</code>, the Send and Receive pages</td><td>browser to browser through the public relay</td></tr>
-<tr><td><a href="#webrtc">WebRTC</a></td><td>one frame per data channel message</td><td>browser to browser, peer to peer</td><td>the Send and Receive pages, with <code>?carrier=webrtc</code></td><td>two pages on one machine, the handshake through the public relay</td></tr>
-<tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a cable</td><td>the Pico firmware, a Web Serial page in the repository</td><td>Pico 2 W over USB, 0 lost</td></tr>
-<tr><td><a href="#tcp">TCP</a></td><td>the same length prefix</td><td>a reliable link with no WebSocket</td><td>the JS library and the C header only</td><td>no tool uses it yet</td></tr>
-<tr><td><a href="#uart">raw UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td><td>only in software tests, never between two devices</td></tr>
+<tr><td><a href="#udp">UDP</a></td><td>one frame per datagram</td><td>a LAN or Wi-Fi</td><td>send, receive, VCV RX and TX, the Pi receiver in C</td></tr>
+<tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, <code>relay</code>, <code>bridge</code>, the Send and Receive pages</td></tr>
+<tr><td><a href="#webrtc">WebRTC</a></td><td>one frame per data channel message</td><td>browser to browser, peer to peer</td><td>the Send and Receive pages, with <code>?carrier=webrtc</code></td></tr>
+<tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a cable</td><td>the Pico firmware, a Web Serial page in the repository</td></tr>
+<tr><td><a href="#tcp">TCP</a></td><td>the same length prefix</td><td>a reliable link with no WebSocket</td><td>the JS library and the C header only</td></tr>
+<tr><td><a href="#uart">UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td></tr>
 </tbody></table></div>
 
 <h2 id="udp">UDP</h2>
@@ -87,7 +87,7 @@
 <h2 id="tcp">TCP</h2>
 <p>The same length prefix as USB serial. The JS library (<code>encodeStream</code>, <code>streamReader</code>) and the C header read and write it. No tool opens a TCP connection yet, so nothing is measured.</p>
 
-<h2 id="uart">Raw UART</h2>
+<h2 id="uart">UART</h2>
 <p>A DIN or RS-485 line, or a UART between two boards, can corrupt bytes, and a corrupted length would misframe everything after it. Such a link adds a CRC-16 to each frame and encodes it with COBS, which leaves one zero byte as the separator. A corrupted frame is dropped, and the reader starts again at the next zero.</p>
 <p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement it. It has been tested only in software, never between two real devices.</p>
 <p>A UART is slow, so it limits how much fits. Calculated, not measured, for frames of 10 samples (68 bytes on the line for 1 channel, 188 for 4):</p>

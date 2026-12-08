@@ -2,39 +2,6 @@
 <h1>Control voltage over the network.</h1>
 <p class="intro">voltergeist is an open protocol for controlling CV-capable hardware over UDP, WebSocket or USB serial. Send sampled voltages and timed events to a receiver that reconstructs the signal.</p>
 
-<section id="carriers" aria-labelledby="carriers-h">
-<h2 id="carriers-h">What it travels on</h2>
-<p>voltergeist is not a new network protocol. It is a frame format and timing rules, like OSC or RTP. Each frame rides inside a carrier that already exists.</p>
-<div class="stack" role="group" aria-label="Layers: your gear, voltergeist frames, the carrier, the link">
-<div class="stack-row"><span class="stack-k">your gear</span><span class="stack-v stack-wrap"><span>VCV Rack</span><span>a browser</span><span>Ableton Live</span><span>a Pi with a DAC</span></span></div>
-<div class="stack-row stack-ours"><span class="stack-k">voltergeist</span><span class="stack-v"><span>frames: samples, events, MIDI, clock</span></span></div>
-<div class="stack-row"><span class="stack-k">carried by</span><span class="stack-v stack-3"><span>UDP datagram</span><span>WebSocket message</span><span>USB serial</span></span></div>
-<div class="stack-row"><span class="stack-k">over</span><span class="stack-v stack-3"><span>LAN or Wi-Fi</span><span>the internet, through a relay</span><span>a cable</span></span></div>
-</div>
-<div class="carriers">
-<div class="carrier">
-<h3>UDP</h3>
-<p>One frame per datagram. For a LAN: a laptop, a Pi, VCV Rack, Max, TouchDesigner.</p>
-<p>Packets can be lost or come late. The receiver's playout delay and repeated samples cover it.</p>
-<p class="tested">Tested: a laptop on Wi-Fi to a Pi, 0 lost.</p>
-</div>
-<div class="carrier">
-<h3>WebSocket</h3>
-<p>One frame per message. For browsers, and across the internet through a relay room.</p>
-<p>Nothing is lost, but one slow packet holds back the ones after it. A sample that comes too late is still dropped.</p>
-<p class="tested">Tested: browser to browser through the public relay, played 80 ms after it was made.</p>
-</div>
-<div class="carrier">
-<h3>USB serial</h3>
-<p>A 2 byte length in front of each frame. For a board on a cable, such as a Pico.</p>
-<p>Bytes arrive intact and in order. After a bad length the connection is closed and opened again.</p>
-<p class="tested">Tested: a Pico 2 W over USB, 0 lost.</p>
-</div>
-</div>
-<p class="note">Browser to browser, the pages can also go peer to peer over a WebRTC data channel (<code>?carrier=webrtc</code>). Also defined, and not used by any tool yet: TCP, with the same length prefix, and a raw UART such as DIN or RS-485, with COBS and a CRC.</p>
-<div class="links"><a href="/transports/">Transports in detail</a></div>
-</section>
-
 <section id="timing" aria-labelledby="timing-h">
 <h2 id="timing-h">How timing works</h2>
 <p>A simulation in this page: it sends nothing. Each packet carries a batch of samples and their timing. Network jitter changes when packets arrive, not when their samples should play.</p>
@@ -77,6 +44,34 @@
 <tr><td>MIDI</td><td>Each channel out as a 14 bit CC pair, notes from gates</td><td>Ableton Live, ALSA</td></tr>
 <tr><td>OSC</td><td>Each channel out as <code>/&lt;stream&gt;/&lt;channel&gt;</code></td><td>Max, TouchDesigner, Pure Data</td></tr>
 </tbody></table></div>
+</section>
+
+<section id="carriers" aria-labelledby="carriers-h">
+<h2 id="carriers-h">What it travels on</h2>
+<p>Not a new network protocol: a frame format and timing rules, like OSC, carried inside links that already exist.</p>
+<div class="carriers">
+<div class="carrier">
+<h3>UDP</h3>
+<p>A LAN: a laptop, a Pi, VCV Rack, Max. Lost packets are covered by the playout delay.</p>
+<p class="tested">A laptop on Wi-Fi to a Pi: 0 lost.</p>
+</div>
+<div class="carrier">
+<h3>WebSocket</h3>
+<p>Browsers, and the internet through a relay room. Nothing lost, but slower on a bad line.</p>
+<p class="tested">Browser to browser through the relay: 80 ms.</p>
+</div>
+<div class="carrier">
+<h3>WebRTC</h3>
+<p>Browser to browser, peer to peer. Loses like UDP, with no relay hop.</p>
+<p class="tested">Two pages on one machine: 0 lost.</p>
+</div>
+<div class="carrier">
+<h3>USB serial</h3>
+<p>A board on a cable, such as a Pico. Each frame has a 2 byte length in front.</p>
+<p class="tested">A Pico 2 W over USB: 0 lost.</p>
+</div>
+</div>
+<div class="links"><a href="/transports/">Transports in detail</a></div>
 </section>
 
 <section id="core" aria-labelledby="core-h">

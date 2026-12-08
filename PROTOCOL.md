@@ -40,7 +40,7 @@ A reader collects bytes until it has L of them, whatever the chunks the transpor
 frame, and a byte stream cannot be resynchronised after one, so the reader stops reading that connection. A frame
 longer than 65535 bytes does not exist (section 1.2). Datagrams and WebSocket messages never carry the prefix.
 
-The length prefix is the framing for TCP and for USB CDC serial, which deliver bytes intact and in order. A **raw UART**
+The length prefix is the framing for TCP and for USB CDC serial, which deliver bytes intact and in order. A **UART**
 (a DIN or RS-485 line, a UART between two boards) can corrupt bytes, and a corrupted prefix misframes everything after
 it (section 7.1). Such a link MAY use **COBS and CRC-16** instead:
 
@@ -944,7 +944,7 @@ them.
     bytes, and its frames are rejected (or, by chance, decode as something else) until a length under 16 stops the
     connection.
   - Recovery is closing and reopening the connection. That is enough on USB CDC, which delivers bytes intact.
-  - A raw UART uses COBS and CRC-16 (section 1.1), which drops a corrupted frame and resynchronises at the next zero
+  - A UART uses COBS and CRC-16 (section 1.1), which drops a corrupted frame and resynchronises at the next zero
     byte.
 
 ## 8. Conformance
@@ -1056,7 +1056,7 @@ timeouts or limits. So it is not a conforming core receiver.
 | report | REPORT (section 5.5) | none |
 | redundancy | sending R repeats and EVENTS twice (sections 4.1, 4.2); every receiver reads them already | the R vectors |
 | relay | forwarding without rewriting (section 5.4) and the clash rule (section 2) | none yet |
-| serial | the u16 prefix, or COBS and CRC-16 on a raw UART (section 1.1) | `test/stream.test.mjs`, `c/test.c` |
+| serial | the u16 prefix, or COBS and CRC-16 on a UART (section 1.1) | `test/stream.test.mjs`, `c/test.c` |
 
 ## 9. What was taken from existing specs
 

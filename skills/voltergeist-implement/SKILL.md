@@ -17,7 +17,7 @@ protocol, the protocol wins and the disagreement is a bug to report.
 
 | task | PROTOCOL.md |
 | --- | --- |
-| byte order, the u16 length prefix on TCP or USB serial, COBS plus CRC-16 on a raw UART | 1, 1.1 |
+| byte order, the u16 length prefix on TCP or USB serial, COBS plus CRC-16 on a UART | 1, 1.1 |
 | largest frame (65,535 bytes) | 1.2 |
 | the 16 byte head: version, type, flags, stream, seq, clock | 2 |
 | extensions, and skipping what you do not know | 2.1, 2.2, 2.3 |

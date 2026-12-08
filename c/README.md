@@ -152,7 +152,7 @@ while (len) {
 
 `vg_stream_wrap(out, cap, frame, len)` puts the u16 length in front of a frame for sending.
 
-For a raw UART, where bytes can be corrupted, PROTOCOL.md 1.1 gives COBS and CRC-16 framing instead, chosen per link.
+For a UART, where bytes can be corrupted, PROTOCOL.md 1.1 gives COBS and CRC-16 framing instead, chosen per link.
 
 - `vg_cobs_wrap(out, cap, frame, len)` writes at most `VG_COBS_MAX(len)` bytes ending in one zero.
 - A `vg_cobs_reader` is set up with `vg_cobs_init`, then fed with `vg_cobs_feed` as `vg_reader_feed` is.
