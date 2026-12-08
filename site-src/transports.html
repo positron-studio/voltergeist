@@ -44,7 +44,7 @@
 <h2 id="websocket">WebSocket</h2>
 <p>For a browser, which cannot open a UDP socket, and for reaching a machine across the internet. A relay room forwards each frame to the other members of the room. The public relay is <code>wss://ws.positron.studio</code>.</p>
 <h3>Use</h3>
-<p>Open the <a href="/receive">Receive</a> page on one device and the <a href="/send">Send</a> page on another: both links share one random room. To bring UDP gear (VCV Rack, a Pi) into a room, see <a href="/cli/#relay">relay</a>.</p>
+<p><a href="/try">Try it</a> with WebSocket chosen: a sender and a receiver side by side in one room, with links to open each on its own device. To bring UDP gear (VCV Rack, a Pi) into a room, see <a href="/cli/#relay">relay</a>.</p>
 <h3>Measured</h3>
 <p>Four runs through the public relay, both pages in one headless Chrome on an M2 Pro on Wi-Fi, 2026-12-06 and 2026-12-08:</p>
 <div class="table"><table>
@@ -64,10 +64,7 @@
 <h2 id="webrtc">WebRTC</h2>
 <p>A data channel between two browsers. The channel goes peer to peer when the network allows, so the relay hop disappears, and a lost packet is skipped instead of waited for, as on UDP.</p>
 <h3>Use</h3>
-<p>Open both pages with <code>carrier=webrtc</code> and the same room, one page on each device:</p>
-<pre><code>https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&amp;room=vg-try1&amp;carrier=webrtc</code></pre>
-<pre><code>https://voltergeist.positron.studio/send?relay=wss://ws.positron.studio&amp;room=vg-try1&amp;carrier=webrtc</code></pre>
-<p>The two pages meet in the relay room, which carries the handshake, and then send frames over the channel only. Each page shows the carrier in use. If the channel does not open, the frames stay on the relay.</p>
+<p><a href="/try?carrier=webrtc">Try it</a> with WebRTC chosen. The two pages meet in the relay room, which carries the handshake, and then send frames over the channel only. Each page shows the carrier in use. If the channel does not open, the frames stay on the relay.</p>
 <h3>Measured</h3>
 <p>2026-12-08, the same two pages in one headless Chrome on one machine, each run beside a relay run the same hour. Both pages were on one machine, so this shows the mechanism, not what a real network gains:</p>
 <div class="table"><table>

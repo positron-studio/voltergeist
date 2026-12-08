@@ -28,6 +28,7 @@
 <main>
   <h1>Browser sender</h1>
   <p>Test signals or a MIDI input from this page, to tools/bridge.mjs or to a relay room.</p>
+  <p class="pair" id="pair"></p>
   <form id="f">
     <label>Source <select name="source"><option value="test">test signal</option><option value="midi">MIDI input</option></select></label>
     <label data-src="midi">MIDI input <select name="port"><option value="">none</option></select></label>
@@ -51,11 +52,17 @@ import { clockEstimator, nowUs } from '../src/clock.mjs';
 import { SIGNALS } from '../src/signals.mjs';
 import { midiParser } from '../src/midi-encode.mjs';
 import { isClash, pickStreamId } from '../src/clash.mjs';
-import { socketUrl, midiAccess, remember } from './common.mjs';
+import { socketUrl, pairUrl, roomOf, midiAccess, remember } from './common.mjs';
 import { rtcCarrier } from './rtc.mjs';
 
 const form = document.getElementById('f'), out = document.getElementById('out'), go = document.getElementById('go');
 const q = new URLSearchParams(location.search);
+// The room is chosen once, so the Receive link below and every Start use the same one.
+const WS_URL = socketUrl(q);
+{
+  const a = Object.assign(document.createElement('a'), { href: pairUrl('receive', WS_URL), textContent: 'Receive page' });
+  document.getElementById('pair').append(`Room ${roomOf(WS_URL)}. Open the `, a, ' in this room, on any device.');
+}
 // A random stream id per page load, so two browsers on one relay rarely clash (PROTOCOL.md 2). The notes stream is id + 1.
 form.elements.stream.value = 1 + Math.floor(Math.random() * 65533);
 for (let n = 0; n < 16; n++) form.elements.midich.add(new Option(`ch ${n + 1}`, n));
@@ -89,13 +96,13 @@ function start() {
   const vals = [], index = new Map();
   let mapId = 1, map = chans.length ? samplesMap({ name: p.name, rate, channels: chans }) : null;
   const evMap = eventsMap({ name: p.name, channels: ['notes'] });
-  const ws = new WebSocket(socketUrl(q));
+  const ws = new WebSocket(WS_URL);
   ws.binaryType = 'arraybuffer';
   const est = clockEstimator();
   const st = { frames: 0, samples: 0, events: 0, midiIn: 0, best: null, report: null, state: 'connecting', url: ws.url, clashes: [] };
   // ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames go peer to peer (web/rtc.mjs).
   const rtc = q.get('carrier') === 'webrtc' && !ws.url.includes(`//${location.host}/`) ? rtcCarrier({ ws, role: 'offer', onFrame: incoming }) : null;
-  const carrier = () => (rtc?.open ? 'webrtc' : 'relay');
+  const carrier = () => (rtc?.open ? 'WebRTC' : 'WebSocket');
   const send = (b) => { if (rtc?.open) rtc.send(b); else if (ws.readyState === 1) ws.send(b); };
   const batcher = sampleBatcher({ stream, mapId, map: map ?? samplesMap({ name: p.name, rate, channels: ['none'] }), k: num('batch'), redundant: num('redundant'),
     send: (b, f) => { st.frames++; st.samples += f.values.length - f.redundant; send(b); } });
@@ -172,7 +179,7 @@ function start() {
       setInterval(sendClock, 1000),
       setInterval(() => {
         const r = st.report;
-        show([['state', st.state], ['carrier', rtc && !rtc.open ? `relay (webrtc ${rtc.st.state})` : carrier()], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
+        show([['state', st.state], ['carrier', rtc && !rtc.open ? `WebSocket (WebRTC ${rtc.st.state})` : carrier()], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
           ...(midi ? [['MIDI messages in', st.midiIn], ['channels', chans.map((c) => c.name).join(' ') || '-'], ['notes sent', st.events]] : []),
           ['stream id', st.clashes.length ? `${stream} (was ${st.clashes.at(-1).from}, a clash at the relay)` : stream], ['frames sent', st.frames], ['samples sent', st.samples],
           ['clock offset, ms', st.best ? (st.best.offset / 1000).toFixed(3) : '-'], ['round trip, ms', st.best ? (st.best.rtt / 1000).toFixed(3) : '-'],

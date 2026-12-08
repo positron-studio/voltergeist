@@ -9,6 +9,18 @@ export function socketUrl(params = new URLSearchParams(location.search)) {
   return /\/ws$/.test(base) ? base : `${base}/room/${encodeURIComponent(room)}/ws`;
 }
 
+// The other page (send or receive) in the same room as this socket, for a link: a page opened on its own picks a room of
+// its own, so the second page has to be opened from the first. Keeps ?carrier and ?delay.
+export function pairUrl(other, wsUrl, params = new URLSearchParams(location.search)) {
+  const m = wsUrl.match(/^(wss?:\/\/[^/]+(?:\/[^/]+)*?)\/room\/([^/]+)\/ws$/);
+  const q = new URLSearchParams();
+  if (m) { q.set('relay', m[1]); q.set('room', decodeURIComponent(m[2])); }
+  for (const k of ['carrier']) if (params.get(k)) q.set(k, params.get(k));
+  const page = location.pathname.endsWith('.html') ? `${other}.html` : `/${other}`;
+  return q.size ? `${page}?${q}` : page;
+}
+export const roomOf = (wsUrl) => decodeURIComponent(wsUrl.match(/\/room\/([^/]+)\/ws$/)?.[1] ?? 'local');
+
 // Web MIDI needs a secure context (https or 127.0.0.1) and a permission; a page without it still works, with no ports.
 export async function midiAccess(ms = 4000) {
   if (!navigator.requestMIDIAccess) return { access: null, why: 'this browser has no Web MIDI' };

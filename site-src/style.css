@@ -255,3 +255,15 @@ html { scroll-padding-top: 32px; }
 .testpage .facts dd { margin: 0; font: 15px/1.35 var(--mono); color: var(--fg); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .testpage .facts { grid-template-columns: repeat(2, 1fr); } }
 
+/* /try: the Send and Receive pages side by side in iframes; embedded, they show only their controls and readouts. */
+.trypage .seg { display: inline-flex; gap: 0; margin: 4px 0 8px; }
+.trypage .seg button { border-radius: 0; }
+.trypage .seg button:first-child { border-radius: var(--r) 0 0 var(--r); }
+.trypage .seg button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.trypage .seg button[aria-pressed="false"] { background: transparent; color: var(--accent); }
+main .doc.trypage > div.halves.halves { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
+.trypage iframe { width: 100%; height: 820px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+@media (max-width: 900px) { main .doc.trypage > div.halves.halves { grid-template-columns: 1fr; } .trypage iframe { height: 680px; } }
+.embed header.top, .embed footer.foot, .embed .testpage > h1, .embed .testpage > p { display: none; }
+.embed main { padding-top: 12px; padding-bottom: 12px; }
+

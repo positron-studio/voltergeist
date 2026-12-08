@@ -216,6 +216,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over UDP, WebSocket or USB serial.', body: home, here: '' });
   page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
   page({ path: 'transports', title: 'Transports', description: 'What voltergeist frames travel on: UDP, WebSocket, USB serial, and TCP and raw UART as defined.', body: readFileSync(join(SRC, 'transports.html'), 'utf8'), here: 'protocol' });
+  page({ path: 'try', title: 'Try it', description: 'A sender and a receiver side by side in one relay room, over WebSocket or WebRTC.', body: readFileSync(join(SRC, 'try.html'), 'utf8'), here: '' });
   page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: 'skills' });
 }
 
@@ -242,7 +243,7 @@ for (const t of PAGES) {
     .join('\n').replaceAll('var(--mute)', 'var(--dim)').replaceAll('var(--bar)', 'var(--accent)');
   const main = src.match(/<main>([\s\S]*?)<\/main>/)[1], scripts = src.slice(src.indexOf('</main>') + 7, src.indexOf('</body>'));
   page({ path: t, file: `${t}.html`, url: `/${t}`, here: '', title: TEST_PAGES[t][0], description: TEST_PAGES[t][1],
-    body: `<style>${style}\n</style>\n<article class="doc testpage">${main}</article>\n${scripts}` });
+    body: `<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>\n<style>${style}\n</style>\n<article class="doc testpage">${main}</article>\n${scripts}` });
 }
 {
   const from = "if (!relay) return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;";

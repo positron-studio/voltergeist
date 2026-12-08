@@ -41,6 +41,7 @@
 <main>
   <h1>Browser receiver</h1>
   <p>Plays each stream out a fixed delay after its clock and sends it to a MIDI output.</p>
+  <p class="pair" id="pair"></p>
   <div class="controls">
     <label>MIDI output <select id="out"><option value="">none</option></select></label>
     <label>Max rate per channel, Hz <input id="cap" type="number" min="1" max="2000" value="500"></label>
@@ -54,7 +55,7 @@ import { encode, decode, PING, PONG, REPORT, CLOCK, SAMPLES, EVENTS, MAP, GATE, 
 import { createReceiver } from '../src/receiver.mjs';
 import { nowUs } from '../src/clock.mjs';
 import { cc14Unit as cc14, cc7, pitchBendUnit as pitchBend, noteOnUnit as noteOn, noteOffUnit as noteOff, to14, to7, sendable } from '../src/midi-encode.mjs';
-import { socketUrl, midiAccess, remember, perfMs } from './common.mjs';
+import { socketUrl, pairUrl, roomOf, midiAccess, remember, perfMs } from './common.mjs';
 import { rtcCarrier } from './rtc.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -65,6 +66,10 @@ const LOOK_MS = 5; // MIDI leaves this far ahead with a timestamp, so it is spac
 const KEY = ''; // every frame comes down one socket, so streams are keyed by id alone
 const rx = createReceiver({ delay: DELAY_MS * 1000, mode: q.get('mode') === 'interpolate' ? 'interpolate' : 'hold' });
 const conn = { url: socketUrl(q), state: 'connecting', messages: 0, bytes: 0, rejected: {}, skipped: 0, pings: 0, midi: 'asking' };
+{
+  const a = Object.assign(document.createElement('a'), { href: pairUrl('send', conn.url), textContent: 'Send page' });
+  document.getElementById('pair').append(`Room ${roomOf(conn.url)}. Open the `, a, ' in this room, on any device.');
+}
 let cap = Number(q.get('cap') ?? 500), out = null, solo = null, ws = null, reportSeq = 0;
 $('#cap').value = cap;
 $('#cap').oninput = (e) => { const v = Number(e.target.value); if (v > 0) cap = v; };
@@ -144,7 +149,7 @@ function tick() {
 // ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames come peer to peer (web/rtc.mjs).
 const WANT_RTC = q.get('carrier') === 'webrtc' && !conn.url.includes(`//${location.host}/`);
 let rtc = null;
-const carrier = () => (rtc?.open ? 'webrtc' : 'relay');
+const carrier = () => (rtc?.open ? 'WebRTC' : 'WebSocket');
 
 function connect() {
   conn.state = 'connecting';
@@ -255,7 +260,7 @@ function buildView(s) {
   return { sec, rows, sig: s.mapId + JSON.stringify(s.map), facts: sec.querySelector('.facts') };
 }
 function render() {
-  facts($('#conn'), [['connection', conn.state], ['carrier', rtc && !rtc.open ? `relay (webrtc ${rtc.st.state})` : carrier()], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
+  facts($('#conn'), [['connection', conn.state], ['carrier', rtc && !rtc.open ? `WebSocket (WebRTC ${rtc.st.state})` : carrier()], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
     ['kB', (conn.bytes / 1024).toFixed(1)], ['rejected', Object.values(conn.rejected).reduce((a, b) => a + b, 0)], ['MIDI', conn.midi], ['output', out?.name ?? 'none']]);
   const seen = new Set();
   for (const s of rx.streams()) {

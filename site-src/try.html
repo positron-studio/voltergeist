@@ -1,0 +1,34 @@
+<article class="doc trypage">
+<h1>Try it</h1>
+<p>A sender and a receiver in one room, side by side. Press Start on the left, and the right plays what arrives.</p>
+<div class="seg" role="group" aria-label="Carrier">
+<button type="button" data-carrier="websocket" aria-pressed="true">WebSocket</button>
+<button type="button" data-carrier="webrtc" aria-pressed="false">WebRTC</button>
+</div>
+<p class="note" id="note"></p>
+<div class="halves">
+<iframe id="tx" title="Send" allow="midi"></iframe>
+<iframe id="rx" title="Receive" allow="midi"></iframe>
+</div>
+<p>On two devices: open the <a id="send-link" href="/send">Send page</a> on one and the <a id="receive-link" href="/receive">Receive page</a> on the other. Both links are in this room.</p>
+</article>
+<script type="module">
+// One room for both halves and for the two device links. Switching the carrier reloads both halves in the same room.
+const relay = 'wss://ws.positron.studio', room = `vg-${Math.random().toString(36).slice(2, 8)}`;
+const NOTE = {
+  websocket: 'Through the relay at ws.positron.studio: each frame crosses the internet and back, even on one machine.',
+  webrtc: 'Peer to peer, after the relay room has carried the handshake. On one machine this shows how it works, not what a network gains. A network that blocks UDP keeps the frames on WebSocket; each half shows the carrier in use.',
+};
+const $ = (id) => document.getElementById(id);
+function load(carrier) {
+  const q = new URLSearchParams({ relay, room });
+  if (carrier === 'webrtc') q.set('carrier', 'webrtc');
+  $('send-link').href = `/send?${q}`; $('receive-link').href = `/receive?${q}`;
+  q.set('embed', '1');
+  $('rx').src = `/receive?${q}`; $('tx').src = `/send?${q}`;
+  $('note').textContent = NOTE[carrier];
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.carrier === carrier));
+}
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => load(b.dataset.carrier);
+load(new URLSearchParams(location.search).get('carrier') === 'webrtc' ? 'webrtc' : 'websocket');
+</script>

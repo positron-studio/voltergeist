@@ -234,13 +234,13 @@ async function webrtc(chrome) {
   const recv = await chrome.open(`http://127.0.0.1:${port}/web/receive.html?${qs}`);
   ok(await recv.until('__vg.conn.state === "open"', 10000), 'webrtc: receive.html joined the room');
   const send = await chrome.open(`http://127.0.0.1:${port}/web/send.html?${qs}&source=midi&start`);
-  const t = Date.now(), up = await send.until('__vg && __vg.carrier === "webrtc"', 15000);
+  const t = Date.now(), up = await send.until('__vg && __vg.carrier === "WebRTC"', 15000);
   ok(!!up, 'webrtc: the data channel opened (send.html)', up ? `${Date.now() - t} ms after the page opened` : await send.eval('JSON.stringify(__vg && __vg.rtc)'));
-  ok(await recv.until('__vg.carrier === "webrtc"', 5000), 'webrtc: the data channel opened (receive.html)', await recv.eval('JSON.stringify(__vg.rtc)'));
+  ok(await recv.until('__vg.carrier === "WebRTC"', 5000), 'webrtc: the data channel opened (receive.html)', await recv.eval('JSON.stringify(__vg.rtc)'));
   if (up) {
     const before = await recv.eval('__vg.conn.messages');
     await checkMidiPair('webrtc', send, recv);
-    ok(await recv.eval('__vg.carrier') === 'webrtc', 'webrtc: still on the data channel at the end');
+    ok(await recv.eval('__vg.carrier') === 'WebRTC', 'webrtc: still on the data channel at the end');
     const s = (await recv.eval('__vg.streams()')).find((x) => x.kind === 'samples');
     if (s) console.log(`webrtc: delay ${await recv.eval('__vg.delayMs')} ms, jitter ${s.stats.jitterMs.toFixed(2)} ms, late ${s.stats.late} of ${s.stats.received} received, first sample age p50 ${s.ageMs?.p50?.toFixed(1)} p95 ${s.ageMs?.p95?.toFixed(1)} max ${s.ageMs?.max?.toFixed(1)} ms (${(await recv.eval('__vg.conn.messages')) - before} messages)`);
   }
