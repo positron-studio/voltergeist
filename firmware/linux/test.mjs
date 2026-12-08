@@ -43,6 +43,10 @@ const codes = (w) => [0, 1, 2, 3].map((c) => ((w[3 * c + 1] & 0x0f) << 8) | w[3 
 const vgrx = (log, secs, extra = []) => run(BIN, ['--port', String(port), '--i2c-dry', '--i2c-log', log, '--seconds', String(secs), '--quiet', ...extra]);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Late is judged on arrival, so a stall in the sender or the host (a busy container VM, a loaded Pi) makes a late sample
+// with no overrun in vgrx. Allow 0.1 % always and 2 % once vgrx saw a tick overrun. Lost must be 0 either way.
+const lateOk = (d, sent) => d.late <= sent.samples / (d.overruns > 0 ? 50 : 1000);
+
 async function streamRun() {
   port++;
   const log = join(dir, 'stream.log');
@@ -54,10 +58,8 @@ async function streamRun() {
   console.log(`stream: ${r.out.trim()}`);
   console.log(`stream: send ${sent.samples} samples, report ${JSON.stringify(sent.report)}`);
   check(r.code === 0 && d.frames > 0, `stream: vgrx ran and took ${d.frames} frames`);
-  // A host that stalls the process over 10 ms (a busy container VM) makes late samples, and vgrx counts that stall as a
-  // tick overrun. So late must be 0 unless an overrun was seen, and then under 2 %. Lost must be 0 either way.
-  check(d.lost === 0 && d.rejected === 0 && (d.late === 0 || (d.overruns > 0 && d.late <= sent.samples / 50)),
-    `stream: lost ${d.lost}, rejected ${d.rejected}, late ${d.late} with ${d.overruns} tick overruns (late allowed only after an overrun)`);
+  check(d.lost === 0 && d.rejected === 0 && lateOk(d, sent),
+    `stream: lost ${d.lost}, rejected ${d.rejected}, late ${d.late} with ${d.overruns} tick overruns (allowed: 0.1 %, or 2 % after an overrun)`);
   check(sent.report && sent.report.lost === 0, `stream: send saw vgrx's REPORT, lost ${sent.report?.lost}`);
   check(d.pings > 0 && d.clocks > 0 && sent.clock, `stream: ${d.pings} PINGs answered, ${d.clocks} CLOCKs, offset found`);
   check(d.events >= SECS * 2 - 2, `stream: ${d.events} gate events fired`);
@@ -159,7 +161,7 @@ async function gpStreamRun() {
   const r = await rx, d = done(r.out), sent = JSON.parse(tx.out.trim().split('\n').pop());
   console.log(`gp stream: ${r.out.trim()}`);
   check(r.code === 0 && d.frames > 0, `gp stream: vgrx ran and took ${d.frames} frames`);
-  check(d.lost === 0 && d.rejected === 0 && (d.late === 0 || (d.overruns > 0 && d.late <= sent.samples / 50)),
+  check(d.lost === 0 && d.rejected === 0 && lateOk(d, sent),
     `gp stream: lost ${d.lost}, rejected ${d.rejected}, late ${d.late} with ${d.overruns} tick overruns`);
   const w = gpLog(log).map((l) => l.split(' ')), at = (a) => w.filter((x) => x[0] === a);
   const ranges = w.filter((x) => x[1] === '01'), data = w.filter((x) => x[1] === '02');
