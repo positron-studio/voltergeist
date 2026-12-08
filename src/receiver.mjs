@@ -325,5 +325,8 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     offset(key, id) { const src = sources.get(key), st = src?.streams.get(id); return src && st ? st.off ?? offsetOf(src, st) : null; },
     *streams() { for (const src of sources.values()) for (const st of src.streams.values()) yield { key: src.key, ...st, st }; },
     report(key, id) { return sources.get(key)?.streams.get(id)?.stats.report() ?? null; },
+    // A new playout delay in microseconds, from the next read on: a page's delay slider moves it without losing the streams.
+    setDelay(us) { if (!(us >= 0)) throw new Error(`setDelay: ${us} is not a delay in microseconds`); delay = us; },
+    get delay() { return delay; },
   };
 }

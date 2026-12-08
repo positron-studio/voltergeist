@@ -115,7 +115,8 @@ receive: udp 0.0.0.0:39212, delay 20 ms, hold
 ## Receive and play
 
 `createReceiver` takes decoded frames and plays each stream out a fixed delay after its clock. An output asks it for
-what is due now: `read` for a sample stream, `due` for events. This one answers PING so the sender finds its clock, and
+what is due now: `read` for a sample stream, `due` for events. `rx.setDelay(us)` moves the delay without losing the
+streams (the /try page's slider). This one answers PING so the sender finds its clock, and
 sends every channel as OSC to port 9000 (Pure Data, Max, TouchDesigner).
 
 ```js
@@ -280,9 +281,11 @@ minimal-receive: udp 39211, delay 20 ms
 
 ## Browser pages
 
-On the website: https://voltergeist.positron.studio/try shows the two pages side by side in one random relay room,
-with a WebSocket or WebRTC switch. `?half=send` or `?half=receive` shows one of them alone, for a device of its own; the
-links under the halves carry the room. Nothing to install:
+On the website: https://voltergeist.positron.studio/try is a sender and a receiver in one random relay room, with a
+WebSocket or WebRTC switch, a picture of what was sent and what was played, and a playout delay slider. `?half=send` or
+`?half=receive` shows one of them alone, for a device of its own; the links under the panel carry the room. Its controls
+are positron's kit (`site-src/kit/`), its engines [web/sender.mjs](../web/sender.mjs) and
+[web/listener.mjs](../web/listener.mjs), which the two repository pages use too. Nothing to install:
 
 - [Send](../web/send.html): a test signal (four channels at 1 kHz) or a MIDI input, into a relay room.
 - [Receive](../web/receive.html): plays a room's frames out, shows each channel, and sends them to a MIDI output.

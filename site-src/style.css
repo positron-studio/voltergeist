@@ -64,7 +64,7 @@ blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 2px solid var(--
 blockquote p { color: var(--dim); }
 
 /* Docs: prose at reading width; tables, code and pictures may use the full width. */
-.doc > :not(.table):not(pre):not(.pictures):not(.live) { max-width: var(--read); }
+.doc > :not(.table):not(pre):not(.pictures):not(.live):not(.full) { max-width: var(--read); }
 .doc .from { color: var(--dim); font: 13px/1.5 var(--mono); margin-bottom: 20px; }
 .doc .from code { color: var(--dim); }
 .crumb { margin: 20px 0 -16px; font: 13px var(--mono); }
@@ -239,32 +239,4 @@ html { scroll-padding-top: 32px; }
 .carrier p.tested { margin: 0; color: var(--dim); }
 @media (max-width: 1000px) { .carriers { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .carriers { grid-template-columns: 1fr; } }
-
-/* The Send and Receive pages (web/send.html, web/receive.html) in the site's look: form controls on the card colour. */
-.testpage label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
-.testpage input, .testpage select { font: 14px/1.3 var(--mono); padding: 7px 9px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--card); color: var(--fg); min-width: 0; }
-.testpage input:focus-visible, .testpage select:focus-visible, .testpage button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.testpage button[aria-pressed="true"] { background: transparent; color: var(--accent); }
-.testpage table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.testpage td { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.testpage pre { font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.testpage .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 0 16px; }
-.testpage .facts div { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; min-width: 0; }
-.testpage .facts div.wide { grid-column: span 2; }
-.testpage .facts dt { font: 11px/1.4 var(--mono); color: var(--dim); margin: 0 0 4px; }
-.testpage .facts dd { margin: 0; font: 15px/1.35 var(--mono); color: var(--fg); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .testpage .facts { grid-template-columns: repeat(2, 1fr); } }
-
-/* /try: the Send and Receive pages side by side in iframes; embedded, they show only their controls and readouts. */
-.trypage .seg { display: inline-flex; gap: 0; margin: 4px 0 8px; }
-.trypage .seg button { border-radius: 0; }
-.trypage .seg button:first-child { border-radius: var(--r) 0 0 var(--r); }
-.trypage .seg button:last-child { border-radius: 0 var(--r) var(--r) 0; }
-.trypage .seg button[aria-pressed="false"] { background: transparent; color: var(--accent); }
-main .doc.trypage > div.halves.halves { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 16px; }
-.trypage iframe { width: 100%; height: 480px; align-self: start; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
-main .doc.trypage > div.halves.one { grid-template-columns: 1fr; max-width: var(--read); }
-@media (max-width: 900px) { main .doc.trypage > div.halves.halves { grid-template-columns: 1fr; } }
-.embed header.top, .embed footer.foot, .embed .testpage > h1, .embed .testpage > p { display: none; }
-.embed main { padding-top: 12px; padding-bottom: 12px; }
 

@@ -1,0 +1,39 @@
+{
+ "from": "https://github.com/positron-studio/positron/tree/main/demo/shell",
+ "commit": "5969fd46",
+ "asked": [
+  "bar",
+  "choice",
+  "field",
+  "slider",
+  "presence",
+  "picker"
+ ],
+ "modules": [
+  "bar.mjs",
+  "choice.mjs",
+  "feedback.mjs",
+  "field.mjs",
+  "glue.mjs",
+  "hand-drive.mjs",
+  "hand.mjs",
+  "icon-button.mjs",
+  "icons.mjs",
+  "picker.mjs",
+  "presence.mjs",
+  "shell.mjs",
+  "slider.mjs",
+  "stack.mjs",
+  "symbol.mjs",
+  "wire.mjs"
+ ],
+ "css": "shell.css",
+ "fonts": [
+  "vendor/jetbrains-mono-latin-400-normal.woff2",
+  "vendor/jetbrains-mono-latin-600-normal.woff2",
+  "vendor/geist-latin-400-normal.woff2",
+  "vendor/geist-latin-600-normal.woff2",
+  "vendor/LICENSE-geist",
+  "vendor/LICENSE-jetbrains-mono"
+ ]
+}

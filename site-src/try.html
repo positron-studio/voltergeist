@@ -1,57 +1,291 @@
+<link rel="stylesheet" href="/kit/shell.css">
 <article class="doc trypage">
 <h1>Try it</h1>
-<p id="lead">A sender and a receiver in one room, side by side. Press Start on the left, and the right plays what arrives.</p>
-<div class="seg" role="group" aria-label="Carrier">
-<button type="button" data-carrier="websocket" aria-pressed="true">WebSocket</button>
-<button type="button" data-carrier="webrtc" aria-pressed="false">WebRTC</button>
-</div>
-<p class="note" id="note"></p>
-<div class="halves" id="halves">
-<iframe id="tx" title="Send" allow="midi"></iframe>
-<iframe id="rx" title="Receive" allow="midi"></iframe>
-</div>
+<p id="lead">A sender and a receiver in one room. Press Start, and the receiver plays what the sender sends a fixed delay later.</p>
+<div id="panel" class="full"></div>
 <p id="devices"></p>
 </article>
+<style>
+  /* The kit (positron's demo/shell, copied to /kit/) draws every control; this page only places them. shell.css frames
+     a positron page (body 720 px, its own type); this site keeps its own frame. */
+  body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  .vg-cols { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 17rem; gap: 24px; padding: 16px; background: var(--card); align-items: start; }
+  .vg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .vg-col[hidden] { display: none; }
+  .vg-cols[data-half="send"] { grid-template-columns: 17rem minmax(0, 1fr); }
+  .vg-cols[data-half="receive"] { grid-template-columns: minmax(0, 1fr) 17rem; }
+  .vg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font: 600 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--fg); }
+  .vg-key { display: flex; gap: 16px; font: 400 12px/1.2 var(--mono); text-transform: none; letter-spacing: 0; color: var(--dim); }
+  .vg-key span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; }
+  .vg-key .sent { color: var(--hi); }
+  .vg-key .played { color: var(--md-midi, #6fb8e8); }
+  .vg-k, .vg-v { display: flex; align-items: center; min-height: 34px; }
+  .vg-k { font: 12px/1.2 var(--mono); color: var(--dim); white-space: nowrap; }
+  .vg-v { font: 13px/1.2 var(--mono); color: var(--fg); font-variant-numeric: tabular-nums; }
+  .vg-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+  .vg-form > [hidden] { display: none; }
+  .vg-form .pos-field { width: 100%; }
+  .vg-form .pos-field input { width: 100%; }
+  .vg-scope { display: block; width: 100%; height: 280px; background: var(--bg); border-radius: var(--r); }
+  .vg-foot { padding: 12px 16px; background: var(--card); }
+  .vg-foot .sld-group { max-width: none; }
+  @media (max-width: 860px) {
+    .vg-cols { grid-template-columns: minmax(0, 1fr); }
+    .vg-scope { height: 200px; }
+  }
+</style>
 <script type="module">
-// /try shows both halves in one room; /try?half=send or ?half=receive shows one, for a device of its own (a phone sends, a
-// laptop with the synth receives). The room and the relay come from the address when given, else a new random room.
-// The halves are /half-send and /half-receive (web/send.html and web/receive.html in the site's look), embedded.
-const p = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
-const relay = p.get('relay') || 'wss://ws.positron.studio', room = p.get('room') || `vg-${Math.random().toString(36).slice(2, 8)}`;
-const half = p.get('half') === 'send' || p.get('half') === 'receive' ? p.get('half') : '';
-const NOTE = {
-  websocket: 'Through the relay at ws.positron.studio: each frame crosses the internet and back, even on one machine.',
-  webrtc: 'Peer to peer, after the relay room has carried the handshake. On one machine this shows how it works, not what a network gains. A network that blocks UDP keeps the frames on WebSocket; each half shows the carrier in use.',
-};
-const link = (h, carrier, text) => {
-  const q = new URLSearchParams({ half: h, relay, room });
-  if (carrier === 'webrtc') q.set('carrier', 'webrtc');
-  return Object.assign(document.createElement('a'), { href: `/try?${q}`, textContent: text });
-};
-function load(carrier) {
-  const q = new URLSearchParams({ relay, room, embed: '1' });
-  if (carrier === 'webrtc') q.set('carrier', 'webrtc');
-  if (half !== 'receive') $('tx').src = `/half-send?${q}`;
-  if (half !== 'send') $('rx').src = `/half-receive?${q}`;
-  $('note').textContent = NOTE[carrier];
-  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.carrier === carrier));
+// /try: a sender and a receiver in one relay room, or one of them for a device of its own (?half=send, ?half=receive:
+// a phone sends, a laptop with the synth receives). The room and the relay come from the address, else a new random room.
+// The engines are web/sender.mjs and web/listener.mjs; every control is positron's kit (site-src/kit, copied by
+// positron's demo/export-kit.mjs).
+import { el, createReport } from '/kit/shell.mjs';
+import { createGlue } from '/kit/glue.mjs';
+import { createBar, barButton, setButtonFace } from '/kit/bar.mjs';
+import { createChoice } from '/kit/choice.mjs';
+import { createField } from '/kit/field.mjs';
+import { createSlider, createSliderGroup } from '/kit/slider.mjs';
+import { createPicker } from '/kit/picker.mjs';
+import { createPresence } from '/kit/presence.mjs';
+import { midiAccess, remember } from '/common.mjs';
+import { startSender } from '/sender.mjs';
+import { startListener } from '/listener.mjs';
+import { sendable } from '/src/midi-encode.mjs';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const relay = q.get('relay') || 'wss://ws.positron.studio', room = q.get('room') || `vg-${Math.random().toString(36).slice(2, 8)}`;
+const half = q.get('half') === 'send' || q.get('half') === 'receive' ? q.get('half') : '';
+const sends = half !== 'receive', hears = half !== 'send';
+const url = `${relay.replace(/\/+$/, '')}/room/${encodeURIComponent(room)}/ws`;
+let carrier = q.get('carrier') === 'webrtc' ? 'webrtc' : 'websocket';
+let tx = null, rx = null, access = null;
+
+// ── the bar: what you do, what is so, what you choose ──
+const startBtn = barButton({ icon: 'play', label: 'Start', word: true, onPress: () => (tx || rx ? stop() : start()) });
+const carrierPick = createChoice({ options: [['WebSocket', 'websocket'], ['WebRTC', 'webrtc']], at: carrier === 'webrtc' ? 1 : 0,
+  onPick: (val) => { carrier = val; links(); if (tx || rx) { stop(); start(); } } });
+const status = createPresence({ mode: 'badge', state: 'offline', says: { offline: 'idle', coming: 'connecting', online: 'running', checking: 'waiting', unknown: 'idle' } });
+const copyBtn = barButton({ icon: 'copy', label: 'Copy room', word: true, onPress: async (b) => {
+  try { await navigator.clipboard.writeText(roomLink('')); setButtonFace(b, { icon: 'check', label: 'Copied' }); }
+  catch { setButtonFace(b, { icon: 'close', label: 'Not copied' }); }
+  setTimeout(() => setButtonFace(b, { icon: 'copy', label: 'Copy room' }), 1500);
+} });
+const bar = createBar({ start: [startBtn], middle: [carrierPick.el, status.el], end: [copyBtn] });
+
+// ── MIDI ports: inputs are only read, so all are listed; the Circuit is never an output (sendable) ──
+const ports = { in: [], out: [] };
+const CHANNELS = ['all', ...Array.from({ length: 16 }, (_, n) => `ch ${n + 1}`)];
+function picker(what, list, then) {
+  const p = createPicker({ what, onPick: (i) => choose(i),
+    prev: () => choose((p.select.selectedIndex - 1 + list().length) % list().length),
+    next: () => choose((p.select.selectedIndex + 1) % list().length) });
+  function choose(i) { if (!list().length) return; p.show(list()[i], i); then?.(i); }
+  return p;
+}
+
+// ── Send ──
+const k = (t) => el('span', 'vg-k', t), v = () => el('span', 'vg-v', '');
+const source = createChoice({ options: [['Test signal', 'test'], ['MIDI', 'midi']], at: q.get('source') === 'midi' ? 1 : 0, onPick: () => showSource() });
+const midiIn = picker('MIDI input', () => ports.in.map((p) => p.name), (i) => { remember.set('vg.midiIn', ports.in[i]?.name ?? ''); tx?.listen(); });
+const midiCh = picker('MIDI channel', () => CHANNELS);
+midiCh.options(CHANNELS, 0);
+const num = (value, min, max) => { const f = createField({ value: String(value), type: 'number' }); Object.assign(f.input, { min, max }); return f; };
+const rate = num(1000, 1, 4000), channels = num(4, 1, 255), batch = num(10, 1, 127), redundant = num(0, 0, 127);
+// A label and its control on one line, every control on one x: two cells of one grid. A row is its pair of cells.
+const form = () => el('div', 'vg-form');
+const row = (f, label, control) => { const a = k(label), b = control.el ?? control; f.append(a, b); return { set hidden(h) { a.hidden = b.hidden = h; } }; };
+const sendForm = form();
+row(sendForm, 'Source', source);
+const inRow = row(sendForm, 'MIDI in', midiIn), chRow = row(sendForm, 'Channel', midiCh);
+row(sendForm, 'Rate, Hz', rate);
+const nRow = row(sendForm, 'Channels', channels);
+row(sendForm, 'Batch', batch);
+row(sendForm, 'Redundancy', redundant);
+function showSource() { const midi = source.value() === 'midi'; inRow.hidden = chRow.hidden = !midi; nRow.hidden = midi; }
+showSource();
+const sendCol = el('div', 'vg-col');
+sendCol.append(el('h2', 'vg-h', 'Send'), sendForm);
+
+// ── Signal: what left and what was played, one lane per channel, the newest on the left ──
+const WINDOW_MS = 500, LANES = 4;
+const canvas = el('canvas', 'vg-scope');
+const key = el('span', 'vg-key');
+if (sends) key.append(el('span', 'sent', 'Sent'));
+if (hears) key.append(el('span', 'played', 'Played'));
+const sigH = el('h2', 'vg-h', 'Signal');
+sigH.append(key);
+const sigCol = el('div', 'vg-col');
+sigCol.append(sigH, canvas);
+const trace = { sent: [], played: [], names: ['ramp1', 'sine2', 'square3', 'ramp4'] };
+const keep = (list, t, values) => { list.push([t, values.slice(0, LANES)]); while (list.length && t - list[0][0] > (WINDOW_MS + 100) * 1000) list.shift(); };
+
+// ── Receive ──
+const output = picker('MIDI output', () => ports.out.map((p) => p.name), (i) => {
+  const port = ports.out[i]?.port ?? null;
+  rx?.setOutput(port);
+  remember.set('vg.midiOut', port?.name ?? '');
+});
+const cap = num(500, 1, 2000);
+cap.input.addEventListener('input', () => rx?.setCap(Number(cap.input.value)));
+const panic = el('button', '', 'All notes off', { type: 'button' });
+panic.onclick = () => rx?.panic();
+const streamV = v(), formatV = v();
+const recvForm = form();
+row(recvForm, 'Output', output);
+row(recvForm, 'Max rate, Hz', cap);
+row(recvForm, 'Notes', panic);
+row(recvForm, 'Stream', streamV);
+row(recvForm, 'Format', formatV);
+const recvCol = el('div', 'vg-col');
+recvCol.append(el('h2', 'vg-h', 'Receive'), recvForm);
+sendCol.hidden = !sends; recvCol.hidden = !hears;
+
+const cols = el('div', 'vg-cols');
+if (half) cols.dataset.half = half;
+cols.append(sendCol, sigCol, recvCol);
+
+// ── the readout: what left, the clock, how old it was, what arrived. Each half keeps only the cells it can fill (a
+// sender hears lost, late and recovered back in the receiver's REPORT), so every cell shown can change. ──
+const CELLS = {
+  '': [['frames sent', ''], ['round trip', 'ms'], ['age p95', 'ms'], ['frames in', ''], ['samples sent', ''], ['jitter', 'ms'], ['age max', 'ms'], ['lost', ''],
+    ['kB sent', ''], ['clock offset', 'ms'], ['late', ''], ['recovered', ''], ['messages', ''], ['clock from', ''], ['late fired', ''], ['held', '']],
+  send: [['frames sent', ''], ['round trip', 'ms'], ['jitter', 'ms'], ['lost', ''], ['late', ''], ['samples sent', ''], ['clock offset', 'ms'], ['kB sent', ''], ['messages', ''], ['recovered', '']],
+  receive: [['frames in', ''], ['jitter', 'ms'], ['age p95', 'ms'], ['lost', ''], ['messages', ''], ['clock offset', 'ms'], ['age max', 'ms'], ['late', ''],
+    ['held', ''], ['clock from', ''], ['late fired', ''], ['recovered', '']],
+}[half];
+const report = createReport({ readout: Object.fromEntries(CELLS), showLog: false, joined: false, rows: half === 'send' ? 2 : half ? 3 : 4 });
+const shown = new Set(CELLS.map(([name]) => name));
+const set = (name, val) => { if (shown.has(name)) report.set(name, val); };
+
+// ── the playout delay: how long a value waits after its clock before it is played. Over the relay a frame is 33 to 43 ms
+// old at arrival (p50), up to 81 ms, so 80 ──
+const delay = createSlider({ label: 'Playout delay', min: 0, max: 200, step: 5, value: Number(q.get('delay') ?? 80), unit: 'ms', onInput: (ms) => rx?.setDelay(ms) });
+const foot = el('div', 'vg-foot');
+foot.append(createSliderGroup([delay]).el);
+
+$('panel').append(createGlue(bar, cols, report.top, hears ? foot : null));
+
+function fillPorts() {
+  ports.in = [{ name: 'none', port: null }, ...(access ? [...access.inputs.values()].map((p) => ({ name: p.name, port: p })) : [])];
+  ports.out = [{ name: 'none', port: null }, ...(access ? [...access.outputs.values()].filter(sendable).map((p) => ({ name: p.name, port: p })) : [])];
+  const wantIn = remember.get('vg.midiIn'), wantOut = rx?.output?.name ?? remember.get('vg.midiOut');
+  midiIn.options(ports.in.map((p) => p.name), Math.max(0, ports.in.findIndex((p) => p.name === wantIn)));
+  output.options(ports.out.map((p) => p.name), Math.max(0, ports.out.findIndex((p) => p.name === wantOut)));
+  tx?.listen();
+  rx?.setOutput(ports.out[output.select.selectedIndex]?.port ?? null);
+}
+fillPorts();
+// Asked only when a MIDI control is reached for, so a visit raises no permission prompt.
+let asked = false;
+const askMidi = () => { if (asked) return; asked = true; midiAccess().then(({ access: a }) => { access = a; if (a) a.onstatechange = fillPorts; fillPorts(); }); };
+for (const c of [source.el, midiIn.el, output.el]) c.addEventListener('pointerdown', askMidi, { capture: true });
+if (q.get('source') === 'midi') askMidi();
+
+// ── start and stop ──
+function start() {
+  trace.sent = []; trace.played = [];
+  if (hears) {
+    rx = startListener({ url, carrier, delayMs: delay.get(), cap: Number(cap.input.value) || 500,
+      onPlay: (s, values, t) => { if (!tx || s.id === tx.stream) { trace.names = s.map.channels.map((c) => c.name); keep(trace.played, t, values); } } });
+    rx.setOutput(ports.out[output.select.selectedIndex]?.port ?? null);
+  }
+  if (sends) {
+    const n = (f) => Number(f.input.value);
+    tx = startSender({ url, carrier, port: () => ports.in[midiIn.select.selectedIndex]?.port ?? null,
+      p: { source: source.value(), rate: n(rate), channels: n(channels), batch: n(batch), redundant: n(redundant), signals: 'ramp,sine,square', name: 'browser',
+        stream: 1 + Math.floor(Math.random() * 65533), midich: midiCh.select.selectedIndex - 1 },
+      onPush: (values, t) => { if (!hears) trace.names = tx?.channels ?? []; keep(trace.sent, t, values); } });
+  }
+  setButtonFace(startBtn, { icon: 'stop', label: 'Stop' });
+  for (const f of [rate, channels, batch, redundant]) f.disabled(true);
+  source.disabled(true);
+  window.__vg = { tx, rx, trace, get carrier() { return tx?.carrier ?? rx?.carrier; } };
+  requestAnimationFrame(paint);
+}
+function stop() {
+  tx?.stop(); rx?.stop(); tx = rx = null;
+  setButtonFace(startBtn, { icon: 'play', label: 'Start' });
+  for (const f of [rate, channels, batch, redundant]) f.disabled(false);
+  source.disabled(false);
+  status.set('offline');
+}
+
+// ── the picture: a fixed box, lanes and a time axis, the traces drawn on each frame while running ──
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function paint() {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const font = css('--mono') || 'monospace', line = css('--line'), dim = css('--dim');
+  const left = 72, right = 12, bottom = 22, laneH = (h - bottom - 8) / LANES;
+  const now = (performance.timeOrigin + performance.now()) * 1000, span = w - left - right;
+  g.font = `11px ${font}`; g.textBaseline = 'middle'; g.fillStyle = dim; g.strokeStyle = line; g.lineWidth = 1;
+  const tick = span / (WINDOW_MS / 100) >= 64 ? 100 : 250;
+  for (let ms = 0; ms <= WINDOW_MS; ms += tick) {
+    const x = Math.round(left + (ms / WINDOW_MS) * span) + 0.5;
+    g.beginPath(); g.moveTo(x, 4); g.lineTo(x, h - bottom); g.stroke();
+    g.textAlign = ms === WINDOW_MS ? 'right' : ms === 0 ? 'left' : 'center';
+    g.fillText(`${ms} ms`, x, h - bottom / 2);
+  }
+  g.textAlign = 'left';
+  for (let i = 0; i < LANES; i++) g.fillText(trace.names[i] ?? '', 8, 4 + laneH * (i + 0.5));
+  const draw = (list, colour) => {
+    g.strokeStyle = colour; g.lineWidth = 1.5;
+    for (let c = 0; c < LANES; c++) {
+      g.beginPath();
+      let on = false;
+      for (const [t, vals] of list) {
+        const x = left + ((now - t) / 1000 / WINDOW_MS) * span, y = 4 + laneH * c + laneH * 0.85 - Math.max(0, Math.min(1, vals[c])) * laneH * 0.7;
+        if (x < left || x > w - right || !Number.isFinite(y)) { on = false; continue; }
+        if (on) g.lineTo(x, y); else g.moveTo(x, y);
+        on = true;
+      }
+      g.stroke();
+    }
+  };
+  draw(trace.sent, css('--hi'));
+  draw(trace.played, css('--md-midi') || '#6fb8e8');
+  if (tx || rx) requestAnimationFrame(paint);
+}
+new ResizeObserver(() => paint()).observe(canvas);
+
+// ── the numbers, four times a second ──
+const f1 = (x, d = 1) => (x === null || x === undefined || !Number.isFinite(x) ? '' : Number(x.toFixed(d)));
+setInterval(() => {
+  if (!tx && !rx) return;
+  const st = tx?.st, s = rx?.streams().find((x) => !tx || x.id === tx.stream) ?? null;
+  const up = tx ? st.state === 'sending' : rx.conn.state === 'open';
+  const state = !up ? 'coming' : hears && !s ? 'checking' : 'online';
+  if (status.state() !== state) status.set(state);
+  set('frames sent', st?.frames ?? ''); set('samples sent', st?.samples ?? ''); set('kB sent', st ? f1(st.bytes / 1024) : ''); set('messages', st?.messages ?? rx?.conn.messages ?? '');
+  set('round trip', st?.best ? f1(st.best.rtt / 1000, 2) : ''); set('clock offset', st?.best ? f1(st.best.offset / 1000, 2) : s?.offset ? f1(s.offset.ms, 2) : '');
+  set('jitter', s ? f1(s.stats.jitterMs, 2) : st?.report ? f1(st.report.jitter / 1000, 2) : '');
+  set('clock from', s?.offset ? (s.offset.how === 'clock' ? 'CLOCK' : 'transit') : '');
+  set('age p95', f1(s?.ageMs?.p95)); set('age max', f1(s?.ageMs?.max));
+  const r = s?.stats ?? st?.report ?? null;
+  set('frames in', s?.frames ?? ''); set('lost', r?.lost ?? ''); set('late', r?.late ?? ''); set('recovered', r?.recovered ?? '');
+  set('late fired', s?.stats.lateFired ?? ''); set('held', s?.held ?? '');
+  streamV.textContent = s ? `${s.name} ${s.id}` : ''; formatV.textContent = s ? (s.kind === 'samples' ? `${s.rate} Hz ${s.format}` : s.kind) : '';
+}, 250);
+
+// ── links to this room, for a device of its own ──
+function roomLink(h) {
+  const p = new URLSearchParams({ relay, room });
+  if (h) p.set('half', h);
+  if (carrier === 'webrtc') p.set('carrier', 'webrtc');
+  return `${location.origin}/try?${p}`;
+}
+function links() {
+  const a = (h, text) => Object.assign(document.createElement('a'), { href: roomLink(h), textContent: text });
   const other = half === 'send' ? 'receive' : 'send';
   $('devices').replaceChildren(...(half
-    ? [`Room ${room}. Open the `, link(other, carrier, other === 'send' ? 'sender' : 'receiver'), ' on the other device, or ', link('', carrier, 'both halves here'), '.']
-    : [`On two devices, room ${room}: open the `, link('send', carrier, 'sender'), ' on one and the ', link('receive', carrier, 'receiver'), ' on the other.']));
+    ? [`Room ${room}. Open the `, a(other, other === 'send' ? 'sender' : 'receiver'), ' on the other device, or ', a('', 'both halves here'), '.']
+    : [`On two devices, room ${room}: open the `, a('send', 'sender'), ' on one and the ', a('receive', 'receiver'), ' on the other.']));
 }
-if (half) {
-  $('halves').classList.add('one');
-  (half === 'send' ? $('rx') : $('tx')).remove();
-  $('lead').textContent = half === 'send' ? 'The sender. Press Start; the receiver on the other device plays what arrives.' : 'The receiver. It plays what the sender in this room sends.';
-}
-for (const b of document.querySelectorAll('.seg button')) b.onclick = () => load(b.dataset.carrier);
-load(p.get('carrier') === 'webrtc' ? 'webrtc' : 'websocket');
-// Each half as tall as its content (same origin), so a receiver that grows with its streams is never cut off.
-setInterval(() => {
-  for (const f of document.querySelectorAll('.halves iframe')) {
-    const h = f.contentDocument?.body?.scrollHeight;
-    if (h) f.style.height = `${h + 24}px`;
-  }
-}, 300);
+if (half) $('lead').textContent = half === 'send' ? 'The sender. Press Start, and the receiver on the other device plays what arrives.' : 'The receiver. Press Start, and it plays what the sender in this room sends.';
+links();
+// ?start begins on load, for a headless check
+if (q.has('start')) start();
 </script>

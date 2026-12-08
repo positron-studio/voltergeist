@@ -51,172 +51,47 @@
   <div id="streams"></div>
 </main>
 <script type="module">
-import { encode, decode, PING, PONG, REPORT, CLOCK, SAMPLES, EVENTS, MAP, GATE, TRIGGER, NOTE_ON, NOTE_OFF } from '../src/frame.mjs';
-import { createReceiver } from '../src/receiver.mjs';
-import { nowUs } from '../src/clock.mjs';
-import { cc14Unit as cc14, cc7, pitchBendUnit as pitchBend, noteOnUnit as noteOn, noteOffUnit as noteOff, to14, to7, sendable } from '../src/midi-encode.mjs';
-import { socketUrl, pairUrl, roomOf, midiAccess, remember, perfMs } from './common.mjs';
-import { rtcCarrier } from './rtc.mjs';
+import { socketUrl, pairUrl, roomOf, midiAccess, remember } from './common.mjs';
+import { startListener } from './listener.mjs';
+import { sendable } from '../src/midi-encode.mjs';
 
 const $ = (s) => document.querySelector(s);
 const q = new URLSearchParams(location.search);
 // Over positron's relay a frame's first sample measured 33 to 43 ms old at arrival (p50), up to 81 ms: 40 left 7 to 39 % late.
 const DELAY_MS = Number(q.get('delay') ?? (q.has('relay') ? 80 : 20));
-const LOOK_MS = 5; // MIDI leaves this far ahead with a timestamp, so it is spaced evenly despite the timer's 4 ms steps
-const KEY = ''; // every frame comes down one socket, so streams are keyed by id alone
-const rx = createReceiver({ delay: DELAY_MS * 1000, mode: q.get('mode') === 'interpolate' ? 'interpolate' : 'hold' });
-const conn = { url: socketUrl(q), state: 'connecting', messages: 0, bytes: 0, rejected: {}, skipped: 0, pings: 0, midi: 'asking' };
+const L = startListener({ url: socketUrl(q), carrier: q.get('carrier') === 'webrtc' ? 'webrtc' : 'websocket', delayMs: DELAY_MS,
+  mode: q.get('mode') === 'interpolate' ? 'interpolate' : 'hold', cap: Number(q.get('cap') ?? 500) });
+const conn = L.conn;
+let midiSays = 'asking';
 {
   const a = Object.assign(document.createElement('a'), { href: pairUrl('send', conn.url), textContent: 'Send page' });
   document.getElementById('pair').append(`Room ${roomOf(conn.url)}. Open the `, a, ' in this room, on any device.');
 }
-let cap = Number(q.get('cap') ?? 500), out = null, solo = null, ws = null, reportSeq = 0;
-$('#cap').value = cap;
-$('#cap').oninput = (e) => { const v = Number(e.target.value); if (v > 0) cap = v; };
+$('#cap').value = L.cap;
+$('#cap').oninput = (e) => L.setCap(Number(e.target.value));
 
 // The test hook: every MIDI message this page produced, sent to a port or not.
-const vg = window.__vg = { get carrier() { return carrier(); }, get rtc() { return rtc ? { ...rtc.st } : null; }, conn, sent: [], last: {}, counts: {}, delayMs: DELAY_MS, get cap() { return cap; }, get output() { return out?.name ?? null; } };
-
-function emit(target, msgs, ts) {
-  if (out) for (const m of msgs) { try { out.send(m, ts); } catch { /* port gone */ } }
-  vg.last[target] = msgs.length === 1 ? msgs[0] : msgs;
-  vg.counts[target] = (vg.counts[target] ?? 0) + 1;
-  vg.sent.push({ target, msgs, at: performance.now() });
-  if (vg.sent.length > 2000) vg.sent.splice(0, 500);
-}
-
-// Per channel MIDI target. A channel named cc<n> or bend (send.html's MIDI input) goes back to the same controller.
-const cfgs = new Map();
-function defaults(c, i) {
-  const m = /^cc(\d+)$/.exec(c.name), n = Number.isInteger(c.midi?.cc) ? c.midi.cc : m ? Number(m[1]) : null;
-  if (c.name === 'bend' || c.midi?.bend) return { mode: 'bend', cc: 0 };
-  if (n !== null && n < 128) return { mode: n < 32 && c.midi?.bits !== 7 ? 'cc14' : 'cc7', cc: n };
-  return i < 31 ? { mode: 'cc14', cc: i + 1 } : { mode: 'off', cc: 0 };
-}
-const cfgOf = (id, c, i) => {
-  const k = `${id}/${c.name}`;
-  if (!cfgs.has(k)) cfgs.set(k, { k, ch: 0, note: 60, lastQ: null, x: null, value: null, ...defaults(c, i) });
-  return cfgs.get(k);
-};
-// No min and max reads as -1..1, as src/midi.mjs does.
-const norm = (v, c) => {
-  const x = Number.isFinite(c.min) && Number.isFinite(c.max) && c.max !== c.min ? (v - c.min) / (c.max - c.min) : (v + 1) / 2;
-  return x > 1 ? 1 : x > 0 ? x : 0;
-};
-
-function playSamples(s, r, t) {
-  s.map.channels.forEach((c, i) => {
-    const g = cfgOf(s.id, c, i), x = norm(r.values[i], c);
-    g.x = x; g.value = r.values[i];
-    if (g.mode === 'off' || (solo && solo !== g.k)) return;
-    const qv = g.mode === 'cc7' ? to7(x) : to14(x);
-    if (qv === g.lastQ) return; // changes only
-    g.lastQ = qv;
-    const msgs = g.mode === 'cc14' ? cc14(g.ch, g.cc, x) : g.mode === 'cc7' ? [cc7(g.ch, g.cc, x)] : [pitchBend(g.ch, x)];
-    emit(`${s.map.name}/${c.name}`, msgs, perfMs(t) + LOOK_MS);
-  });
-}
-
-const lastEvents = new Map();
-function playEvent(s, e, t) {
-  const c = s.map.channels[e.channel] ?? { name: String(e.channel) }, g = cfgOf(s.id, c, e.channel);
-  const off = rx.offset(KEY, s.id), ts = perfMs(t + (off?.value ?? 0) + DELAY_MS * 1000) + LOOK_MS, name = `${s.map.name}/${c.name}`;
-  if (e.kind === NOTE_ON) emit(name, [noteOn(g.ch, e.note, e.value)], ts);
-  else if (e.kind === NOTE_OFF) emit(name, [noteOff(g.ch, e.note, e.value)], ts);
-  else if (e.kind === GATE) emit(name, [e.value ? noteOn(g.ch, g.note, Math.min(1, Math.abs(e.value))) : noteOff(g.ch, g.note)], ts);
-  else if (e.kind === TRIGGER) { emit(name, [noteOn(g.ch, g.note, Math.min(1, Math.abs(e.value)))], ts); emit(name, [noteOff(g.ch, g.note)], ts + 10); }
-  else return;
-  const kind = { [GATE]: 'gate', [TRIGGER]: 'trigger', [NOTE_ON]: 'note on', [NOTE_OFF]: 'note off' }[e.kind];
-  lastEvents.set(name, `${kind}${e.kind >= NOTE_ON ? ` ${e.note}` : ''} ${e.value.toFixed(2)}`);
-}
-
-// Reads every 1/cap seconds of receiver time since the last tick, so a 4 ms timer still gives up to cap values a second.
-const nextRead = new Map();
-function tick() {
-  const now = nowUs();
-  for (const s of rx.streams()) {
-    if (!s.map) continue;
-    if (s.map.kind === 'samples') {
-      const step = 1e6 / cap;
-      let t = nextRead.get(s.id) ?? now;
-      if (now - t > 100000) t = now; // after a stall, do not replay the past
-      for (; t <= now; t += step) { const r = rx.read(KEY, s.id, t); if (r?.values) playSamples(s, r, t); }
-      nextRead.set(s.id, t);
-    } else for (const { t, event } of rx.due(KEY, s.id, now)) playEvent(s, event, t);
-  }
-}
-
-// ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames come peer to peer (web/rtc.mjs).
-const WANT_RTC = q.get('carrier') === 'webrtc' && !conn.url.includes(`//${location.host}/`);
-let rtc = null;
-const carrier = () => (rtc?.open ? 'WebRTC' : 'WebSocket');
-
-function connect() {
-  conn.state = 'connecting';
-  ws = new WebSocket(conn.url);
-  ws.binaryType = 'arraybuffer';
-  rtc?.close();
-  rtc = WANT_RTC ? rtcCarrier({ ws, role: 'answer', onFrame: incoming }) : null;
-  ws.onopen = () => { conn.state = 'open'; rtc?.hello(); };
-  ws.onclose = () => { conn.state = 'closed, retrying'; setTimeout(connect, 1000); };
-  ws.onmessage = (m) => { if (typeof m.data === 'string') rtc?.onSignal(m.data); else incoming(m.data); };
-}
-function incoming(data) {
-    const arrival = nowUs(), u8 = new Uint8Array(data);
-    conn.messages++; conn.bytes += u8.length;
-    const r = decode(u8);
-    if (!r.ok) { conn.rejected[r.error] = (conn.rejected[r.error] ?? 0) + 1; return; }
-    const f = r.frame;
-    if (f.unknown) { conn.skipped++; return; }
-    // A relay echoes this page's own PONG and REPORT back to it; only PING, CLOCK and data are for a receiver.
-    if (f.type === PING) { conn.pings++; send(encode({ type: PONG, stream: f.stream, seq: f.seq, clock: nowUs(), t0: f.clock, t1: arrival })); }
-    else if (f.type === CLOCK || f.type === MAP) rx.handle(f, arrival, KEY);
-    else if (f.type === SAMPLES || f.type === EVENTS) { rx.handle(f, arrival, KEY); age(f, arrival); }
-}
-const send = (b) => { if (rtc?.open) rtc.send(b); else if (ws?.readyState === 1) ws.send(b); };
-
-// How old a frame's first sample or event is when it arrives, on the shared clock: the delay has to cover the worst of it.
-const ages = new Map();
-function age(f, arrival) {
-  const off = rx.offset(KEY, f.stream);
-  if (off?.how !== 'clock') return;
-  let a = ages.get(f.stream);
-  if (!a) ages.set(f.stream, (a = []));
-  a.push((arrival - f.clock - off.value) / 1000);
-  if (a.length > 1000) a.shift();
-}
-const ageStats = (id) => {
-  const a = (ages.get(id) ?? []).slice().sort((x, y) => x - y);
-  return a.length ? { p50: a[a.length >> 1], p95: a[Math.floor(a.length * 0.95)], max: a[a.length - 1], n: a.length } : null;
-};
-
-function reportAll() {
-  for (const s of rx.streams()) if (s.frames) send(encode({ type: REPORT, stream: s.id, seq: reportSeq++, clock: nowUs(), ...rx.report(KEY, s.id) }));
-}
+const vg = window.__vg = Object.assign(L.vg, { get carrier() { return L.carrier; }, get rtc() { return L.rtc; }, delayMs: DELAY_MS, get cap() { return L.cap; }, get output() { return L.output?.name ?? null; } });
 
 // MIDI output: the Circuit is never listed, and nothing is chosen until somebody chooses.
 let access = null;
 function fillOutputs() {
-  const sel = $('#out'), keep = out?.id ?? '', want = remember.get('vg.midiOut');
+  const sel = $('#out'), keep = L.output?.id ?? '', want = remember.get('vg.midiOut');
   sel.replaceChildren(new Option('none', ''));
   if (!access) return;
   for (const p of access.outputs.values()) if (sendable(p)) sel.add(new Option(p.name, p.id));
   const pick = [...access.outputs.values()].find((p) => sendable(p) && (p.id === keep || (!keep && p.name === want)));
   sel.value = pick?.id ?? '';
-  setOutput(pick ?? null);
-}
-function setOutput(p) {
-  out = p && sendable(p) ? p : null;
-  for (const g of cfgs.values()) g.lastQ = null; // a new port gets every current value
+  L.setOutput(pick ?? null);
 }
 $('#out').onchange = (e) => {
   const p = access?.outputs.get(e.target.value) ?? null;
-  setOutput(p);
+  L.setOutput(p);
   remember.set('vg.midiOut', p?.name ?? '');
 };
-$('#panic').onclick = () => { for (let ch = 0; ch < 16; ch++) emit('panic', [[0xb0 | ch, 123, 0]], 0); };
+$('#panic').onclick = () => L.panic();
 midiAccess().then(({ access: a, why }) => {
-  access = a; conn.midi = a ? 'ready' : why;
+  access = a; midiSays = a ? 'ready' : why;
   if (a) a.onstatechange = fillOutputs;
   fillOutputs();
 });
@@ -230,15 +105,15 @@ function facts(el, rows) {
 function buildView(s) {
   const sec = document.createElement('section');
   sec.className = 'stream';
-  const isS = s.map.kind === 'samples';
+  const isS = s.kind === 'samples';
   sec.innerHTML = `<h2></h2><dl class="facts"></dl><details><summary>map ${s.mapId}</summary><pre></pre></details><div class="wrap"><table class="chans"><tbody></tbody></table></div>`;
   sec.querySelector('h2').innerHTML = '<span></span> <small></small>';
-  sec.querySelector('h2 span').textContent = s.map.name;
-  sec.querySelector('h2 small').textContent = `stream ${s.id}, ${s.map.kind}${isS ? `, ${s.map.rate} Hz ${s.map.format}` : ''}`;
+  sec.querySelector('h2 span').textContent = s.name;
+  sec.querySelector('h2 small').textContent = `stream ${s.id}, ${s.kind}${isS ? `, ${s.rate} Hz ${s.format}` : ''}`;
   sec.querySelector('pre').textContent = JSON.stringify(s.map, null, 1);
   const body = sec.querySelector('tbody'), rows = [];
-  s.map.channels.forEach((c, i) => {
-    const g = cfgOf(s.id, c, i), tr = document.createElement('tr');
+  for (const c of s.channels) {
+    const g = c.cfg, tr = document.createElement('tr');
     const chSel = `<select data-f="ch">${Array.from({ length: 16 }, (_, n) => `<option value="${n}">ch ${n + 1}</option>`).join('')}</select>`;
     tr.innerHTML = isS
       ? `<td class="n"></td><td><div class="bar"><span></span></div></td><td class="v">-</td>
@@ -251,51 +126,41 @@ function buildView(s) {
       el.onchange = () => { g[el.dataset.f] = el.dataset.f === 'mode' ? el.value : Number(el.value); g.lastQ = null; };
     }
     const learn = tr.querySelector('button');
-    // Learn sends only this channel, at once, so a host's MIDI learn picks up this one and no other.
-    if (learn) learn.onclick = () => { solo = solo === g.k ? null : g.k; g.lastQ = null; };
-    rows.push({ c, g, tr, learn });
+    if (learn) learn.onclick = () => L.learn(L.solo === g.k ? null : g.k);
+    rows.push({ name: c.name, g, tr, learn });
     body.append(tr);
-  });
+  }
   $('#streams').append(sec);
   return { sec, rows, sig: s.mapId + JSON.stringify(s.map), facts: sec.querySelector('.facts') };
 }
 function render() {
-  facts($('#conn'), [['connection', conn.state], ['carrier', rtc && !rtc.open ? `WebSocket (WebRTC ${rtc.st.state})` : carrier()], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
-    ['kB', (conn.bytes / 1024).toFixed(1)], ['rejected', Object.values(conn.rejected).reduce((a, b) => a + b, 0)], ['MIDI', conn.midi], ['output', out?.name ?? 'none']]);
+  facts($('#conn'), [['connection', conn.state], ['carrier', L.carrierSays], ['to', conn.url.replace(/^wss?:\/\//, '')], ['delay, ms', DELAY_MS], ['messages', conn.messages],
+    ['kB', (conn.bytes / 1024).toFixed(1)], ['rejected', Object.values(conn.rejected).reduce((a, b) => a + b, 0)], ['MIDI', midiSays], ['output', L.output?.name ?? 'none']]);
   const seen = new Set();
-  for (const s of rx.streams()) {
-    if (!s.map) continue;
+  for (const s of L.streams()) {
     seen.add(s.id);
     let v = views.get(s.id);
     const sig = s.mapId + JSON.stringify(s.map);
     if (!v || v.sig !== sig) { v?.sec.remove(); v = buildView(s); views.set(s.id, v); }
-    const st = s.stats, off = rx.offset(KEY, s.id);
+    const st = s.stats, off = s.offset;
     facts(v.facts, [['frames', s.frames], ['received', st.received], ['lost', st.lost], ['late', st.late], ['late fired', st.lateFired],
-      ['recovered', st.recovered], ['jitter, ms', fmt(st.jitter / 1000)], ['clock offset, ms', off ? fmt(off.value / 1000, 1) : '-'],
-      ['offset from', off ? (off.how === 'clock' ? 'CLOCK' : 'transit') : '-'], ['age p95, ms', fmt(ageStats(s.id)?.p95, 1)], ['age max, ms', fmt(ageStats(s.id)?.max, 1)], ['held', s.pending.length]]);
+      ['recovered', st.recovered], ['jitter, ms', fmt(st.jitterMs)], ['clock offset, ms', off ? fmt(off.ms, 1) : '-'],
+      ['offset from', off ? (off.how === 'clock' ? 'CLOCK' : 'transit') : '-'], ['age p95, ms', fmt(s.ageMs?.p95, 1)], ['age max, ms', fmt(s.ageMs?.max, 1)], ['held', s.held]]);
     for (const r of v.rows) {
-      if (s.map.kind === 'samples') {
+      const c = s.channels.find((x) => x.name === r.name);
+      if (s.kind === 'samples') {
         r.tr.querySelector('.bar span').style.width = `${((r.g.x ?? 0) * 100).toFixed(1)}%`;
         r.tr.querySelector('.v').textContent = fmt(r.g.value, 3);
-        r.learn.setAttribute('aria-pressed', String(solo === r.g.k));
-      } else r.tr.querySelector('.v').textContent = lastEvents.get(`${s.map.name}/${r.c.name}`) ?? '-';
+        r.learn.setAttribute('aria-pressed', String(L.solo === r.g.k));
+      } else r.tr.querySelector('.v').textContent = c?.last ?? '-';
     }
   }
   for (const [id, v] of views) if (!seen.has(id)) { v.sec.remove(); views.delete(id); }
 }
 
-vg.streams = () => [...rx.streams()].filter((s) => s.map).map((s) => {
-  const off = rx.offset(KEY, s.id);
-  return { id: s.id, name: s.map.name, kind: s.map.kind, mapId: s.mapId, frames: s.frames, held: s.pending.length,
-    stats: { received: s.stats.received, lost: s.stats.lost, late: s.stats.late, lateFired: s.stats.lateFired, recovered: s.stats.recovered, jitterMs: s.stats.jitter / 1000 },
-    offset: off ? { ms: off.value / 1000, how: off.how } : null, ageMs: ageStats(s.id),
-    channels: s.map.channels.map((c, i) => { const g = cfgOf(s.id, c, i); return { name: c.name, value: g.value, x: g.x, mode: g.mode, cc: g.cc, ch: g.ch }; }) };
-});
-vg.learn = (stream, name) => { solo = name ? `${stream}/${name}` : null; if (name) cfgs.get(solo).lastQ = null; };
+vg.streams = () => L.streams().map(({ map, rate, format, ...s }) => ({ ...s, channels: s.channels.map(({ cfg, last, ...c }) => c) }));
+vg.learn = (stream, name) => L.learn(name ? `${stream}/${name}` : null);
 
-connect();
-setInterval(tick, 2);
-setInterval(reportAll, 500);
 setInterval(render, 100);
 </script>
 </body>

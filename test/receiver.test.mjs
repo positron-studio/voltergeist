@@ -33,6 +33,23 @@ test('every sample arrives, none late, the delay is the batch wait plus transit'
   assert.equal(d.at(-1), 12000);
 });
 
+test('setDelay moves the playout delay for the samples after it, and the streams stay', () => {
+  // Transit 3 to 12 ms: with 5 ms most samples are late; moved to 20 ms after the map, none are.
+  const rx = createReceiver({ delay: 5000 });
+  rx.handle(clockFrame(0), 0);
+  rx.handle(mapFrame(1, 1, map), 0);
+  rx.setDelay(20000);
+  assert.equal(rx.delay, 20000);
+  const b = sampleBatcher({ stream: 1, mapId: 1, map, k: 10, send: (bytes, f) => rx.handle(decode(bytes).frame, f.clock + (f.values.length - 1) * 1000 + 3000) });
+  for (let s = 0; s < 200; s++) b.push([s, -s], s * 1000);
+  assert.equal(rx.stream('', 1).stats.late, 0);
+  assert.equal(rx.stream('', 1).stats.received, 200);
+  rx.setDelay(5000);
+  for (let s = 200; s < 400; s++) b.push([s, -s], s * 1000);
+  assert.ok(rx.stream('', 1).stats.late > 100);
+  assert.throws(() => rx.setDelay(-1));
+});
+
 test('a dropped frame without redundancy loses its k samples', () => {
   const st = run({ drop: (i) => i % 10 === 5 });
   assert.equal(st.stats.lost, 100);

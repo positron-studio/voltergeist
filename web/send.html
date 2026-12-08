@@ -45,15 +45,8 @@
   <dl class="facts" id="out"></dl>
 </main>
 <script type="module">
-import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, NOTE_ON, NOTE_OFF } from '../src/frame.mjs';
-import { samplesMap, eventsMap } from '../src/map.mjs';
-import { sampleBatcher, eventSender } from '../src/batcher.mjs';
-import { clockEstimator, nowUs } from '../src/clock.mjs';
-import { SIGNALS } from '../src/signals.mjs';
-import { midiParser } from '../src/midi-encode.mjs';
-import { isClash, pickStreamId } from '../src/clash.mjs';
 import { socketUrl, pairUrl, roomOf, midiAccess, remember } from './common.mjs';
-import { rtcCarrier } from './rtc.mjs';
+import { startSender } from './sender.mjs';
 
 const form = document.getElementById('f'), out = document.getElementById('out'), go = document.getElementById('go');
 const q = new URLSearchParams(location.search);
@@ -69,7 +62,7 @@ for (let n = 0; n < 16; n++) form.elements.midich.add(new Option(`ch ${n + 1}`, 
 if (q.get('source') === 'midi') form.elements.source.value = 'midi';
 const showSource = () => { for (const el of form.querySelectorAll('[data-src]')) el.hidden = el.dataset.src !== form.elements.source.value; };
 form.elements.source.onchange = showSource; showSource();
-let run = null, access = null;
+let run = null, access = null, timer = 0;
 
 // The MIDI input picker remembers its port by name; inputs are only read, so every port is listed.
 function fillInputs() {
@@ -87,115 +80,27 @@ midiAccess().then(({ access: a }) => { access = a; if (a) a.onstatechange = fill
 function show(rows) { out.replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('div'); d.innerHTML = '<dt></dt><dd></dd>'; d.children[0].textContent = k; d.children[1].textContent = v; if (String(v).length > 16) d.className = 'wide'; return d; })); }
 
 function start() {
-  const p = Object.fromEntries(new FormData(form)), num = (k) => Number(p[k]);
-  const midi = p.source === 'midi', rate = num('rate'), midich = num('midich');
-  let stream = num('stream'), evStream = stream + 1;
-  const sigs = p.signals.split(',').map((s) => s.trim());
-  // MIDI channels appear as controllers are first moved; each change of the channel list is a new map id.
-  const chans = midi ? [] : Array.from({ length: num('channels') }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1 }));
-  const vals = [], index = new Map();
-  let mapId = 1, map = chans.length ? samplesMap({ name: p.name, rate, channels: chans }) : null;
-  const evMap = eventsMap({ name: p.name, channels: ['notes'] });
-  const ws = new WebSocket(WS_URL);
-  ws.binaryType = 'arraybuffer';
-  const est = clockEstimator();
-  const st = { frames: 0, samples: 0, events: 0, midiIn: 0, best: null, report: null, state: 'connecting', url: ws.url, clashes: [] };
-  // ?carrier=webrtc through a relay room (not this page's own server): the room carries the handshake, then frames go peer to peer (web/rtc.mjs).
-  const rtc = q.get('carrier') === 'webrtc' && !ws.url.includes(`//${location.host}/`) ? rtcCarrier({ ws, role: 'offer', onFrame: incoming }) : null;
-  const carrier = () => (rtc?.open ? 'WebRTC' : 'WebSocket');
-  const send = (b) => { if (rtc?.open) rtc.send(b); else if (ws.readyState === 1) ws.send(b); };
-  const batcher = sampleBatcher({ stream, mapId, map: map ?? samplesMap({ name: p.name, rate, channels: ['none'] }), k: num('batch'), redundant: num('redundant'),
-    send: (b, f) => { st.frames++; st.samples += f.values.length - f.redundant; send(b); } });
-  // Over a WebSocket nothing is lost, so events go once. A data channel loses like UDP, so twice (PROTOCOL.md 4.2).
-  const notes = eventSender({ stream: evStream, mapId: 1, send: (b, f) => { st.events += f.events.length; send(b); if (rtc?.open) setTimeout(() => send(b), 5); } });
-  let pingSeq = 0, clockSeq = 0, i = 0, t0 = 0;
-  const sendMap = () => {
-    if (map) send(encode({ type: MAP, stream, seq: batcher.nextSeq, clock: nowUs(), map: mapId, json: map }));
-    if (midi) send(encode({ type: MAP, stream: evStream, seq: notes.nextSeq, clock: nowUs(), map: 1, json: evMap }));
-  };
-  // CLOCK per stream rather than stream 0, so two senders in one relay room each set their own offset.
-  const sendClock = () => { if (st.best) for (const s of midi ? [stream, evStream] : [stream]) send(encode({ type: CLOCK, stream: s, seq: clockSeq++, clock: nowUs(), offset: st.best.offset, rtt: st.best.rtt })); };
-  const remap = () => { map = samplesMap({ name: p.name, rate, channels: chans }); batcher.setMap(++mapId, map); sendMap(); };
-
-  // A channel's map entry says which controller it came from and in how many bits (map keys a reader may ignore, PROTOCOL.md 4.3).
-  const parser = midiParser({
-    channel: midich,
-    onValue(name, x, ch) {
-      const n = /^cc(\d+)$/.exec(name)?.[1], midiKey = name === 'bend' ? { bend: true } : { cc: Number(n), bits: Number(n) < 32 && parser.fine(ch, Number(n)) ? 14 : 7 };
-      let c = index.get(name);
-      if (c === undefined) { c = chans.length; index.set(name, c); vals.push(x); chans.push({ name, min: 0, max: 1, midi: midiKey }); remap(); }
-      else if (midiKey.bits && chans[c].midi.bits !== midiKey.bits) { chans[c] = { ...chans[c], midi: midiKey }; remap(); }
-      vals[c] = x;
-    },
-  });
-  // A MIDI message's timeStamp is on performance.now(), so a note keeps its own clock.
-  const midiIn = (data, ts) => {
-    st.midiIn++;
-    const b = Array.from(data), type = b[0] & 0xf0;
-    if (type !== 0x90 && type !== 0x80) { parser.parse(b); return; }
-    if (midich >= 0 && (b[0] & 15) !== midich) return;
-    const on = type === 0x90 && b[2] > 0, clock = ts > 0 ? (performance.timeOrigin + ts) * 1000 : nowUs();
-    notes.send([{ clock, channel: 0, kind: on ? NOTE_ON : NOTE_OFF, note: b[1], value: type === 0x90 && !on ? 0 : b[2] / 127 }]);
-  };
-  let port = null;
-  const listen = () => {
-    if (port) port.onmidimessage = null;
-    port = midi ? access?.inputs.get(form.elements.port.value) ?? null : null;
-    if (port) port.onmidimessage = (e) => midiIn(e.data, e.timeStamp);
-  };
-  listen();
-
-  ws.onmessage = (m) => { if (typeof m.data === 'string') rtc?.onSignal(m.data); else incoming(m.data); };
-  function incoming(data) {
-    const t3 = nowUs(), r = decode(new Uint8Array(data));
-    if (!r.ok) return;
-    // A relay echoes this page's own frames and carries other pages' answers; only answers for this stream count.
-    if (r.frame.type === PONG && r.frame.stream === stream) { const first = !st.best; st.best = est.pong(r.frame, t3); if (first) sendClock(); }
-    else if (r.frame.type === REPORT && r.frame.stream === stream) st.report = r.frame;
-    // A relay's clash HELLO (PROTOCOL.md 2, 5.1): another source had this id first, so take new ones and send the maps again.
-    else if (isClash(r.frame, [stream, evStream])) {
-      const from = stream;
-      stream = pickStreamId([from - 1, from, from + 1, 65535]); evStream = stream + 1;
-      batcher.setStream(stream); notes.setStream(evStream);
-      form.elements.stream.value = stream; st.clashes.push({ from, to: stream }); st.report = null;
-      sendMap(); sendClock();
-    }
-  }
-  const timers = [];
-  ws.onopen = () => {
-    st.state = 'sending'; t0 = nowUs(); sendMap(); rtc?.hello();
-    timers.push(
-      // Browsers clamp timers to about 4 ms; every due sample is made, stamped with its own clock. MIDI holds its last value.
-      setInterval(() => {
-        const due = Math.floor(((nowUs() - t0) * rate) / 1e6);
-        for (; i <= due; i++) {
-          if (!map) continue;
-          const t = t0 + (i * 1e6) / rate;
-          batcher.push(midi ? vals : chans.map((_, c) => (SIGNALS[sigs[c % sigs.length]] ?? SIGNALS.off)((t - t0) / 1e6)), t);
-        }
-      }, 1),
-      setInterval(sendMap, 1000),
-      setInterval(() => send(encode({ type: PING, stream, seq: pingSeq++, clock: nowUs() })), 250),
-      setInterval(sendClock, 1000),
-      setInterval(() => {
-        const r = st.report;
-        show([['state', st.state], ['carrier', rtc && !rtc.open ? `WebSocket (WebRTC ${rtc.st.state})` : carrier()], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${port?.name ?? '(no port chosen)'}` : 'test signal'],
-          ...(midi ? [['MIDI messages in', st.midiIn], ['channels', chans.map((c) => c.name).join(' ') || '-'], ['notes sent', st.events]] : []),
-          ['stream id', st.clashes.length ? `${stream} (was ${st.clashes.at(-1).from}, a clash at the relay)` : stream], ['frames sent', st.frames], ['samples sent', st.samples],
-          ['clock offset, ms', st.best ? (st.best.offset / 1000).toFixed(3) : '-'], ['round trip, ms', st.best ? (st.best.rtt / 1000).toFixed(3) : '-'],
-          ['receiver: lost', r ? r.lost : '-'], ['receiver: recovered', r ? r.recovered : '-'], ['receiver: late', r ? r.late : '-'],
-          ['receiver: jitter, ms', r ? (r.jitter / 1000).toFixed(2) : '-']]);
-      }, 500));
-  };
-  ws.onclose = () => { st.state = 'closed'; };
+  const p = Object.fromEntries(new FormData(form)), midi = p.source === 'midi';
+  const s = startSender({ url: WS_URL, carrier: q.get('carrier') === 'webrtc' ? 'webrtc' : 'websocket', p,
+    port: () => access?.inputs.get(form.elements.port.value) ?? null, onStream: (id) => { form.elements.stream.value = id; } });
+  const st = s.st;
+  timer = setInterval(() => {
+    const r = st.report, stream = s.stream;
+    show([['state', st.state], ['carrier', s.carrierSays], ['to', st.url.replace(/^wss?:\/\//, '')], ['source', midi ? `MIDI ${s.port?.name ?? '(no port chosen)'}` : 'test signal'],
+      ...(midi ? [['MIDI messages in', st.midiIn], ['channels', s.channels.join(' ') || '-'], ['notes sent', st.events]] : []),
+      ['stream id', st.clashes.length ? `${stream} (was ${st.clashes.at(-1).from}, a clash at the relay)` : stream], ['frames sent', st.frames], ['samples sent', st.samples],
+      ['clock offset, ms', st.best ? (st.best.offset / 1000).toFixed(3) : '-'], ['round trip, ms', st.best ? (st.best.rtt / 1000).toFixed(3) : '-'],
+      ['receiver: lost', r ? r.lost : '-'], ['receiver: recovered', r ? r.recovered : '-'], ['receiver: late', r ? r.late : '-'],
+      ['receiver: jitter, ms', r ? (r.jitter / 1000).toFixed(2) : '-']]);
+  }, 500);
   // The test hook: feed MIDI bytes as if from a port, and read what was sent.
-  window.__vg = { st, midiIn, get carrier() { return carrier(); }, get rtc() { return rtc ? { ...rtc.st } : null; }, get stream() { return stream; }, get evStream() { return evStream; }, get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; } };
-  return { listen, stop() { timers.forEach(clearInterval); batcher.flush(); if (port) port.onmidimessage = null; rtc?.close(); ws.close(); } };
+  window.__vg = s;
+  return s;
 }
 
 form.onsubmit = (e) => {
   e.preventDefault();
-  if (run) { run.stop(); run = null; go.textContent = 'Start'; return; }
+  if (run) { run.stop(); clearInterval(timer); run = null; go.textContent = 'Start'; return; }
   run = start(); go.textContent = 'Stop';
 };
 // ?start begins sending on load, for a headless check; ?source=midi picks the MIDI input.

@@ -216,7 +216,7 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over UDP, WebSocket or USB serial.', body: home, here: '' });
   page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
   page({ path: 'transports', title: 'Transports', description: 'What voltergeist frames travel on: UDP, WebSocket, USB serial, and TCP and raw UART as defined.', body: readFileSync(join(SRC, 'transports.html'), 'utf8'), here: 'protocol' });
-  page({ path: 'try', title: 'Try it', description: 'A sender and a receiver side by side in one relay room, over WebSocket or WebRTC.', body: readFileSync(join(SRC, 'try.html'), 'utf8'), here: '' });
+  page({ path: 'try', title: 'Try it', description: 'A sender and a receiver in one relay room, over WebSocket or WebRTC, with what was sent and what was played.', body: readFileSync(join(SRC, 'try.html'), 'utf8'), here: '' });
   page({ path: 'skills', title: 'Skills', description: 'Skills and prompts for coding agents working with voltergeist.', body: readFileSync(join(SRC, 'skills.html'), 'utf8'), here: 'skills' });
 }
 
@@ -229,21 +229,11 @@ copy('LICENSE', 'licence.txt');
 for (const d of DOWNLOADS) copy(d.from, d.to);
 for (const p of PICTURES) copy(p, p);
 
-// web/send.html and web/receive.html go to /send and /receive, so their '../src/...' imports land on /src/. One line of
-// common.mjs changes at copy time: with no ?relay a page on this static site has no /ws of its own, so it joins positron's
-// relay in a random room (never the shared default room, where a stray receive page would answer somebody else's clock pings).
-// The pages keep their own look in the repository (web/serve.mjs, tools/bridge.mjs serve them as they are). On the site
-// their content and scripts go into the template, and of their own styles only the layout stays: colours and type are
-// the site's (the --mute and --bar tokens become --dim and --accent; style.css has .testpage's controls).
-const OWN_LOOK = /^\s*(:root|@media \(prefers-color-scheme|body |main |h1 |h2 \{|p \{|input, select, button|button \{|:focus-visible|pre \{)/;
-const TEST_PAGES = { send: ['Send', 'Send a test signal or a MIDI input into a relay room.'], receive: ['Receive', 'Play a relay room\'s frames out, with every channel shown and sent to a MIDI output.'] };
+// The browser pages' engines, web/sender.mjs and web/listener.mjs, go to the root for /try, so their '../src/...' imports
+// land on /src/. One line of common.mjs changes at copy time: with no ?relay a page on this static site has no /ws of its
+// own, so it joins positron's relay in a random room (never the shared default room, where a stray receiver would answer
+// somebody else's clock pings). web/send.html and web/receive.html stay in the repository (web/serve.mjs, tools/bridge.mjs).
 for (const t of PAGES) {
-  const src = read(`web/${t}.html`);
-  const style = src.match(/<style>([\s\S]*?)<\/style>/)[1].split('\n').filter((l) => l.trim() && !OWN_LOOK.test(l))
-    .join('\n').replaceAll('var(--mute)', 'var(--dim)').replaceAll('var(--bar)', 'var(--accent)');
-  const main = src.match(/<main>([\s\S]*?)<\/main>/)[1], scripts = src.slice(src.indexOf('</main>') + 7, src.indexOf('</body>'));
-  page({ path: t, file: `half-${t}.html`, url: `/try?half=${t}`, here: '', title: TEST_PAGES[t][0], description: TEST_PAGES[t][1],
-    body: `<script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>\n<style>${style}\n</style>\n<article class="doc testpage">${main}</article>\n${scripts}` });
   // /send and /receive were pages of their own until 2026-12-08: they forward to /try's half, keeping every parameter.
   const to = `/try?half=${t}`;
   write(`${t}.html`, `<!doctype html><meta charset="utf-8"><title>voltergeist</title><meta name="robots" content="noindex"><link rel="canonical" href="${to}">
@@ -257,7 +247,10 @@ for (const t of PAGES) {
   if (!src.includes(from)) throw new Error(`web/common.mjs no longer has the line ${from}: update the copy-time patch in build.mjs`);
   write('common.mjs', src.replace(from, to));
 }
-copy('web/rtc.mjs', 'rtc.mjs');
+for (const f of ['rtc.mjs', 'sender.mjs', 'listener.mjs']) copy(`web/${f}`, f);
+// positron's kit, copied in by positron's demo/export-kit.mjs (site-src/kit/kit.json says from which commit).
+const tree = (d, b = '') => readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? tree(join(d, n), `${b}${n}/`) : [`${b}${n}`]);
+for (const f of tree(join(SRC, 'kit'))) copy(`site-src/kit/${f}`, `kit/${f}`);
 
 // The library: every src/ module the pages and the demo import, followed through their own imports. None may import node:.
 // A path is resolved as a URL would be: '../src/x' from a page at the root lands on /src/x.
@@ -271,7 +264,7 @@ copy('web/rtc.mjs', 'rtc.mjs');
       if (target.startsWith('src/') && !seen.has(target)) { seen.add(target); queue.push(target); }
     }
   };
-  for (const t of PAGES) scan(`${t}.html`, read(`web/${t}.html`));
+  for (const f of ['sender.mjs', 'listener.mjs']) scan(f, read(`web/${f}`));
   scan('common.mjs', read('web/common.mjs'));
   scan('rtc.mjs', read('web/rtc.mjs'));
   scan('demo.mjs', readFileSync(join(SRC, 'demo.mjs'), 'utf8'));
