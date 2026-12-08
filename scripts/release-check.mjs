@@ -16,7 +16,9 @@ const run = (cmd, args, cwd = dir) => execFileSync(cmd, args, { cwd, encoding: '
 
 try {
   // 1. Pack, and check the file list.
-  const [info] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', dir], ROOT));
+  // npm 11 prints [info], npm 12 prints { <name>: info }.
+  const packed = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', dir], ROOT));
+  const info = Array.isArray(packed) ? packed[0] : Object.values(packed)[0];
   const files = info.files.map((f) => f.path);
   for (const want of ['src/index.mjs', 'src/midi.mjs', 'tools/cli.mjs', 'c/voltergeist.h', 'PROTOCOL.md', 'LICENSE', 'CHANGELOG.md', 'vectors/valid.json'])
     if (!files.includes(want)) fail(`${want} is not in the package`);
