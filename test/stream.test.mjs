@@ -93,3 +93,34 @@ test('COBS: a corrupted byte costs that frame only; the reader resynchronises at
   assert.deepEqual(got3, frames);
   assert.equal(r3.counts.oversize, 1);
 });
+
+// TCP for real: a sender on this machine writes 2,000 SAMPLES frames through a TCP socket in random sized writes, with
+// Nagle off so the kernel's own segmenting shows; the receiver's chunks are whatever TCP hands it. Every frame decodes.
+test('over a real TCP socket, in random writes, every frame arrives whole and in order', async () => {
+  const net = await import('node:net');
+  const { prng } = await import('../src/signals.mjs');
+  const rnd = prng(7), N = 2000;
+  const sent = Array.from({ length: N }, (_, i) => encode({ type: SAMPLES, stream: 9, seq: i * 10, clock: 1e6 + i * 10000, channels: 8,
+    format: F32, map: 1, redundant: 0, values: Array.from({ length: 10 }, (_, k) => Array.from({ length: 8 }, (_, c) => (i + k + c) / 100)) }));
+  const got = [], chunks = [];
+  let bad = 0;
+  const server = net.createServer((sock) => {
+    const r = streamReader({ onFrame: (f) => got.push(f), onError: () => bad++ });
+    sock.on('data', (d) => { chunks.push(d.length); r.push(new Uint8Array(d.buffer, d.byteOffset, d.length)); });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const client = net.connect(server.address().port, '127.0.0.1');
+  client.setNoDelay(true);
+  await new Promise((ok) => client.once('connect', ok));
+  const all = Buffer.concat(sent.map((f) => Buffer.from(encodeStream(f))));
+  for (let o = 0; o < all.length;) { const n = 1 + Math.floor(rnd() * 700); client.write(all.subarray(o, o + n)); o += n; }
+  await new Promise((ok) => client.end(ok));
+  const end = Date.now() + 5000;
+  while (got.length < N && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
+  server.close();
+  assert.equal(bad, 0);
+  assert.equal(got.length, N);
+  for (let i = 0; i < N; i++) assert.deepEqual(got[i], sent[i], `frame ${i}`);
+  assert.ok(decode(got[N - 1]).ok);
+  assert.ok(chunks.length > 1, `TCP handed over ${chunks.length} chunks`);
+});

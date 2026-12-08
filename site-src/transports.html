@@ -1,107 +1,138 @@
 <article class="doc">
 <h1>Transports</h1>
-<p>voltergeist does not replace any network protocol. A frame is a block of bytes with a 16 byte head, and a carrier that already exists moves it. The bytes are the same on every carrier, so a relay or a bridge moves a frame from one carrier to another without changing it.</p>
-<p>The timing rules do not depend on the carrier either. Each sample carries the time it stands for, and the receiver plays it a fixed delay later. What the carrier changes is how much delay that takes.</p>
+<p>voltergeist is not a network protocol of its own. A frame is a block of bytes with a 16 byte head, and an existing carrier moves the block. The bytes are the same on every carrier.</p>
+<p>The timing rules are the same on every carrier too. Each sample carries the time it stands for, and the receiver plays the sample a fixed delay later. The carrier decides how long that delay has to be.</p>
 
 <div class="table"><table>
-<thead><tr><th>carrier</th><th>framing</th><th>use it for</th><th>built in</th></tr></thead>
+<thead><tr><th>carrier</th><th>framing</th><th>for</th><th>built in</th></tr></thead>
 <tbody>
 <tr><td><a href="#udp">UDP</a></td><td>one frame per datagram</td><td>a LAN or Wi-Fi</td><td>send, receive, VCV RX and TX, the Pi receiver in C</td></tr>
-<tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, <code>relay</code>, <code>bridge</code>, the Send and Receive pages</td></tr>
-<tr><td><a href="#webrtc">WebRTC</a></td><td>one frame per data channel message</td><td>browser to browser, peer to peer</td><td>the Send and Receive pages, with <code>?carrier=webrtc</code></td></tr>
-<tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a cable</td><td>the Pico firmware, a Web Serial page in the repository</td></tr>
-<tr><td><a href="#tcp">TCP</a></td><td>the same length prefix</td><td>a reliable link with no WebSocket</td><td>the JS library and the C header only</td></tr>
-<tr><td><a href="#uart">UART</a></td><td>COBS and a CRC-16</td><td>DIN, RS-485, a UART between two boards</td><td>the JS library and the C header only</td></tr>
+<tr><td><a href="#websocket">WebSocket</a></td><td>one frame per binary message</td><td>browsers, and the internet through a relay</td><td>the relay rooms, the Send and Receive pages</td></tr>
+<tr><td><a href="#webrtc">WebRTC</a></td><td>one frame per data channel message</td><td>browser to browser, peer to peer</td><td>the Send and Receive pages</td></tr>
+<tr><td><a href="#serial">USB serial</a></td><td>a 2 byte length, then the frame</td><td>a board on a USB cable</td><td>the Pico firmware</td></tr>
+<tr><td><a href="#tcp">TCP</a></td><td>the same 2 byte length</td><td>a reliable link where WebSocket is missing</td><td>the JS library and the C header</td></tr>
+<tr><td><a href="#uart">UART</a></td><td>COBS and a CRC-16</td><td>a wire between two boards</td><td>the JS library and the C header</td></tr>
 </tbody></table></div>
+<p>The <a href="/cli/#relay">relay</a> and <a href="/cli/#bridge">bridge</a> tools move frames between UDP and WebSocket without changing them.</p>
 
 <h2 id="udp">UDP</h2>
-<p>The main carrier. Every tool, the VCV modules and the Pi receiver speak it. The default port is 9100.</p>
-<ul>
-<li>One frame is one datagram. Keep a frame under about 1,200 bytes, so that it fits any path without being split into fragments.</li>
-<li>Datagrams can be lost, repeated or reordered. The receiver orders samples by their number, drops repeats, and plays each sample a fixed delay after its time.</li>
-<li>A sender can repeat the end of the previous frame in the next one, so one lost datagram costs nothing.</li>
-<li>The clock is found over the same socket: the sender sends PING, the receiver answers PONG, and the sender tells it the offset in a CLOCK frame.</li>
-<li><strong>Multicast:</strong> a sender to a group address reaches every receiver that joined it (<code>receive --group</code>). Each receiver gets its own clock offset. Tested with two receivers in containers, 0 lost. Wi-Fi often carries multicast poorly.</li>
-</ul>
-<p>Measured 2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 8 channels at 1 kHz, 30 s a run:</p>
+<p>The main carrier: every tool, both VCV modules and the Pi receiver use UDP. The default port is 9100.</p>
+<h3>Use</h3>
+<pre data-lang="sh"><code><span class="p">$ </span>npx voltergeist receive --port 9100</code></pre>
+<pre data-lang="sh"><code><span class="p">$ </span>npx voltergeist send --to 192.168.1.20:9100</code></pre>
+<p>Several receivers on one LAN join a multicast group, and the sender sends to the group:</p>
+<pre data-lang="sh"><code><span class="p">$ </span>npx voltergeist receive --port 9100 --group 239.255.86.71</code></pre>
+<pre data-lang="sh"><code><span class="p">$ </span>npx voltergeist send --to 239.255.86.71:9100</code></pre>
+<h3>Measured</h3>
+<p>2026-12-06, an M2 Pro on Wi-Fi to a Raspberry Pi 4 on Ethernet, 8 channels at 1 kHz, 30 s a run:</p>
 <div class="table"><table>
 <thead><tr><th>receiver delay</th><th>lost</th><th>late</th><th>jitter</th><th>round trip</th></tr></thead>
 <tbody>
 <tr><td>20 ms</td><td>0 of 30,006</td><td>0.56 %</td><td>0.76 ms</td><td>3.0 ms</td></tr>
 <tr><td>40 ms</td><td>0 of 30,006</td><td>0.02 %</td><td>0.67 ms</td><td>3.0 ms</td></tr>
 </tbody></table></div>
+<p>4 channels at 1 kHz in frames of 10 samples take about 19 KB a second. Repeating the previous frame in the next one takes about 34 KB a second. Multicast: two receivers and a sender in Linux containers, 0 lost each.</p>
+<h3>Limits</h3>
 <ul>
-<li><strong>Bandwidth:</strong> 4 channels at 1 kHz in frames of 10 samples is about 19 KB a second. Repeating the previous frame roughly doubles it (34 KB a second, measured on one machine).</li>
-<li><strong>Limits:</strong> no congestion control, so the sender does not slow down on a full link. No encryption and no authentication. A frame over 65,507 bytes cannot be one datagram.</li>
+<li>Datagrams can be lost or come out of order. The receiver sorts samples by number and covers a gap with its playout delay. Repeating the previous frame covers one lost datagram completely.</li>
+<li>No congestion control: the sender keeps its rate on a full link.</li>
+<li>No encryption and no authentication. Keep UDP on a network you trust.</li>
+<li>Keep a frame under about 1,200 bytes, so a router never splits the datagram.</li>
+<li>Wi-Fi often carries multicast slowly or not at all.</li>
 </ul>
 
 <h2 id="websocket">WebSocket</h2>
-<p>For a browser, which cannot open a UDP socket, and for reaching a machine across the internet.</p>
-<ul>
-<li>One frame is one binary message, with no prefix.</li>
-<li>A relay room forwards each frame to everyone else in the room. The public relay is <code>wss://ws.positron.studio</code>.</li>
-<li>Nothing is lost, but a lost packet underneath holds back everything after it. A sample that arrives after its play time is dropped, however reliably it came.</li>
-</ul>
-<p>Measured through the public relay, both pages in one headless Chrome on an M2 Pro on Wi-Fi, four runs on 2026-12-06 and 2026-12-08:</p>
+<p>For a browser, which cannot open a UDP socket, and for reaching a machine across the internet. A relay room forwards each frame to the other members of the room. The public relay is <code>wss://ws.positron.studio</code>.</p>
+<h3>Use</h3>
+<p>Open the <a href="/receive">Receive</a> page on one device and the <a href="/send">Send</a> page on another: both links share one random room. To bring UDP gear (VCV Rack, a Pi) into a room, see <a href="/cli/#relay">relay</a>.</p>
+<h3>Measured</h3>
+<p>Four runs through the public relay, both pages in one headless Chrome on an M2 Pro on Wi-Fi, 2026-12-06 and 2026-12-08:</p>
 <div class="table"><table>
 <thead><tr><th>first sample age at arrival</th><th>jitter</th><th>late at an 80 ms delay</th></tr></thead>
 <tbody>
 <tr><td>p50 34 to 46 ms, p95 48 to 88 ms, max 63 to 173 ms</td><td>3.2 to 10.2 ms</td><td>0 to 145 of about 3,000</td></tr>
 </tbody></table></div>
+<h3>Limits</h3>
 <ul>
-<li><strong>Delay:</strong> the Receive page plays 80 ms behind over a relay. Add <code>&amp;delay=150</code> if late climbs.</li>
-<li><strong>The public relay's limits, per connection:</strong> 1,000 messages a second (bursts to 2,000), 8 MiB a second, 1,000 KiB a message. Past them the relay closes the connection. A 1 kHz stream must send several samples a frame. The Send page sends 10.</li>
-<li><strong>Per room:</strong> 128 connections, one Receive page.</li>
-<li><strong>No authentication:</strong> anybody who knows a room's name can join it. Do not drive physical outputs from a public room.</li>
+<li>A WebSocket loses nothing, but one lost packet underneath holds back every frame behind it. A sample that arrives after its play time is dropped anyway.</li>
+<li>The Receive page plays 80 ms behind over the relay. If late climbs, add <code>&amp;delay=150</code> to its address.</li>
+<li>The public relay allows each connection 1,000 messages a second (bursts to 2,000) and 8 MiB a second, and closes a connection past that. A 1 kHz stream sends several samples per frame: the Send page sends 10.</li>
+<li>A room holds 128 connections and one Receive page.</li>
+<li>No authentication: anybody who knows a room's name can join. Never drive physical outputs from a public room.</li>
 </ul>
 
 <h2 id="webrtc">WebRTC</h2>
-<p>A data channel between two browsers. It goes peer to peer when the network allows, so the relay hop disappears, and it loses packets the way UDP does instead of waiting for them.</p>
-<ul>
-<li>Add <code>?carrier=webrtc</code> to both the Send and the Receive page. They meet in the relay room, which carries the handshake as text, and then send frames over the channel only.</li>
-<li>The channel is unordered with no retransmits. Events go twice, as on UDP.</li>
-<li>Both pages show the carrier in use. If the channel does not open, or closes, frames stay on the relay.</li>
-</ul>
-<p>Measured 2026-12-08, the same two pages in one headless Chrome on one machine, each against a relay run the same hour:</p>
+<p>A data channel between two browsers. The channel goes peer to peer when the network allows, so the relay hop disappears, and a lost packet is skipped instead of waited for, as on UDP.</p>
+<h3>Use</h3>
+<p>Open both pages with <code>carrier=webrtc</code> and the same room, one page on each device:</p>
+<pre><code>https://voltergeist.positron.studio/receive?relay=wss://ws.positron.studio&amp;room=vg-try1&amp;carrier=webrtc</code></pre>
+<pre><code>https://voltergeist.positron.studio/send?relay=wss://ws.positron.studio&amp;room=vg-try1&amp;carrier=webrtc</code></pre>
+<p>The two pages meet in the relay room, which carries the handshake, and then send frames over the channel only. Each page shows the carrier in use. If the channel does not open, the frames stay on the relay.</p>
+<h3>Measured</h3>
+<p>2026-12-08, the same two pages in one headless Chrome on one machine, each run beside a relay run the same hour. Both pages were on one machine, so this shows the mechanism, not what a real network gains:</p>
 <div class="table"><table>
 <thead><tr><th>carrier</th><th>jitter</th><th>first sample age, max above p50</th><th>channel open after</th></tr></thead>
 <tbody>
 <tr><td>WebRTC</td><td>2.0 to 2.4 ms</td><td>8 to 10 ms</td><td>0.4 to 0.6 s</td></tr>
 <tr><td>relay</td><td>3.2 to 5.6 ms</td><td>21 to 44 ms</td><td></td></tr>
 </tbody></table></div>
-<p>Both peers were on one machine, so this shows the mechanism, not what a real network gains. 0 lost and 0 late in every run.</p>
+<h3>Limits</h3>
 <ul>
-<li><strong>Limits:</strong> browsers only for now. Node, the Pi and VCV cannot join yet. One receiver per room.</li>
-<li><strong>No TURN server:</strong> a network or VPN that blocks UDP never opens the channel, and the pages stay on the relay.</li>
+<li>Browsers only for now. Node, the Pi and VCV cannot join a data channel yet.</li>
+<li>No TURN server: a network or VPN that blocks UDP never opens the channel, and the pages stay on the relay.</li>
+<li>One Receive page per room.</li>
 </ul>
 
-<h2 id="serial">USB serial and other byte streams</h2>
-<p>A serial line carries bytes, not messages, so each frame gets its length in front of it.</p>
+<h2 id="serial">USB serial</h2>
+<p>A board on a USB cable, such as a Raspberry Pi Pico. USB serial carries bytes, not messages, so each frame has its length in front: 2 bytes, little endian, from 16 to 65,535.</p>
+<h3>Use</h3>
+<p>The Pico 2 W firmware and its Web Serial page are experimental and live in the <a href="https://github.com/positron-studio/voltergeist/tree/main/firmware/pico">repository</a>, not on this site.</p>
+<h3>Measured</h3>
+<p>The Pico 2 W over USB: 0 lost, 0 late (2026-12-06). The rate and the delay over USB were not measured.</p>
+<h3>Limits</h3>
 <ul>
-<li>The length is 2 bytes, little endian, from 16 to 65,535. The frame follows.</li>
-<li>USB CDC serial delivers bytes intact and in order, so nothing more is needed.</li>
-<li>A wrong length cannot be recovered from. The reader stops, and the connection is closed and opened again.</li>
+<li>USB delivers bytes intact and in order, so the length is enough.</li>
+<li>A wrong length cannot be recovered from: the reader stops, and the connection is closed and opened again.</li>
 </ul>
-<p>Tested: the Pico 2 W firmware over USB, 0 lost and 0 late (2026-12-06). Its rate and delay over USB have not been measured. The firmware and its Web Serial page are experimental and live in the repository, not on this site.</p>
 
 <h2 id="tcp">TCP</h2>
-<p>The same length prefix as USB serial. The JS library (<code>encodeStream</code>, <code>streamReader</code>) and the C header read and write it. No tool opens a TCP connection yet, so nothing is measured.</p>
+<p>The same 2 byte length as USB serial, over a TCP connection. WebSocket already runs over TCP and is the better choice wherever a WebSocket library exists. Plain TCP fits where one does not:</p>
+<ul>
+<li><strong>A small board as the receiver</strong>, such as an Arduino with a WIZnet W5500 Ethernet shield. Its Ethernet library has TCP sockets and no WebSocket, and a sender on the LAN connects straight to the board.</li>
+<li><strong>Through an SSH tunnel.</strong> <code>ssh -L</code> forwards TCP and not UDP, so a receiver behind a firewall is reached through a port the tunnel opens.</li>
+<li><strong>A network that drops UDP</strong>, such as some venue or office Wi-Fi, between two machines that both run Node.</li>
+</ul>
+<h3>Use</h3>
+<p>The JS library reads and writes the framing (<code>encodeStream</code>, <code>streamReader</code>), and so does the C header. No tool opens a TCP connection yet.</p>
+<h3>Measured</h3>
+<p>A test sends 2,000 frames through a real TCP socket on one machine, in writes of random size, and gets every frame back whole and in order. The same test with one corrupted byte fails, as it should. Not yet run between two machines.</p>
+<h3>Limits</h3>
+<ul>
+<li>One lost packet holds back every frame behind it, as on WebSocket.</li>
+<li>A wrong length cannot be recovered from: the reader stops.</li>
+</ul>
 
 <h2 id="uart">UART</h2>
-<p>A DIN or RS-485 line, or a UART between two boards, can corrupt bytes, and a corrupted length would misframe everything after it. Such a link adds a CRC-16 to each frame and encodes it with COBS, which leaves one zero byte as the separator. A corrupted frame is dropped, and the reader starts again at the next zero.</p>
-<p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement it. It has been tested only in software, never between two real devices.</p>
-<p>A UART is slow, so it limits how much fits. Calculated, not measured, for frames of 10 samples (68 bytes on the line for 1 channel, 188 for 4):</p>
+<p>A plain serial wire between two boards. Unlike USB, a long or noisy wire can flip bits, and a flipped length would misframe every frame after it. So each frame gets a CRC-16 and is encoded with COBS, which leaves one zero byte between frames. A damaged frame is dropped, and the reader starts again at the next zero.</p>
+<p>Where a UART fits:</p>
+<ul>
+<li><strong>A Raspberry Pi and a DAC board side by side.</strong> The Pi takes the network, and a Pico or a Teensy on the Pi's UART pins (GPIO 14 and 15) drives the outputs, with a few centimetres of wire between them.</li>
+<li><strong>A long cable across a stage, on RS-485.</strong> RS-485 carries a UART hundreds of metres; DMX lighting runs on the same wire at 250,000 baud. A controller at the desk reaches a rack at the far end of a hall with no network.</li>
+<li><strong>A MIDI DIN cable between two boards of ours</strong>, at MIDI's 31,250 baud. Only between devices that both run voltergeist: a MIDI instrument does not understand these bytes.</li>
+</ul>
+<h3>Use</h3>
+<p>The JS library (<code>encodeCobs</code>, <code>cobsReader</code>) and the C header implement the framing. No firmware uses it yet.</p>
+<h3>Measured</h3>
+<p>Only in software tests, never between two real devices.</p>
+<h3>Limits</h3>
+<p>A UART is slow, which limits how much fits. Calculated, not measured, for frames of 10 samples (68 bytes on the wire for 1 channel, 188 for 4):</p>
 <div class="table"><table>
 <thead><tr><th>line</th><th>bytes a second</th><th>1 channel</th><th>4 channels</th></tr></thead>
 <tbody>
 <tr><td>31,250 baud (MIDI DIN)</td><td>3,125</td><td>about 460 samples a second</td><td>about 165 a second each</td></tr>
 <tr><td>115,200 baud</td><td>11,520</td><td>about 1,690 a second</td><td>about 610 a second each</td></tr>
+<tr><td>250,000 baud (DMX's RS-485 rate)</td><td>25,000</td><td>about 3,670 a second</td><td>about 1,330 a second each</td></tr>
 </tbody></table></div>
 
-<h2 id="between">Moving between carriers</h2>
-<ul>
-<li><code>npx voltergeist relay --room &lt;room&gt; --port 9100</code> joins a relay room and forwards between it and UDP, both ways. VCV Rack or a Pi reaches a browser this way.</li>
-<li><code>npx voltergeist bridge --to 127.0.0.1:9100</code> serves the browser pages at <code>http://127.0.0.1:8090/</code> and forwards their frames to a UDP receiver, with no internet.</li>
-</ul>
-<p>Neither one rewrites a frame. The exact rules for each carrier are in the <a href="/protocol/">protocol</a>, sections 1.1, 1.2 and 7.1.</p>
+<p>The exact rules for every carrier are in the <a href="/protocol/">protocol</a>, sections 1.1, 1.2 and 7.1.</p>
 </article>
