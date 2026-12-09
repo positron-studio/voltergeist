@@ -68,7 +68,10 @@ export async function mount(doc = document) {
   const facts = el('ul', 'vg-facts');
   for (const f of FACTS) facts.append(el('li', '', f));
   const left = el('div', 'vg-col');
-  left.append(el('h3', 'vg-h', 'Simulation'), wave.el, createSliderGroup([jitter, delay]).el, facts);
+  left.append(el('h3', 'vg-h', 'Simulation'), wave.el, createSliderGroup([jitter, delay]).el);
+  // The fixed facts of the simulation go in the panel's footer, under everything that moves.
+  const foot = el('div', 'vg-foot');
+  foot.append(facts);
   // The key is the heading's, as on /try: source and output in /try's sent and played colours, and the two marks for lateness.
   const key = el('span', 'vg-key');
   key.append(el('span', 'sent', 'source'), el('span', 'played', 'output'), el('span', 'held', 'held'), el('span', 'missed', 'missed deadline'));
@@ -79,7 +82,7 @@ export async function mount(doc = document) {
   const cols = el('div', 'vg-cols vg-timing');
   cols.append(left, right);
   const report = createReport({ readout: { 'packets late': 'of 12', 'output held': 'ms' }, showLog: false, joined: false });
-  panel.replaceChildren(createGlue(cols, report.top));
+  panel.replaceChildren(createGlue(cols, report.top, foot));
   function render() {
     const r = draw({ wave: wave.value(), jitter: jitter.get(), delay: delay.get() });
     svg.innerHTML = r.svg;
