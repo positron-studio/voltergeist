@@ -215,3 +215,16 @@ test('an event on time counts neither, and the threshold is a receiver option', 
   assert.equal(lateEvent(3000, { eventLate: 2000 }).fired, 0);
   assert.equal(lateEvent(30000, { eventLate: 50000 }).fired, 1);
 });
+
+test('a CLOCK offset years away from what arrives is ignored, and the stream plays by its transit', () => {
+  // Another receiver in the room answered the PING on a clock that starts at boot, not at the epoch.
+  const rx = createReceiver({ delay: 20000 });
+  rx.handle(clockFrame(0), 0);
+  rx.handle(mapFrame(1, 1, map), 0);
+  const b = sampleBatcher({ stream: 1, mapId: 1, map, k: 10, send: (bytes, f) => rx.handle(decode(bytes).frame, f.clock + (f.values.length - 1) * 1000 + 3000) });
+  for (let s = 0; s < 100; s++) b.push([s, -s], s * 1000);
+  assert.equal(rx.handle(clockFrame(-1.8e15), 100000), 'ignored');
+  for (let s = 100; s < 200; s++) b.push([s, -s], s * 1000);
+  assert.equal(rx.stream('', 1).stats.received, 200);
+  assert.equal(rx.stream('', 1).stats.late, 0);
+});

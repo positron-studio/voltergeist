@@ -19,10 +19,10 @@ import { samplePlayout, eventPlayout } from './playout.mjs';
 // fallbacks: [{ ch, to, after }] per channel by index or name, after in microseconds (default stale).
 // restartBack: a MAP whose clock is this far behind the newest clock of the stream starts it afresh (PROTOCOL.md 4.3).
 // offsetSlew: microseconds per second a CLOCK correction moves the offset, 0 to apply it at once; a change larger than
-// offsetStep applies at once (PROTOCOL.md 6.5).
+// offsetStep applies at once (PROTOCOL.md 6.5). clockSane: microseconds a CLOCK offset may differ from the smallest transit.
 export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, record = false, eventLate = 10000, sysex = false,
   limits = [], cap = 16384, eventCap = 4096, closeOnLoss = true, stale = 3e6, forget = 60e6, fallback = 'hold', fallbacks = [],
-  restartBack = 1e6, offsetSlew = 1000, offsetStep = 1e5 } = {}) {
+  restartBack = 1e6, offsetSlew = 1000, offsetStep = 1e5, clockSane = 1e7 } = {}) {
   const sources = new Map();
   const source = (key) => {
     let s = sources.get(key);
@@ -137,6 +137,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     const last = clocks[k - 1];
     st.latest = Math.max(st.latest, last);
     st.minTransit = Math.min(st.minTransit, arrival - last);
+    st.lastTransit = src.lastTransit = arrival - last;
     st.stats.transit(arrival, last);
     const off = offNow(src, st, arrival);
     for (let i = 0; i < k; i++) {
@@ -156,6 +157,7 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     const last = f.clock + items[items.length - 1].offset;
     st.latest = Math.max(st.latest, last);
     st.minTransit = Math.min(st.minTransit, arrival - last);
+    st.lastTransit = src.lastTransit = arrival - last;
     st.stats.transit(arrival, last);
     const off = offNow(src, st, arrival);
     items.forEach((ev, i) => {
@@ -252,6 +254,10 @@ export function createReceiver({ delay = 20000, mode = 'hold', maxPending = 64, 
     handle(f, arrival, key = '') {
       const src = source(key);
       if (f.type === CLOCK) {
+        // The offset is measured against whichever receiver answered the PING; in a room with two receivers on different
+        // clock bases it can be years off for this one. One further than clockSane from the last frame's transit is ignored.
+        const t = f.stream === 0 ? src.lastTransit : src.streams.get(f.stream)?.lastTransit;
+        if (Number.isFinite(t) && Math.abs(f.offset - t) > clockSane) return 'ignored';
         if (f.stream === 0) src.offset = f.offset; else stream(src, f.stream).offset = f.offset;
         return 'clock';
       }
