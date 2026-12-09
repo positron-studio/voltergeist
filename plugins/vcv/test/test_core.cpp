@@ -137,6 +137,25 @@ static void testRing() {
   delete r;
 }
 
+// A CLOCK measured against another receiver in the room, on a clock from boot: years off, so it is ignored.
+static void testForeignClock() {
+  vgr::Core c;
+  inject(c, mapFrame(7, 0, 1, kRampMap), OFF + 1e6);
+  inject(c, clockFrame(OFF), OFF + 1e6);
+  ramp(c, 7, 0, 100, 2000);
+  inject(c, clockFrame(OFF - 1.8e15), OFF + 1e6 + 110000);
+  ramp(c, 7, 100, 200, 2000);
+  drain(c, OFF + 1e6);
+  vgr::Outputs o;
+  int bad = 0;
+  for (double T = 1e6 + 5000; T < 1e6 + 190000; T += 250) {
+    c.process(T + OFF + DELAY, 40, false, o);
+    if (std::fabs(o.poly[0] - 0.01 * (T - 1e6) / 1000.0) > 1e-3) bad++;
+  }
+  CHECK(bad == 0, "a CLOCK 57 years off is ignored, the ramp plays on time: %d wrong", bad);
+  std::printf("foreign clock: ignored\n");
+}
+
 // ---- 2. playout timing, events, volts
 
 static void testPlayout() {
@@ -613,6 +632,7 @@ static void testFirstSeq() {
 int main() {
   testRing();
   testPlayout();
+  testForeignClock();
   testEvents();
   testLimits();
   testLoss();

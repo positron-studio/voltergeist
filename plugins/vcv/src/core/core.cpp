@@ -297,8 +297,8 @@ struct Source {
   uint32_t ip;
   uint16_t port;
   double lastHeard;
-  bool hasOffset, hasFirst;
-  double offset, first;
+  bool hasOffset, hasFirst, hasLastTransit;
+  double offset, first, lastTransit;
 };
 
 struct Stream {
@@ -318,8 +318,8 @@ struct Stream {
   double refClock;
   char name[kNameLen];
   ChanInfo ch[kPoly];
-  bool hasOffset, hasFirst;
-  double offset, first, minTransit;
+  bool hasOffset, hasFirst, hasLastTransit;
+  double offset, first, minTransit, lastTransit;
   Stats stats;
   uint32_t stale, reportSeq;
   int64_t lostSeen;
@@ -502,7 +502,7 @@ class Receiver {
     std::memset((void*)&st, 0, sizeof st);
     st.slots = slots; st.values = values; st.evbuf = evbuf; st.held = held;
     st.mapId = -1;
-    st.minTransit = INFINITY;
+    st.minTransit = INFINITY; st.hasLastTransit = false;
     st.latest = st.mapClock = kNever;
     st.stats.reset();
     vg_playout_init(&st.play, st.slots, st.values, kSlots, 1, mode_);
@@ -515,7 +515,7 @@ class Receiver {
     st.stats.reset();
     st.heldN = 0; st.heldHead = 0;
     st.period = 0; st.haveRef = false;
-    st.minTransit = INFINITY;
+    st.minTransit = INFINITY; st.hasLastTransit = false;
     st.nGaps = 0;
     st.latest = st.mapClock = kNever;
     vg_playout_init(&st.play, st.slots, st.values, kSlots, st.kind == VG_KIND_SAMPLES && st.m ? st.m : 1, mode_);
@@ -707,10 +707,12 @@ class Receiver {
       if (f.stream == 0) {
         Source* s = source(p.ip, p.port, true, now);
         s->lastHeard = now;
+        if (s->hasLastTransit && std::fabs(f.u.clock.offset - s->lastTransit) > kClockSane) return;
         s->offset = f.u.clock.offset; s->hasOffset = true;
         if (!s->hasFirst) { s->first = s->offset; s->hasFirst = true; }
       } else {
         Stream* st = stream(p.ip, p.port, f.stream, now);
+        if (st && st->hasLastTransit && std::fabs(f.u.clock.offset - st->lastTransit) > kClockSane) return;
         st->offset = f.u.clock.offset; st->hasOffset = true;
         if (!st->hasFirst) { st->first = st->offset; st->hasFirst = true; }
       }
@@ -874,6 +876,14 @@ class Receiver {
     st.heldN = keep;
   }
 
+  // The last frame's transit, for judging a CLOCK: its offset was measured against whichever receiver answered the PING,
+  // and in a relay room with two receivers on different clock bases it can be years off for this one.
+  static constexpr double kClockSane = 1e7;
+  void seen(Stream& st, double t, double now) {
+    st.lastTransit = t; st.hasLastTransit = true;
+    if (Source* so = source(st.ip, st.port, false, now)) { so->lastTransit = t; so->hasLastTransit = true; }
+  }
+
   void apply(Stream& st, const vg_frame& f, double arrival) {
     applied++;
     double off = 0;
@@ -882,6 +892,7 @@ class Receiver {
       double period = st.mapId == 0 ? st.period : 1e6 / st.rate;
       double lastClock = f.clock + (s.offsets ? vg_offset(&f, s.count - 1) : (s.count - 1) * period);
       if (arrival - lastClock < st.minTransit) st.minTransit = arrival - lastClock;
+      seen(st, arrival - lastClock, arrival);
       if (lastClock > st.latest) st.latest = lastClock;
       st.stats.transit(arrival, lastClock);
       offNow(st, arrival, &off);
@@ -902,6 +913,7 @@ class Receiver {
       vg_event_at(&f, ev.count - 1, &last);
       double lastClock = f.clock + last.offset;
       if (arrival - lastClock < st.minTransit) st.minTransit = arrival - lastClock;
+      seen(st, arrival - lastClock, arrival);
       if (lastClock > st.latest) st.latest = lastClock;
       st.stats.transit(arrival, lastClock);
       offNow(st, arrival, &off);
