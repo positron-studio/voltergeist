@@ -118,6 +118,8 @@ export function startSender({ url, carrier = 'websocket', p, port = () => null, 
     get stream() { return stream; }, get evStream() { return evStream; },
     get channels() { return chans.map((c) => c.name); }, get vals() { return vals.slice(); }, get mapId() { return mapId; },
     get port() { return held; },
+    // Another test signal list on the running stream: the next sample is made from it, nothing restarts.
+    setSignals(list) { sigs.splice(0, sigs.length, ...String(list).split(',').map((s) => s.trim())); },
     stop() { timers.forEach(clearInterval); batcher.flush(); if (held) held.onmidimessage = null; rtc?.close(); ws.close(); st.state = 'stopped'; },
   };
 }
