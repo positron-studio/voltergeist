@@ -38,11 +38,3 @@ body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-
 .vg-well { display: block; width: 100%; background: var(--bg); border-radius: var(--r); }
 .vg-foot { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; background: var(--card); }
 .vg-foot .sld-group { max-width: none; }
-/* The fixed facts of a picture, under it, quiet. */
-.vg-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font: 12px/1.4 var(--mono); color: var(--dim); }
-.vg-facts li { margin: 0; color: var(--dim); }
-/* A number in a footer line: its name dim, the value in the readout's ok and bad colours. */
-.vg-facts .vg-stat { display: inline-flex; gap: 6px; align-items: baseline; }
-.vg-facts .vg-k, .vg-facts .vg-v { display: inline; min-height: 0; font-size: 12px; }
-.vg-v[data-state="ok"] { color: var(--ok); }
-.vg-v[data-state="bad"] { color: var(--bad); }
