@@ -39,6 +39,9 @@ does well, and what is missing or costly when the job is CV.
 If one computer drives your modular directly, a DC-coupled audio interface is the simpler choice, and you do not need
 voltergeist.
 
+voltergeist carries control only. The instrument's sound back to the player is audio, and goes over WebRTC, JackTrip or
+SonoBus ([hardware page](https://voltergeist.positron.studio/hardware/#return)).
+
 MIDI can also travel inside voltergeist. MIDI frames carry the messages on the same clock as the CV, so notes and
 modulation stay aligned at the receiver.
 

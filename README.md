@@ -59,6 +59,7 @@ What was run, and where. Dates are 2026-12-07 unless given.
 | Pi DAC receiver | `firmware/linux/vgrx`, in C: 1,000 writes a second on 2.9 % of a Pi 4 core. No DAC wired yet ([hardware/README.md](hardware/README.md)) |
 | Pico firmware | experimental: 0 lost over USB. No DAC wired yet ([firmware/pico/README.md](firmware/pico/README.md)) |
 | real voltages | none measured yet: the DAC boards are on order |
+| return CV (a synth's CV back to the network) | voltergeist TX in VCV Rack. No hardware input yet: the Pico plan is on the [hardware page](https://voltergeist.positron.studio/hardware/#return) |
 | several receivers on one stream | UDP multicast on a LAN (`send --to <group>`, `receive --group`): two receivers in containers, 0 lost. A relay room still takes one receiver |
 | authentication | none: a trusted network, or a relay room nobody else knows |
 

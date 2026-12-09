@@ -2,6 +2,7 @@
 <h1>Hardware</h1>
 <p class="status-line">Experimental. No DAC is wired yet, so no voltage has been measured on any of these paths.</p>
 <p>A hardware receiver turns voltergeist samples into voltages. It is a small computer, a DAC and an output stage. There are several ways to build one, and the Raspberry Pi with a DAC is the main one.</p>
+<p>The synth's sound, and CV coming back from the synth, are <a href="#return">at the end</a>.</p>
 
 <div class="table"><table>
 <thead><tr><th>path</th><th>link in</th><th>outputs</th><th>state</th></tr></thead>
@@ -225,6 +226,77 @@
 <h2 id="esp32">ESP32 + DAC (EuroPlatvorm)</h2>
 <p>An idea, not ours yet. Nanas Sound's <a href="https://github.com/nanassound/eurorack-nanassound">EuroPlatvorm</a> is an open ESP32-C6 carrier for Eurorack, with no DAC on it. A DAC daughter board running a voltergeist receiver would make it a Wi-Fi CV module.</p>
 <p>The same people make <a href="https://github.com/nanassound/midimesh_esp32">midiMESH</a>: ESP32 controllers that send 7 bit MIDI CC in UDP broadcasts, about 7 times a second, with no clock. Its announced CV module, network MIDI to CV, is not published.</p>
+
+<h2 id="return">The sound, and CV coming back</h2>
+<p class="status-line">The sound leg is out of scope. Return CV runs in VCV Rack only. No hardware input is built.</p>
+<p>voltergeist carries control, not audio. The synth's sound going back to the player is another system's job: WebRTC, JackTrip or SonoBus. The player hears the CV's fixed delay plus that audio delay.</p>
+<figure class="path">
+<div class="scroll">
+<svg class="diagram path-h" viewBox="0 0 640 170" role="img" aria-label="The loop. The player sends voltergeist over the network to a station, which plays CV and gates into the synth. Return CV, not built in hardware: the synth's CV out goes into the station's ADC and back over the network as voltergeist. The synth's sound goes back to the player over WebRTC, JackTrip or SonoBus, which is not voltergeist.">
+<rect class="node" x="10" y="30" width="120" height="124" rx="4"/>
+<text x="70" y="84" text-anchor="middle">Player</text>
+<text class="muted" x="70" y="101" text-anchor="middle">browser, Rack</text>
+<rect class="node" x="250" y="30" width="140" height="84" rx="4"/>
+<text x="320" y="58" text-anchor="middle">Station</text>
+<text class="muted" x="320" y="75" text-anchor="middle">Pi or Pico, DAC</text>
+<text class="warn" x="320" y="92" text-anchor="middle">ADC not built</text>
+<rect class="node" x="510" y="30" width="120" height="124" rx="4"/>
+<text x="570" y="84" text-anchor="middle">Synth</text>
+<text class="muted" x="570" y="101" text-anchor="middle">CV in, CV out</text>
+<path class="wire" d="M130 50H250M242 46l8 4-8 4"/>
+<text class="delay-label" x="190" y="44" text-anchor="middle">voltergeist</text>
+<path class="wire" d="M390 50H510M502 46l8 4-8 4"/>
+<text class="muted" x="450" y="44" text-anchor="middle">CV, gates</text>
+<path class="wire held" d="M510 94H390M398 90l-8 4 8 4"/>
+<text class="muted" x="450" y="88" text-anchor="middle">CV out</text>
+<path class="wire held" d="M250 94H130M138 90l-8 4 8 4"/>
+<text class="muted" x="190" y="88" text-anchor="middle">return CV</text>
+<path class="wire src" d="M510 138H130M138 134l-8 4 8 4"/>
+<text class="muted" x="320" y="132" text-anchor="middle">sound: WebRTC, JackTrip, SonoBus. Not voltergeist</text>
+</svg>
+<svg class="diagram path-v" viewBox="0 0 300 360" role="img" aria-label="The loop. The player sends voltergeist over the network to a station, which plays CV and gates into the synth. Return CV, not built in hardware: the synth's CV out goes into the station's ADC and back over the network as voltergeist. The synth's sound goes back to the player over WebRTC, JackTrip or SonoBus, which is not voltergeist.">
+<rect class="node" x="20" y="20" width="220" height="54" rx="4"/>
+<text x="130" y="44" text-anchor="middle">Player</text>
+<text class="muted" x="130" y="62" text-anchor="middle">browser, Rack</text>
+<rect class="node" x="20" y="144" width="220" height="66" rx="4"/>
+<text x="130" y="166" text-anchor="middle">Station</text>
+<text class="muted" x="130" y="183" text-anchor="middle">Pi or Pico, DAC</text>
+<text class="warn" x="130" y="199" text-anchor="middle">ADC not built</text>
+<rect class="node" x="20" y="280" width="220" height="54" rx="4"/>
+<text x="130" y="304" text-anchor="middle">Synth</text>
+<text class="muted" x="130" y="322" text-anchor="middle">CV in, CV out</text>
+<path class="wire" d="M60 74V144M56 136l4 8 4-8"/>
+<text class="delay-label" x="66" y="113">voltergeist</text>
+<path class="wire" d="M60 210V280M56 272l4 8 4-8"/>
+<text class="muted" x="66" y="249">CV, gates</text>
+<path class="wire held" d="M160 144V74M156 82l4-8 4 8"/>
+<text class="muted" x="166" y="113">return CV</text>
+<path class="wire held" d="M160 280V210M156 218l4-8 4 8"/>
+<text class="muted" x="166" y="249">CV out</text>
+<path class="wire src" d="M240 307H270V47H240M248 43l-8 4 8 4"/>
+<text class="muted" x="284" y="177" text-anchor="middle" transform="rotate(-90 284 177)">sound, not voltergeist</text>
+</svg>
+</div>
+</figure>
+<p>Return CV is a synth's CV or gate output sent back over the network. The protocol needs nothing new for it:</p>
+<ul>
+<li>the station sends a stream of its own, with its own map and stream id</li>
+<li>HELLO already has a role for a node that sends and receives (PROTOCOL.md 5.1)</li>
+<li>the player's side answers its pings and plays it like any stream</li>
+</ul>
+<p>In software it works today: voltergeist TX samples CV in VCV Rack and sends it, and voltergeist RX plays it. Neither vgrx nor the Pico firmware reads an input yet. Nothing below is built.</p>
+<p>The plan is to build it on the Pico first, because three ADC pins are free and the USB link already carries frames back:</p>
+<div class="table"><table>
+<thead><tr><th>part</th><th>plan</th></tr></thead>
+<tbody>
+<tr><td>CV inputs</td><td>GP26, GP27, GP28 (pins 31, 32, 34), the RP2350's 12 bit ADC, about 9 bits effective. AGND on pin 33</td></tr>
+<tr><td>input stage</td><td>an inverting op-amp on 3.3 V, rail to rail (such as an MCP6004): 100 kΩ in, 13 kΩ feedback, a bias near 1.5 V. ±10 V becomes about 0.4 to 3.0 V</td></tr>
+<tr><td>protection</td><td>the op-amp's output cannot leave 0 to 3.3 V. Then 1 kΩ in series and a Schottky clamp (BAT54S) to 3V3 and AGND at the pin</td></tr>
+<tr><td>gate inputs</td><td>GP20, GP21 (pins 26, 27) through an NPN transistor stage, about 1.5 V threshold, read inverted</td></tr>
+<tr><td>rate</td><td>the firmware's 1 kHz timer reads each input, averaged over a few conversions, 10 samples a frame. Gate edges are stamped on the GPIO interrupt</td></tr>
+<tr><td>link</td><td>frames go up the same USB serial link as REPORT and PONG today. The browser page forwards them to the relay</td></tr>
+</tbody></table></div>
+<p>The Pi has no ADC. A Pi station would add an ADS1115 on the same I2C bus (about 200 Hz a channel), or an AD7606 on SPI, which takes ±10 V with no op-amp stage. Grounds are measured before the first cable joins a synth, as for the DACs.</p>
 
 <h2 id="others">Other network CV hardware</h2>
 <p>These exist and work. None stamps samples or plays them on a shared clock.</p>
