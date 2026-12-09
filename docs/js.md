@@ -340,6 +340,12 @@ If the knob still moves in coarse steps, set that row to *CC 7-bit*. MIDI needs 
   `REPORT`. Formats `F32`, `I16`, `I24`. Event kinds `GATE`, `TRIGGER`, `NOTE_ON`, `NOTE_OFF`.
 - **Maps:** `samplesMap`, `eventsMap`, `validateMap`, `toUnit`, `fromUnit`.
 - **Sending:** `sampleBatcher` (`push(values, clock)`, a frame every k samples), `eventSender`, `SIGNALS`, `prng`.
+- **Test signals:** `SIGNALS` are `ramp`, `sine`, `square`, `notes`, `gate` and `off`, each 0 to 1 at a time in
+  seconds. `notes` holds one pentatonic note per `STEP` (0.25 s) as a fraction of two octaves, and `gate` is high for
+  the first 80 % of each step, so the pair plays a phrase that retriggers on every note. `testChannels({ signals,
+  channels, ranges })` scales each into its range (`ranges` as `[[0, 2], [0, 5]]` or `'0:2,0:5'`, default 0 to 1):
+  `notes` into 0 to 2 V is 1 V per octave, `gate` into 0 to 5 V is a 5 V gate. `web/sender.mjs` takes the same
+  `ranges` in its `p`.
 - **Clashes:** on a relay's HELLO of role 4 for one of its ids (`isClash(frame, ids)`), a sender takes a new id
   (`pickStreamId`), calls `setStream` on its batcher and sends its map again. `clashGuard` is the relay's side.
 - **Relays:** `relayRoom()` says where each frame goes in a relay room: a sender's frames to the receivers, a PONG or

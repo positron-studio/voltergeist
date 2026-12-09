@@ -4,19 +4,20 @@ import { encode, decode, MAP, PING, PONG, CLOCK, REPORT, NOTE_ON, NOTE_OFF } fro
 import { samplesMap, eventsMap } from '../src/map.mjs';
 import { sampleBatcher, eventSender } from '../src/batcher.mjs';
 import { clockEstimator, nowUs } from '../src/clock.mjs';
-import { SIGNALS } from '../src/signals.mjs';
+import { testChannels } from '../src/signals.mjs';
 import { midiParser } from '../src/midi-encode.mjs';
 import { isClash, pickStreamId } from '../src/clash.mjs';
 import { rtcCarrier } from './rtc.mjs';
 
-// p: { source: 'test' | 'midi', rate, channels, batch, redundant, signals: 'ramp,sine', name, stream, midich }.
+// p: { source: 'test' | 'midi', rate, channels, batch, redundant, signals: 'ramp,sine', ranges, name, stream, midich }.
+// ranges: per channel [min, max] volts, as pairs or '0:2,0:5' (src/signals.mjs parseRanges); none is 0 to 1.
 // port(): the MIDI input to read now, or null. onPush(values, clock): every sample made, for a picture of what left.
 export function startSender({ url, carrier = 'websocket', p, port = () => null, onPush = null, onStream = null }) {
   const midi = p.source === 'midi', rate = Number(p.rate), midich = Number(p.midich ?? -1);
   let stream = Number(p.stream), evStream = stream + 1;
-  const sigs = String(p.signals).split(',').map((s) => s.trim());
+  const test = midi ? null : testChannels(p), sigs = test?.sigs ?? [];
   // MIDI channels appear as controllers are first moved; each change of the channel list is a new map id.
-  const chans = midi ? [] : Array.from({ length: Number(p.channels) }, (_, i) => ({ name: `${sigs[i % sigs.length]}${i + 1}`, unit: 'V', min: 0, max: 1 }));
+  const chans = midi ? [] : test.chans;
   const vals = [], index = new Map();
   let mapId = 1, map = chans.length ? samplesMap({ name: p.name, rate, channels: chans }) : null;
   const evMap = eventsMap({ name: p.name, channels: ['notes'] });
@@ -99,7 +100,7 @@ export function startSender({ url, carrier = 'websocket', p, port = () => null, 
         for (; i <= due; i++) {
           if (!map) continue;
           const t = t0 + (i * 1e6) / rate;
-          const v = midi ? vals : chans.map((_, c) => (SIGNALS[sigs[c % sigs.length]] ?? SIGNALS.off)((t - t0) / 1e6));
+          const v = midi ? vals : test.value((t - t0) / 1e6);
           batcher.push(v, t);
           onPush?.(v, t);
         }
