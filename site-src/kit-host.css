@@ -22,7 +22,9 @@ body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-
 /* Columns: controls on the left, the picture in the middle; /try adds a third. */
 .vg-cols { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 17rem; gap: 24px; padding: 16px; background: var(--card); align-items: start; }
 .vg-cols.vg-timing { grid-template-columns: 15rem minmax(0, 1fr); }
-.vg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vg-col { display: flex; flex-direction: column; gap: var(--rows-gap, 16px); min-width: 0; }
+/* Stacked sliders get the column's air, not the kit group's 10 px, which reads as one block. */
+.vg-col .sld-group { row-gap: var(--rows-gap, 16px); }
 .vg-col[hidden] { display: none; }
 @media (max-width: 860px) { .vg-cols, .vg-cols[data-half], .vg-cols.vg-timing { grid-template-columns: minmax(0, 1fr); } }
 /* A label and its control on one line, every control on one x: two cells of one grid. */
@@ -39,3 +41,8 @@ body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-
 /* The fixed facts of a picture, under it, quiet. */
 .vg-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font: 12px/1.4 var(--mono); color: var(--dim); }
 .vg-facts li { margin: 0; color: var(--dim); }
+/* A number in a footer line: its name dim, the value in the readout's ok and bad colours. */
+.vg-facts .vg-stat { display: inline-flex; gap: 6px; align-items: baseline; }
+.vg-facts .vg-k, .vg-facts .vg-v { display: inline; min-height: 0; font-size: 12px; }
+.vg-v[data-state="ok"] { color: var(--ok); }
+.vg-v[data-state="bad"] { color: var(--bad); }

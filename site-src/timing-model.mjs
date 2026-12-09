@@ -55,12 +55,12 @@ export function draw({ wave, jitter: j, delay: d }) {
 
 // The controls are positron's kit (/kit/, as on /try), imported here and not at the top, so build.mjs can import draw()
 // in Node. The page holds the picture and the result line, which is what a visitor without JavaScript sees.
-const FACTS = ['Simulation, sends nothing', '10 samples per packet', '200 Hz', '10 ms minimum transit', '55 ms baseline latency', 'fixed jitter pattern'];
+const FACTS = ['10 samples per packet', '200 Hz', '10 ms minimum transit', '55 ms baseline latency', 'fixed jitter pattern'];
 export async function mount(doc = document) {
   const panel = doc.getElementById('timing-panel'), svg = doc.getElementById('timeline');
   if (!panel || !svg || panel.dataset.mounted) return;
   panel.dataset.mounted = '1';
-  const [{ el, createReport }, { createGlue }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
+  const [{ el }, { createGlue }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
     ['shell', 'glue', 'choice', 'slider'].map((m) => import(`/kit/${m}.mjs`)));
   const wave = createChoice({ options: [['Sine', 'sine'], ['Square', 'square']], at: 0, onPick: () => render() });
   const slide = (label, max, value) => createSlider({ label, min: 0, max, step: 5, value, unit: 'ms', onInput: () => render() });
@@ -69,7 +69,11 @@ export async function mount(doc = document) {
   for (const f of FACTS) facts.append(el('li', '', f));
   const left = el('div', 'vg-col');
   left.append(el('h3', 'vg-h', 'Simulation'), wave.el, createSliderGroup([jitter, delay]).el);
-  // The fixed facts of the simulation go in the panel's footer, under everything that moves.
+  // The footer: what this setting costs (late packets, held output, coloured as the picture marks them), then the
+  // simulation's fixed facts.
+  const late = el('span', 'vg-v'), held = el('span', 'vg-v');
+  const stat = (name, v) => { const li = el('li', 'vg-stat'); li.append(el('span', 'vg-k', name), v); return li; };
+  facts.prepend(stat('packets late', late), stat('output held', held));
   const foot = el('div', 'vg-foot');
   foot.append(facts);
   // The key is the heading's, as on /try: source and output in /try's sent and played colours, and the two marks for lateness.
@@ -81,13 +85,12 @@ export async function mount(doc = document) {
   right.append(h, svg.closest('.scroll'));
   const cols = el('div', 'vg-cols vg-timing');
   cols.append(left, right);
-  const report = createReport({ readout: { 'packets late': 'of 12', 'output held': 'ms' }, showLog: false, joined: false });
-  panel.replaceChildren(createGlue(cols, report.top, foot));
+  panel.replaceChildren(createGlue(cols, foot));
   function render() {
     const r = draw({ wave: wave.value(), jitter: jitter.get(), delay: delay.get() });
     svg.innerHTML = r.svg;
-    report.set('packets late', r.late, r.late ? 'bad' : 'ok');
-    report.set('output held', r.heldMs, r.heldMs ? 'bad' : 'ok');
+    late.textContent = `${r.late} of ${SHARE.length}`; held.textContent = `${r.heldMs} ms`;
+    late.dataset.state = r.late ? 'bad' : 'ok'; held.dataset.state = r.heldMs ? 'bad' : 'ok';
   }
   render();
 }
