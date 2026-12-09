@@ -209,10 +209,10 @@ ${extra}</article>${d.path === 'js' ? roomScript : ''}`;
 
 // The home page, the hardware, transports and skills pages, written as HTML in site-src/ with the timing model drawn in at build time.
 {
-  const { draw, DEFAULTS } = await import('./site-src/timing-model.mjs');
+  const { draw, DEFAULTS, HEIGHT } = await import('./site-src/timing-model.mjs');
   const timing = draw(DEFAULTS);
   const home = readFileSync(join(SRC, 'home.html'), 'utf8')
-    .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-result}}', timing.result);
+    .replace('{{room-script}}', roomScript).replace('{{timing-svg}}', timing.svg).replace('{{timing-h}}', HEIGHT).replace('{{timing-result}}', timing.result);
   page({ path: '', title: 'voltergeist', description: 'An open protocol for control voltages and timed events over UDP, WebSocket or USB serial.', body: home, here: '' });
   page({ path: 'hardware', title: 'Hardware', description: 'Hardware receivers for voltergeist: a Raspberry Pi or a Pico with a DAC, and other paths. Experimental.', body: readFileSync(join(SRC, 'hardware.html'), 'utf8'), here: 'hardware' });
   page({ path: 'transports', title: 'Transports', description: 'What voltergeist frames travel on: UDP, WebSocket, USB serial, and TCP and raw UART as defined.', body: readFileSync(join(SRC, 'transports.html'), 'utf8'), here: 'protocol' });

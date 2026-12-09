@@ -2,20 +2,21 @@
 // 12 packets of 10 samples at 200 Hz (one every 50 ms), sent when full, 10 ms minimum transit plus a fixed share of the
 // jitter, so the same slider values always draw the same picture. build.mjs draws the default picture into the page,
 // which is what a visitor without JavaScript sees; mount() redraws it and may run twice without doubling anything.
-const X = (t) => 150 + t * 0.92;
+const X = (t) => 96 + t * 1.02;
 const SHARE = [0.15, 0.85, 0.25, 0.95, 0.1, 0.65, 0.35, 0.8, 0.2, 0.9, 0.45, 0.05];
-const ROWS = [[60, 'Source CV'], [130, 'Packets sent'], [200, 'Packets received'], [280, 'Output CV']];
+const ROWS = [[34, 'source'], [86, 'sent'], [146, 'received'], [214, 'output']];
+export const HEIGHT = 270;
 export const DEFAULTS = { wave: 'sine', jitter: 100, delay: 120 };
 
 // A sample due at t plays at t + delay if its packet has arrived by then; otherwise the output holds the last value.
 export function draw({ wave, jitter: j, delay: d }) {
   const f = (t) => { const s = Math.sin((t / 1000) * Math.PI * 4); return wave === 'square' ? (s >= 0 ? 1 : -1) : s; };
   let h = '';
-  for (let t = 0; t <= 800; t += 100) h += `<path class="grid-line" d="M${X(t)} 24V315"/><text x="${X(t)}" y="335" text-anchor="middle" class="muted">${t} ms</text>`;
-  for (const [y, label] of ROWS) h += `<text x="14" y="${y + 4}">${label}</text>`;
+  for (let t = 0; t <= 800; t += 100) h += `<path class="grid-line" d="M${X(t)} 8V234"/><text x="${X(t)}" y="262" text-anchor="${t ? (t === 800 ? 'end' : 'middle') : 'start'}" class="muted">${t} ms</text>`;
+  for (const [y, label] of ROWS) h += `<text class="lane" x="10" y="${y + 4}">${label}</text>`;
   const packets = SHARE.map((s, i) => ({ start: i * 50, send: i * 50 + 45, arrival: i * 50 + 55 + j * s }));
   // Received blocks that would overlap stack into up to three lanes, so every packet number stays readable.
-  const laneEnd = [-Infinity, -Infinity, -Infinity], laneY = [196, 218, 240], lane = [];
+  const laneEnd = [-Infinity, -Infinity, -Infinity], laneY = [126, 146, 166], lane = [];
   for (const k of packets.map((p, i) => i).sort((a, b) => packets[a].arrival - packets[b].arrival)) {
     const x = X(packets[k].arrival), free = laneEnd.findIndex((e) => e + 2 <= x);
     lane[k] = free >= 0 ? free : laneEnd.indexOf(Math.min(...laneEnd));
@@ -28,7 +29,7 @@ export function draw({ wave, jitter: j, delay: d }) {
       late++;
       top += `<path class="lateness" d="M${X(deadline)} ${ry}H${X(p.arrival)}"/><path class="deadline" d="M${X(deadline)} ${ry - 11}V${ry + 11}"/>`;
     }
-    for (const [t, y, cls, hh] of [[p.send, 130, '', 24], [p.arrival, ry, isLate ? ' late' : ' ok', 20]]) {
+    for (const [t, y, cls, hh] of [[p.send, 86, '', 20], [p.arrival, ry, isLate ? ' late' : ' ok', 18]]) {
       const b = `<rect class="pkt${cls}" x="${X(t)}" y="${y - hh / 2}" width="25" height="${hh}" rx="2"/><text class="pkt-n${cls}" x="${X(t) + 12.5}" y="${y + 4}">${i + 1}</text>`;
       if (isLate && y === ry) top += b; else h += b;
     }
@@ -37,19 +38,17 @@ export function draw({ wave, jitter: j, delay: d }) {
   let src = '', ok = '', held = '', last = 0, heldMs = 0, prevY = null;
   for (let t = 0; t < 600; t += 5) {
     const v = f(t), p = packets[Math.floor(t / 50)];
-    src += `${t ? 'L' : 'M'}${X(t)} ${60 - v * 24}`;
-    h += `<circle class="dot" cx="${X(t)}" cy="${60 - v * 24}" r="1.5"/>`;
+    src += `${t ? 'L' : 'M'}${X(t)} ${34 - v * 18}`;
+    h += `<circle class="dot" cx="${X(t)}" cy="${34 - v * 18}" r="1.5"/>`;
     const on = p.arrival <= t + d;
     if (on) last = v; else heldMs += 5;
-    const y = 280 - last * 24;
+    const y = 214 - last * 18;
     const seg = (prevY !== null && prevY !== y ? `M${X(t + d)} ${prevY}V${y}` : '') + `M${X(t + d)} ${y}H${X(t + d + 5)}`;
     if (on) ok += seg; else held += seg;
     prevY = y;
   }
   h += `<path class="wire src" d="${src}"/><path class="wire" d="${ok}"/>${held ? `<path class="wire held" d="${held}"/>` : ''}`;
-  h += `<path class="delay" d="M${X(0)} 310H${X(d)}"/><text class="delay-label" x="${X(d) + 5}" y="313">playback delay</text>`;
-  h += `<path class="deadline" d="M150 352V366"/><text class="legend" x="158" y="363">deadline a late packet missed</text>`;
-  h += `<path class="wire held" d="M440 359H468"/><text class="legend" x="476" y="363">output holds the last value</text>`;
+  h += `<path class="delay" d="M${X(0)} 238H${X(d)}"/><text class="delay-label" x="${X(d) + 5}" y="241">playback delay</text>`;
   const result = late ? `${late} of ${packets.length} packets late, output held for ${heldMs} ms` : `0 of ${packets.length} packets late`;
   return { svg: h, late, heldMs, result };
 }
@@ -61,23 +60,26 @@ export async function mount(doc = document) {
   const panel = doc.getElementById('timing-panel'), svg = doc.getElementById('timeline');
   if (!panel || !svg || panel.dataset.mounted) return;
   panel.dataset.mounted = '1';
-  const [{ el, createReport }, { createGlue }, { createBar, barButton }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
-    ['shell', 'glue', 'bar', 'choice', 'slider'].map((m) => import(`/kit/${m}.mjs`)));
+  const [{ el, createReport }, { createGlue }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
+    ['shell', 'glue', 'choice', 'slider'].map((m) => import(`/kit/${m}.mjs`)));
   const wave = createChoice({ options: [['Sine', 'sine'], ['Square', 'square']], at: 0, onPick: () => render() });
   const slide = (label, max, value) => createSlider({ label, min: 0, max, step: 5, value, unit: 'ms', onInput: () => render() });
   const jitter = slide('Jitter', 160, DEFAULTS.jitter), delay = slide('Playback delay', 240, DEFAULTS.delay);
-  // Reset: back to the defaults the page was built with. Nothing animates, so there is no motion to reduce.
-  const reset = barButton({ icon: 'refresh', label: 'Reset', word: true, onPress: () => {
-    wave.set(0, true); jitter.set(DEFAULTS.jitter, true); delay.set(DEFAULTS.delay, true); render();
-  } });
-  const bar = createBar({ start: [wave.el], end: [reset] });
-  const report = createReport({ readout: { 'packets late': 'of 12', 'output held': 'ms' }, showLog: false, joined: false });
   const facts = el('ul', 'vg-facts');
   for (const f of FACTS) facts.append(el('li', '', f));
-  const foot = el('div', 'vg-foot');
-  foot.append(createSliderGroup([jitter, delay], { pair: true }).el, facts);
-  const picture = svg.closest('.vg-part');
-  panel.replaceChildren(createGlue(bar, picture, report.top, foot));
+  const left = el('div', 'vg-col');
+  left.append(el('h3', 'vg-h', 'Simulation'), wave.el, createSliderGroup([jitter, delay]).el, facts);
+  // The key is the heading's, as on /try: source and output in /try's sent and played colours, and the two marks for lateness.
+  const key = el('span', 'vg-key');
+  key.append(el('span', 'sent', 'source'), el('span', 'played', 'output'), el('span', 'held', 'held'), el('span', 'missed', 'missed deadline'));
+  const h = el('h3', 'vg-h', 'Timeline');
+  h.append(key);
+  const right = el('div', 'vg-col');
+  right.append(h, svg.closest('.scroll'));
+  const cols = el('div', 'vg-cols vg-timing');
+  cols.append(left, right);
+  const report = createReport({ readout: { 'packets late': 'of 12', 'output held': 'ms' }, showLog: false, joined: false });
+  panel.replaceChildren(createGlue(cols, report.top));
   function render() {
     const r = draw({ wave: wave.value(), jitter: jitter.get(), delay: delay.get() });
     svg.innerHTML = r.svg;

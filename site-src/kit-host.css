@@ -3,14 +3,28 @@
    type), so the body rule here takes the site's back. */
 body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
 
+/* What left and what was played, on every picture: /try's sent and played, the timing model's source and output.
+   Played is positron's MIDI medium colour (MEDIUM_COLOURS in patchbay.mjs). */
+:root { --sent: var(--hi); --played: #6fb8e8; }
+
 /* A panel is one glued surface (createGlue): a bar, then parts on the card colour. */
 .vg-panel { margin: 16px 0 14px; }
 .vg-part { padding: 16px; background: var(--card); }
-.vg-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font: 600 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--fg); }
-.vg-key { display: flex; gap: 16px; font: 400 12px/1.2 var(--mono); text-transform: none; letter-spacing: 0; color: var(--dim); }
+.vg-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 12px; margin: 0; font: 600 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--fg); }
+.vg-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 400 12px/1.2 var(--mono); text-transform: none; letter-spacing: 0; color: var(--dim); }
+.vg-key span { white-space: nowrap; }
 .vg-key span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; }
-.vg-key .sent { color: var(--hi); }
-.vg-key .played { color: var(--md-midi, #6fb8e8); }
+.vg-key .sent { color: var(--sent); }
+.vg-key .played { color: var(--played); }
+/* Lateness: a dashed line where the output held, a bar where a deadline was missed, in the readout's bad colour. */
+.vg-key .held::before { width: 14px; height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--bad); vertical-align: middle; }
+.vg-key .missed::before { width: 2px; height: 10px; border-radius: 0; background: var(--bad); vertical-align: -1px; }
+/* Columns: controls on the left, the picture in the middle; /try adds a third. */
+.vg-cols { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 17rem; gap: 24px; padding: 16px; background: var(--card); align-items: start; }
+.vg-cols.vg-timing { grid-template-columns: 15rem minmax(0, 1fr); }
+.vg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vg-col[hidden] { display: none; }
+@media (max-width: 860px) { .vg-cols, .vg-cols[data-half], .vg-cols.vg-timing { grid-template-columns: minmax(0, 1fr); } }
 /* A label and its control on one line, every control on one x: two cells of one grid. */
 .vg-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; }
 .vg-form > [hidden] { display: none; }
@@ -23,5 +37,5 @@ body { max-width: none; padding: 0; overflow-x: visible; font: 16px/1.55 -apple-
 .vg-foot { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; background: var(--card); }
 .vg-foot .sld-group { max-width: none; }
 /* The fixed facts of a picture, under it, quiet. */
-.vg-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font: 12px/1.4 var(--mono); color: var(--dim); }
+.vg-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font: 12px/1.4 var(--mono); color: var(--dim); }
 .vg-facts li { margin: 0; color: var(--dim); }

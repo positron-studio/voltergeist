@@ -8,16 +8,10 @@
 </article>
 <style>
   /* The kit (positron's demo/shell, copied to /kit/) draws every control; kit-host.css has the shared panel parts. */
-  .vg-cols { display: grid; grid-template-columns: 17rem minmax(0, 1fr) 17rem; gap: 24px; padding: 16px; background: var(--card); align-items: start; }
   .vg-cols[data-half="send"] { grid-template-columns: 17rem minmax(0, 1fr); }
   .vg-cols[data-half="receive"] { grid-template-columns: minmax(0, 1fr) 17rem; }
-  .vg-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .vg-col[hidden] { display: none; }
   .vg-scope { height: 280px; }
-  @media (max-width: 860px) {
-    .vg-cols, .vg-cols[data-half] { grid-template-columns: minmax(0, 1fr); }
-    .vg-scope { height: 200px; }
-  }
+  @media (max-width: 860px) { .vg-scope { height: 200px; } }
 </style>
 <script type="module">
 // /try: a sender and a receiver in one relay room, or one of them for a device of its own (?half=send, ?half=receive:
@@ -230,8 +224,8 @@ function paint() {
       g.stroke();
     }
   };
-  draw(trace.sent, css('--hi'));
-  draw(trace.played, css('--md-midi') || '#6fb8e8');
+  draw(trace.sent, css('--sent'));
+  draw(trace.played, css('--played'));
   if (tx || rx) requestAnimationFrame(paint);
 }
 new ResizeObserver(() => paint()).observe(canvas);

@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/kit/shell.css">
 <link rel="stylesheet" href="/kit-host.css">
 <div class="model vg-panel" id="timing-panel">
-<div class="vg-part"><div class="scroll"><svg class="vg-well" id="timeline" viewBox="0 0 920 375" role="img" aria-label="Simulation: source samples, packet send and arrival times, missed deadlines and reconstructed voltage on a common time axis">{{timing-svg}}</svg></div></div>
+<div class="vg-part"><div class="scroll"><svg class="vg-well" id="timeline" viewBox="0 0 920 {{timing-h}}" role="img" aria-label="Simulation: source samples, packet send and arrival times, missed deadlines and reconstructed voltage on a common time axis">{{timing-svg}}</svg></div></div>
 <div class="vg-foot" id="timing-result"><span class="vg-v">{{timing-result}}</span></div>
 </div>
 <p>Each packet carries 50 ms of samples, so with no jitter the oldest sample is 55 ms old when it arrives, and 55 ms is the shortest delay that plays everything. A sample that misses its deadline is skipped and the output holds the last value.</p>

@@ -179,9 +179,18 @@ svg .deadline { stroke: var(--warn); stroke-width: 2; }
 svg .lateness { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 2 2; }
 svg .legend { fill: var(--dim); font-size: 10px; }
 
-/* The timing model's picture: the kit parts around it are in kit-host.css. */
+/* The timing model's picture: the kit parts around it are in kit-host.css. Source and output in /try's sent and played
+   colours, lateness in the readout's bad colour (--sent, --played from kit-host.css, --bad from the kit). */
 .model .scroll { overflow-x: auto; }
-.model .scroll svg { display: block; width: 100%; min-width: 650px; }
+.model .scroll svg { display: block; width: 100%; min-width: 620px; }
+#timeline .lane { font-size: 11px; fill: var(--dim); }
+#timeline .wire.src { stroke: var(--sent, var(--accent)); }
+#timeline .dot { fill: var(--sent, var(--accent)); }
+#timeline .wire { stroke: var(--played, var(--accent)); }
+#timeline .wire.held, #timeline .deadline, #timeline .lateness { stroke: var(--bad, var(--warn)); }
+#timeline .pkt.late { stroke: var(--bad, var(--warn)); fill: color-mix(in oklab, var(--bad, var(--warn)) 14%, var(--card2)); }
+#timeline .pkt-n.late { fill: var(--bad, var(--warn)); }
+#timeline .delay-label { fill: var(--dim); }
 
 /* The timing model */
 
