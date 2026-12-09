@@ -54,31 +54,35 @@ export function draw({ wave, jitter: j, delay: d }) {
   return { svg: h, late, heldMs, result };
 }
 
-export function mount(doc = document) {
-  const $ = (id) => doc.getElementById(id);
-  const wave = $('wave'), jitter = $('jitter'), buffer = $('buffer'), svg = $('timeline'), out = $('result'), reset = $('reset');
-  if (!svg || !wave || !jitter || !buffer || !out) return;
-  // A second run (the script injected again) takes over from the first: the old listeners go with the old controller.
-  globalThis.__vgTiming?.abort();
-  const ac = new AbortController();
-  globalThis.__vgTiming = ac;
-  const render = () => {
-    const j = Number(jitter.value), d = Number(buffer.value);
-    $('jv').textContent = `${j} ms`;
-    $('bv').textContent = `${d} ms`;
-    const r = draw({ wave: wave.value, jitter: j, delay: d });
-    svg.innerHTML = r.svg;
-    out.textContent = r.result;
-    out.classList.toggle('miss', r.late > 0);
-  };
-  for (const el of [wave, jitter, buffer]) { el.disabled = false; el.addEventListener('input', render, { signal: ac.signal }); }
+// The controls are positron's kit (/kit/, as on /try), imported here and not at the top, so build.mjs can import draw()
+// in Node. The page holds the picture and the result line, which is what a visitor without JavaScript sees.
+const FACTS = ['Simulation, sends nothing', '10 samples per packet', '200 Hz', '10 ms minimum transit', '55 ms baseline latency', 'fixed jitter pattern'];
+export async function mount(doc = document) {
+  const panel = doc.getElementById('timing-panel'), svg = doc.getElementById('timeline');
+  if (!panel || !svg || panel.dataset.mounted) return;
+  panel.dataset.mounted = '1';
+  const [{ el, createReport }, { createGlue }, { createBar, barButton }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
+    ['shell', 'glue', 'bar', 'choice', 'slider'].map((m) => import(`/kit/${m}.mjs`)));
+  const wave = createChoice({ options: [['Sine', 'sine'], ['Square', 'square']], at: 0, onPick: () => render() });
+  const slide = (label, max, value) => createSlider({ label, min: 0, max, step: 5, value, unit: 'ms', onInput: () => render() });
+  const jitter = slide('Jitter', 160, DEFAULTS.jitter), delay = slide('Playback delay', 240, DEFAULTS.delay);
   // Reset: back to the defaults the page was built with. Nothing animates, so there is no motion to reduce.
-  if (reset) {
-    reset.disabled = false;
-    reset.addEventListener('click', () => {
-      wave.value = DEFAULTS.wave; jitter.value = String(DEFAULTS.jitter); buffer.value = String(DEFAULTS.delay);
-      render();
-    }, { signal: ac.signal });
+  const reset = barButton({ icon: 'refresh', label: 'Reset', word: true, onPress: () => {
+    wave.set(0, true); jitter.set(DEFAULTS.jitter, true); delay.set(DEFAULTS.delay, true); render();
+  } });
+  const bar = createBar({ start: [wave.el], end: [reset] });
+  const report = createReport({ readout: { 'packets late': 'of 12', 'output held': 'ms' }, showLog: false, joined: false });
+  const facts = el('ul', 'vg-facts');
+  for (const f of FACTS) facts.append(el('li', '', f));
+  const foot = el('div', 'vg-foot');
+  foot.append(createSliderGroup([jitter, delay], { pair: true }).el, facts);
+  const picture = svg.closest('.vg-part');
+  panel.replaceChildren(createGlue(bar, picture, report.top, foot));
+  function render() {
+    const r = draw({ wave: wave.value(), jitter: jitter.get(), delay: delay.get() });
+    svg.innerHTML = r.svg;
+    report.set('packets late', r.late, r.late ? 'bad' : 'ok');
+    report.set('output held', r.heldMs, r.heldMs ? 'bad' : 'ok');
   }
   render();
 }
