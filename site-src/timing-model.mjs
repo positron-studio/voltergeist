@@ -63,9 +63,10 @@ export async function mount(doc = document) {
   const panel = doc.getElementById('timing-panel'), svg = doc.getElementById('timeline');
   if (!panel || !svg || panel.dataset.mounted) return;
   panel.dataset.mounted = '1';
-  const [{ el, createReport }, { createGlue }, { createChoice }, { createSlider, createSliderGroup }] = await Promise.all(
+  const [{ el, createReport }, { createGlue }, { createIconChoice }, { createSlider, createSliderGroup }] = await Promise.all(
     ['shell', 'glue', 'choice', 'slider'].map((m) => import(`/kit/${m}.mjs`)));
-  const wave = createChoice({ options: [['Sine', 'sine'], ['Square', 'square']], at: 0, onPick: () => render() });
+  const wave = createIconChoice({ label: 'wave', value: DEFAULTS.wave, onChange: () => render(),
+    options: [{ id: 'sine', icon: 'wave-sine', label: 'Sine' }, { id: 'square', icon: 'wave-square', label: 'Square' }] });
   const slide = (label, max, value) => createSlider({ label, min: 0, max, step: 5, value, unit: 'ms', onInput: () => render() });
   const jitter = slide('Jitter', 160, DEFAULTS.jitter), delay = slide('Playback delay', 240, DEFAULTS.delay);
   const left = el('div', 'vg-col');

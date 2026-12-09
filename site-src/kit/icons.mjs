@@ -16,9 +16,9 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** [group, [names]] in the order the sample sheet shows them. */
-export const GROUPS = [["transport",["play","pause","stop","record","skip-back","skip-forward","rewind","fast-forward","loop","shuffle"]],["sound",["volume","volume-low","mute","mic","mic-off","headphones","speaker","music","waveform","radio"]],["picture",["camera","video","video-off","screen","cast","fullscreen","fullscreen-exit","image"]],["wiring",["link","sliders","settings","board","power","wifi"]],["files",["upload","download","file","folder","save","copy","trash","edit"]],["people",["chat","send","user","users","lock","unlock","eye","eye-off"]],["state",["info","warning","error","check","close","help"]],["moving around",["plus","minus","arrow-left","arrow-right","chevron-left","chevron-right","chevron-down","chevron-up","hash","zoom-in","zoom-out","menu","more","search","refresh","external","home","grid","list","clock"]]];
+export const GROUPS = [["transport",["play","pause","stop","record","skip-back","skip-forward","rewind","fast-forward","loop","shuffle"]],["sound",["volume","volume-low","mute","mic","mic-off","headphones","speaker","music","waveform","radio"]],["picture",["camera","video","video-off","screen","cast","fullscreen","fullscreen-exit","image"]],["wiring",["link","sliders","settings","board","power","wifi"]],["files",["upload","download","file","folder","save","copy","trash","edit"]],["people",["chat","send","user","users","lock","unlock","eye","eye-off"]],["state",["info","warning","error","check","close","help"]],["waves",["wave-sine","wave-triangle","wave-saw","wave-square"]],["moving around",["plus","minus","arrow-left","arrow-right","chevron-left","chevron-right","chevron-down","chevron-up","hash","zoom-in","zoom-out","menu","more","search","refresh","external","home","grid","list","clock"]]];
 
-/** Each name's Feather name, so the sheet can say where it came from. */
+/** Each name's Feather name, or `drawn` for one drawn here, so the sheet can say where it came from. */
 export const SOURCE = {
   "play": "play",
   "pause": "pause",
@@ -76,6 +76,10 @@ export const SOURCE = {
   "check": "check",
   "close": "x",
   "help": "help-circle",
+  "wave-sine": "drawn",
+  "wave-triangle": "drawn",
+  "wave-saw": "drawn",
+  "wave-square": "drawn",
   "plus": "plus",
   "minus": "minus",
   "arrow-left": "arrow-left",
@@ -156,6 +160,10 @@ export const BODIES = {
   "check": "<path d=\"M20 6L9 17l-5-5\"/>",
   "close": "<path d=\"M18 6L6 18M6 6l12 12\"/>",
   "help": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01\"/>",
+  "wave-sine": "<path d=\"M2 12C5 2.67 9 2.67 12 12s7 9.33 10 0\"/>",
+  "wave-triangle": "<path d=\"M2 12l5-7l10 14l5-7\"/>",
+  "wave-saw": "<path d=\"M2 12l10-7v14l10-7\"/>",
+  "wave-square": "<path d=\"M2 12V5h10v14h10v-7\"/>",
   "plus": "<path d=\"M12 5v14m-7-7h14\"/>",
   "minus": "<path d=\"M5 12h14\"/>",
   "arrow-left": "<path d=\"M19 12H5m7 7l-7-7l7-7\"/>",

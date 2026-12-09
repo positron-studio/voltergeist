@@ -1269,7 +1269,8 @@ video[hidden] { display: none; }
 /* An edge, not a fill: a filled `--hi` block shouts and collides with the
    yellow focus ring. Focus is grey on these, below. */
 /* why: lessons/css-shell.md#pos-choice-button-aria-pressed-true */
-.pos-choice button[aria-pressed="true"] {
+.pos-choice button[aria-pressed="true"],
+.pos-choice button[aria-checked="true"] {
   color: var(--hi);
   border-color: var(--hi);
   background: color-mix(in oklab, var(--hi) 12%, var(--card2));
@@ -1589,6 +1590,8 @@ button.pos-pg-lab:hover { color: var(--fg); }
   }
   .pos-choice .step::-webkit-scrollbar { display: none; }
   .pos-choice .step button { flex: 1 0 auto; min-width: 0; padding: 0 var(--pad-seg); white-space: nowrap; }
+  /* an icon square stays square on a phone, as in a button group */
+  .pos-choice .step button.pos-icobtn { flex: none; padding: 0; }
 
   /* The picker's phone rules live after `.pos-pick`'s own section: a media
      query here lost to its later plain rule at equal specificity. */
@@ -2779,6 +2782,8 @@ button.pos-sm { height: var(--ctl-sm); padding: 0 calc(var(--pad-btn) / 2); }
 button.pos-lg { height: var(--ctl-lg); padding: 0 var(--pad-btn); font-size: 15px;
   display: inline-flex; align-items: center; gap: 10px; }
 button.pos-sm[data-glyph="1"] { width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; }
+/* The large icon square: pos-lg's side padding left the 34 px square 0 px for its icon. */
+button.pos-lg[data-glyph="1"] { width: var(--ctl-lg); height: var(--ctl-lg); padding: 0; display: grid; }
 
 /* Icon button (demo/shell/icon-button.mjs). The square is the rules above via
    `data-glyph`. An svg has no baseline so `place-items: center` centres its
